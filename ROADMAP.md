@@ -391,5 +391,8 @@ App-only release; runbook, artifact checksums, and full checklist: [`docs/orches
       `ed9953edf912c616b4acdc4d12ee873522cc0aa202b6c6da250aa50d2e3caca5`.
 - [x] Tag `v4.0.0` (at `61c8f51`) pushed and GitHub Release published as **pre-release** with signed
       APK and `.sha256`: <https://github.com/lateo-im/WastedFork/releases/tag/v4.0.0>.
+- [x] Debug tester APK attached alongside the signed release APK:
+      `Wasted-v4.0.0-debug.apk` (Debug Mode ON by default, wipe paths blocked; debuggable), SHA-256
+      `bdfe6d502d58f79cff83d25791f72c6a4b12a312f577f20386fded49e5ae928c`, plus `.sha256`.
 - [ ] Optional tester on-device validation (deferred per OPEN-2; promote from pre-release when
       feedback is available).

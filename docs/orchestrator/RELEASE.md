@@ -14,6 +14,8 @@
 | Tag / commit | `v4.0.0` → `61c8f51cd7abbd38fcbf0a30e4b1c8f086080f89` |
 | Signed APK SHA-256 | `73b026afdef31827fc45403a18cd022b025d0b218a369d3e39af9ac03270f777` (20,748,416 bytes) |
 | Signer certificate SHA-256 | `ed9953edf912c616b4acdc4d12ee873522cc0aa202b6c6da250aa50d2e3caca5` |
+| Debug APK SHA-256 | `bdfe6d502d58f79cff83d25791f72c6a4b12a312f577f20386fded49e5ae928c` (24,956,549 bytes) |
+| Debug certificate | Android debug certificate (`CN=Android Debug`), not the release key |
 
 4.0.0 is a major bump because wipe orchestration, P2P reset handling, remote `force_reset`
 semantics, and Debug Mode defaults (release builds start armed) are behavior changes; see the README
@@ -23,10 +25,18 @@ comparison table and `CHANGELOG.md`. It remains an app-only release with no data
 
 - Signed APK: [Wasted-v4.0.0.apk](https://github.com/lateo-im/WastedFork/releases/download/v4.0.0/Wasted-v4.0.0.apk),
   with attached [Wasted-v4.0.0.apk.sha256](https://github.com/lateo-im/WastedFork/releases/download/v4.0.0/Wasted-v4.0.0.apk.sha256).
+  This is the build that can really wipe: Debug Mode defaults **OFF** (armed).
+- Tester debug APK: [Wasted-v4.0.0-debug.apk](https://github.com/lateo-im/WastedFork/releases/download/v4.0.0/Wasted-v4.0.0-debug.apk),
+  with attached [Wasted-v4.0.0-debug.apk.sha256](https://github.com/lateo-im/WastedFork/releases/download/v4.0.0/Wasted-v4.0.0-debug.apk.sha256).
+  Debug Mode defaults **ON** (wipe paths blocked); debuggable and signed with the Android debug
+  certificate. Debug Mode can still be disabled manually with a danger confirmation.
 - `assembleSignedRelease` succeeded; `apksigner verify --verbose --print-certs` passed (APK Signature
   Scheme v2; RSA 4096; certificate DN `CN=Lateo Software, OU=Lateo, O=Lateo, L=Unknown, ST=Unknown, C=Unknown`);
   `aapt2` confirmed `me.lucky.wasted`, `versionCode=45`, `versionName=4.0.0`; the downloaded release
   asset's SHA-256 matches the value above.
+- `assembleDebug` succeeded; `apksigner` confirms the Android debug certificate; `aapt2` confirms
+  `application-debuggable` and the same package/version; the downloaded debug asset's SHA-256
+  matches the value above.
 - CI on `61c8f51`: [Android CI run 52336371600](https://github.com/lateo-im/WastedFork/actions/runs/52336371600)
   passed web tests, JVM tests (288), debug APK, and unsigned release APK; wrapper validation
   `52336371489` passed.
@@ -39,10 +49,13 @@ comparison table and `CHANGELOG.md`. It remains an app-only release with no data
 ## What ships
 
 - **Signed release APK:** `Wasted-v4.0.0.apk` (Debug Mode defaults **OFF**, i.e. wipe paths armed on
-  a fresh install). This is the APK to publish after signing verification.
-- **Debug APK for safe tester smoke tests:** `Wasted-v4.0.0-debug.apk` (Debug Mode defaults **ON**,
-  so wipe paths are blocked unless explicitly disabled). Useful for UI, provisioning, setup, and
-  installer checks without destructive wipe behavior.
+  a fresh install — **this is the build that can really wipe**). This is the APK to publish after
+  signing verification.
+- **Debug APK for tester checks:** `Wasted-v4.0.0-debug.apk` (Debug Mode defaults **ON**, so wipe
+  paths are blocked unless explicitly disabled). Attached alongside the signed APK in the release
+  for testers who want to exercise triggers, UI, provisioning, pairing, and remote flows without
+  destructive wipes. Debug Mode remains a runtime switch and can be disabled with a danger
+  confirmation; keep it ON for non-destructive testing.
 - Source for the release (tag `v4.0.0`, created only at publish time).
 - **No database update and no dashboard redeploy:** SQL remains release 3.0.0 / schema 1. Existing
   self-hosted Supabase projects stay compatible without running SQL. `web/package.json` and
@@ -165,5 +178,6 @@ Prepared in the repository:
 - [x] Local non-destructive verification prepared (JVM 288, web 94, debug and unsigned release APK).
 - [x] Signed APK built and verified: `Wasted-v4.0.0.apk`, SHA-256 `73b026af...`, certificate SHA-256
       `ed9953ed...`; signing files moved out before publication.
-- [x] Tag `v4.0.0` and GitHub Release published as pre-release with signed APK + checksum.
+- [x] Tag `v4.0.0` and GitHub Release published as pre-release with signed APK + checksum, plus the
+      debug APK + checksum for non-destructive tester checks.
 - [ ] Tester feedback / optional on-device validation recorded (deferred per OPEN-2).

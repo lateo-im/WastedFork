@@ -53,6 +53,9 @@ required.
   dependency, AGP, Kotlin, Gradle, or SDK was upgraded.
 - Verification: 288 JVM unit tests (all non-destructive, fakes/failure injection), 94 web tests, and
   debug APK build verified in CI.
+- Release assets include both `Wasted-v4.0.0.apk` (signed release build; Debug Mode defaults OFF, so
+  it can really wipe) and `Wasted-v4.0.0-debug.apk` (debug build; Debug Mode defaults ON, wipe paths
+  blocked for non-destructive tester trigger/UI checks), each with a SHA-256 checksum file.
 
 ### Upgrade Notes
 - Install the signed release APK over an existing installation only with the same signing key;

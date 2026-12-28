@@ -1,10 +1,16 @@
 # Wasted (Modded v4.0.0) — WastedFork
 
+[![Android CI](https://github.com/lateo-im/WastedFork/actions/workflows/android.yml/badge.svg?branch=mod)](https://github.com/lateo-im/WastedFork/actions/workflows/android.yml)
+[![Latest release](https://img.shields.io/github/v/release/lateo-im/WastedFork?include_prereleases&label=release)](https://github.com/lateo-im/WastedFork/releases)
+[![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
+
+**Quick links:** [Releases](https://github.com/lateo-im/WastedFork/releases) · [CI workflow](https://github.com/lateo-im/WastedFork/actions/workflows/android.yml) · [Roadmap](ROADMAP.md) · [Orchestrator docs](docs/orchestrator/README.md) · [Changelog](CHANGELOG.md)
+
 WastedFork is a fork of [Wasted (Modded)](https://github.com/anonfaded/Wasted) v3.0.0, itself a modded version of the original [Wasted](https://github.com/x13a/Wasted) by [@x13a](https://github.com/x13a). It keeps Wasted's emergency lock-and-wipe features and turns the wipe path into an independent, fallback-safe emergency orchestrator.
 
 **Lineage:** `x13a/Wasted` → `anonfaded/Wasted` (`mod`, v3.0.0, commit `6a9df0c`) → `lateo-im/WastedFork` (`mod`, v4.0.0).
 
-> **Release 4.0.0 (app-only, pre-release):** the signed APK and checksums are available in the [`v4.0.0` GitHub Release](https://github.com/lateo-im/WastedFork/releases/tag/v4.0.0). See [`CHANGELOG.md`](CHANGELOG.md) and [`docs/orchestrator/RELEASE.md`](docs/orchestrator/RELEASE.md). Database schema/SQL is unchanged from upstream (SQL release 3.0.0, schema 1); no database update or dashboard redeploy is required.
+> **Release 4.0.0 (app-only, pre-release):** the [`v4.0.0` GitHub Release](https://github.com/lateo-im/WastedFork/releases/tag/v4.0.0) includes the **signed release APK** (armed: Debug Mode **OFF** by default — it can really wipe), the **debug APK** (Debug Mode **ON** by default — wipe paths blocked for tester trigger/UI checks), and their SHA-256 checksums. See [`CHANGELOG.md`](CHANGELOG.md) and [`docs/orchestrator/RELEASE.md`](docs/orchestrator/RELEASE.md). Database schema/SQL is unchanged from upstream (SQL release 3.0.0, schema 1); no database update or dashboard redeploy is required.
 
 ## Why this fork exists
 
@@ -35,6 +41,7 @@ Compared with upstream **Wasted (Modded) v3.0.0** (`anonfaded/Wasted`, `mod` at 
 ### Upgrade notes at a glance
 
 - **Release builds start with Debug Mode OFF** (armed); debug builds start with it ON (blocked). Check the Debug Mode switch after updating if you want wipes blocked.
+- **Which APK for testers:** `Wasted-v4.0.0.apk` is the release build and can really wipe; `Wasted-v4.0.0-debug.apk` starts with Debug Mode **ON**, so wipe paths are blocked for trigger, UI, provisioning, P2P, and remote testing. Debug Mode is a runtime switch: keep it ON if you do not want real wipes.
 - **P2P reset no longer waits for local confirmation** from a paired and authenticated peer.
 - **Remote Force Reset runs from the local journal** without waiting for server transitions; notifications remain best-effort.
 - **The same signing key is required** to update over an existing install; unsigned release artifacts are never for distribution.
