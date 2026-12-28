@@ -438,4 +438,131 @@ class WipeOrchestratorTest {
         assertTrue(attempt.message!!.contains("system user"))
         assertTrue((result as ResetResult.Failed).message.contains("system user"))
     }
+
+    @Test
+    fun `milestone C registry order is DO legacy Dhizuku then root Shizuku manual`() {
+        assertEquals(
+            listOf("device_owner", "legacy_admin", "dhizuku", "root", "shizuku", "manual"),
+            WipeBackends.ORDER,
+        )
+    }
+
+    @Test
+    fun `milestone C canonical order continues through all unavailable privileges`() {
+        val log = mutableListOf<String>()
+        val fullIds = setOf("device_owner", "legacy_admin", "dhizuku")
+        val backends = WipeBackends.ORDER.map { id ->
+            backend(
+                id = id,
+                capability = if (id in fullIds) WipeCapability.FULL_RESET else WipeCapability.BEST_EFFORT,
+                outcome = WipeOutcome.NOT_APPLICABLE,
+                attemptLog = log,
+            )
+        }
+
+        val result = WipeOrchestrator(backends) { false }.execute()
+
+        assertTrue(result is ResetResult.NotSupported)
+        assertEquals(WipeBackends.ORDER, log)
+        assertEquals(
+            WipeBackends.ORDER,
+            (result as ResetResult.NotSupported).report.attempts.map { it.backendId },
+        )
+    }
+
+    @Test
+    fun `milestone C canonical order continues through failing full reset and best effort privileges`() {
+        val log = mutableListOf<String>()
+        val fullIds = setOf("device_owner", "legacy_admin", "dhizuku")
+        val failingIds = setOf("legacy_admin", "dhizuku", "root", "shizuku")
+        val backends = WipeBackends.ORDER.map { id ->
+            backend(
+                id = id,
+                capability = if (id in fullIds) WipeCapability.FULL_RESET else WipeCapability.BEST_EFFORT,
+                outcome = when {
+                    id in failingIds -> WipeOutcome.FAILED
+                    id == "manual" -> WipeOutcome.COMPLETED
+                    else -> WipeOutcome.NOT_APPLICABLE
+                },
+                message = if (id in failingIds) "$id failed" else "ok",
+                attemptLog = log,
+            )
+        }
+
+        val result = WipeOrchestrator(backends) { false }.execute()
+
+        assertTrue(result is ResetResult.BestEffort)
+        assertEquals(WipeBackends.ORDER, log)
+        val report = (result as ResetResult.BestEffort).report
+        assertEquals(WipeBackends.ORDER, report.attempts.map { it.backendId })
+        assertEquals(
+            listOf(
+                WipeOutcome.NOT_APPLICABLE,
+                WipeOutcome.FAILED,
+                WipeOutcome.FAILED,
+                WipeOutcome.FAILED,
+                WipeOutcome.FAILED,
+                WipeOutcome.COMPLETED,
+            ),
+            report.attempts.map { it.outcome },
+        )
+    }
+
+    @Test
+    fun `milestone C all full reset and best effort failures return failed after attempting every backend`() {
+        val log = mutableListOf<String>()
+        val fullIds = setOf("device_owner", "legacy_admin", "dhizuku")
+        val backends = WipeBackends.ORDER.map { id ->
+            backend(
+                id = id,
+                capability = if (id in fullIds) WipeCapability.FULL_RESET else WipeCapability.BEST_EFFORT,
+                outcome = if (id == "manual") WipeOutcome.NOT_APPLICABLE else WipeOutcome.FAILED,
+                message = "$id rejected",
+                attemptLog = log,
+            )
+        }
+
+        val result = WipeOrchestrator(backends) { false }.execute()
+
+        assertTrue(result is ResetResult.Failed)
+        assertEquals(WipeBackends.ORDER, log)
+        assertEquals(6, (result as ResetResult.Failed).report.attempts.size)
+        assertEquals("device_owner rejected", result.message)
+    }
+
+    @Test
+    fun `milestone C full reset acceptance at each full reset position stops later backends`() {
+        val fullOrder = listOf("device_owner", "legacy_admin", "dhizuku")
+        for (acceptedId in fullOrder) {
+            val log = mutableListOf<String>()
+            val fullIds = fullOrder.toSet()
+            val backends = WipeBackends.ORDER.map { id ->
+                backend(
+                    id = id,
+                    capability = if (id in fullIds) WipeCapability.FULL_RESET else WipeCapability.BEST_EFFORT,
+                    outcome = when {
+                        id == acceptedId -> WipeOutcome.ACCEPTED
+                        id in fullIds && fullOrder.indexOf(id) < fullOrder.indexOf(acceptedId) ->
+                            WipeOutcome.NOT_APPLICABLE
+                        id in fullIds -> WipeOutcome.FAILED
+                        else -> WipeOutcome.COMPLETED
+                    },
+                    attemptLog = log,
+                )
+            }
+
+            val result = WipeOrchestrator(backends) { false }.execute()
+
+            assertTrue(result is ResetResult.Initiated)
+            val expectedLog = fullOrder.take(fullOrder.indexOf(acceptedId) + 1)
+            assertEquals(expectedLog, log)
+            assertEquals(
+                expectedLog,
+                (result as ResetResult.Initiated).report.attempts.map { it.backendId },
+            )
+            assertTrue(
+                backends.filter { it.id !in expectedLog }.all { it.attemptCalls == 0 },
+            )
+        }
+    }
 }

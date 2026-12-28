@@ -185,4 +185,57 @@ class WipeSupportTest {
         assertEquals(0, throwing.attemptCalls)
         assertEquals(0, manual.attemptCalls)
     }
+
+    @Test
+    fun `ready dhizuku maps to tier 1 without prompting or attempting`() {
+        val dhizuku = FakeWipeBackend(
+            DhizukuWipeBackend.ID,
+            WipeCapability.FULL_RESET,
+            availability = WipeAvailability.READY,
+        )
+        val manual = FakeWipeBackend(
+            ManualWipeBackend.ID,
+            WipeCapability.BEST_EFFORT,
+            availability = WipeAvailability.READY,
+        )
+
+        val status = WipeSupport.evaluate(listOf(dhizuku, manual), true)
+
+        assertTrue(status.isSupported)
+        assertEquals(WipeSupport.TIER_FULL_RESET, status.tier)
+        assertTrue(status.userMessage.contains("Dhizuku"))
+        assertEquals(0, dhizuku.attemptCalls)
+        assertEquals(0, manual.attemptCalls)
+    }
+
+    @Test
+    fun `ready root without shizuku maps to tier 2`() {
+        val dhizuku = FakeWipeBackend(
+            DhizukuWipeBackend.ID,
+            WipeCapability.FULL_RESET,
+            availability = WipeAvailability.UNAVAILABLE,
+        )
+        val root = FakeWipeBackend(
+            RootWipeBackend.ID,
+            WipeCapability.BEST_EFFORT,
+            availability = WipeAvailability.READY,
+        )
+        val shizuku = FakeWipeBackend(
+            ShizukuWipeBackend.ID,
+            WipeCapability.BEST_EFFORT,
+            availability = WipeAvailability.UNAVAILABLE,
+        )
+        val manual = FakeWipeBackend(
+            ManualWipeBackend.ID,
+            WipeCapability.BEST_EFFORT,
+            availability = WipeAvailability.READY,
+        )
+
+        val status = WipeSupport.evaluate(listOf(dhizuku, root, shizuku, manual), false)
+
+        assertTrue(status.isSupported)
+        assertEquals(WipeSupport.TIER_STRONG_BEST_EFFORT, status.tier)
+        assertTrue(status.userMessage.contains("Strong wipe"))
+        assertEquals(0, root.attemptCalls)
+    }
 }

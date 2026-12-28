@@ -59,11 +59,11 @@ object WipeSupport {
             !isSupported -> "No wipe backend is available on this device."
             fullResetReady -> fullResetMessage(fullResetBackend)
             strongBestEffortReady ->
-                "Strong wipe armed: TRIM + app data clear + file deletion on trigger."
+                "Strong wipe armed: root/Shizuku TRIM + app data clear + file deletion on trigger."
             tier == TIER_PARTIAL_FILE_WIPE ->
-                "Partial wipe armed: photos and files deleted. Enable Shizuku for stronger protection."
+                "Partial wipe armed: photos and files deleted. Enable root or Shizuku for stronger protection."
             else ->
-                "Minimal wipe: only Wasted data cleared. Grant All Files Access and enable Shizuku."
+                "Minimal wipe: only Wasted data cleared. Grant All Files Access and enable root or Shizuku."
         }
         return WipeSupportStatus(
             isSupported = isSupported,
@@ -77,6 +77,8 @@ object WipeSupport {
             "Full factory reset armed — Device Owner mode active."
         LegacyAdminWipeBackend.ID ->
             "Full factory reset available (Android 13 or earlier)."
+        DhizukuWipeBackend.ID ->
+            "Full factory reset armed — Dhizuku owner mode active."
         else -> "Full factory reset armed."
     }
 }

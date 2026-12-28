@@ -264,6 +264,15 @@ dependencies {
     implementation 'dev.rikka.shizuku:api:13.1.5'
     implementation 'dev.rikka.shizuku:provider:13.1.5'
 
+    // Milestone C privilege backends (no existing dependency upgrades).
+    // Reference Dhizuku 2.6.0 / hiddenapibypass 6.2 require compileSdk 37; these latest
+    // compatible releases have minCompileSdk <= 36 (see docs/orchestrator/DECISIONS.md).
+    implementation 'io.github.iamr0s:Dhizuku-API:2.5.4'
+    implementation 'com.github.topjohnwu.libsu:core:6.0.0'
+    implementation 'com.github.topjohnwu.libsu:service:6.0.0'
+    // Isolated hidden-API exemption for the Dhizuku DevicePolicyManager binder bridge
+    implementation 'org.lsposed.hiddenapibypass:hiddenapibypass:6.1'
+
     // Remote management — Supabase (Auth / PostgREST / Realtime) on the OkHttp stack
     implementation platform('io.github.jan-tennert.supabase:bom:3.9.0')
     implementation 'io.github.jan-tennert.supabase:auth-kt'

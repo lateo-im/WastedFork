@@ -3,10 +3,12 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <!--
-        Override Shizuku library minSdk declaration (24) — Shizuku itself supports API 23+.
-        We guard all Shizuku calls at runtime with Build.VERSION.SDK_INT checks anyway.
+        Override library minSdk declarations where the app guards all calls at runtime:
+        - Shizuku itself supports API 23+ (library declares 24).
+        - Dhizuku-API declares minSdk 26; Wasted stays minSdk 24 and never initializes
+          Dhizuku below API 26 (the backend reports NOT_APPLICABLE instead).
     -->
-    <uses-sdk tools:overrideLibrary="rikka.shizuku.api,rikka.shizuku.provider" />
+    <uses-sdk tools:overrideLibrary="rikka.shizuku.api,rikka.shizuku.provider,com.rosan.dhizuku.api" />
 
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
@@ -318,6 +320,18 @@
             android:enabled="true"
             android:exported="false"
             android:process=":shizuku"
+            tools:ignore="Instantiatable" />
+
+        <!--
+            libsu RootService — runs in the root context via the libsu root server.
+            Not exported and isolated in its own process. The binder rejects any process
+            that is not running as UID 0.
+        -->
+        <service
+            android:name=".admin.privilege.RootShellService"
+            android:enabled="true"
+            android:exported="false"
+            android:process=":root"
             tools:ignore="Instantiatable" />
 
     </application>

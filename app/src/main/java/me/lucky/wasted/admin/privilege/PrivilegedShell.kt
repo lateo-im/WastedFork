@@ -112,6 +112,135 @@ interface PrivilegedShell {
 }
 
 /**
+ * Bounded argv-safe command vocabulary shared by the Shizuku and root best-effort backends.
+ *
+ * The root service only accepts commands recognized by [rootPolicyViolation], so partition,
+ * recovery, bootloader, FRP, and arbitrary shell commands can never be executed through it.
+ */
+object WipeShellCommands {
+    const val TRIM_TIMEOUT_MS: Long = 30_000L
+    const val LIST_TIMEOUT_MS: Long = 15_000L
+    const val CLEAR_TIMEOUT_MS: Long = 15_000L
+    const val EXTERNAL_STORAGE_TIMEOUT_MS: Long = 30_000L
+
+    private const val PER_USER_RANGE = 100_000
+    private val USER_REGEX = Regex("""UserInfo\{\s*(\d+)\s*:""")
+    private val PACKAGE_NAME_REGEX = Regex("""^[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)*$""")
+    private val USER_ID_REGEX = Regex("""^\d+$""")
+    private val EXTERNAL_PATH_REGEX = Regex("""^/storage/emulated/(\d+)/(.+)$""")
+
+    private val PUBLIC_DIRECTORIES = listOf(
+        "Download",
+        "DCIM",
+        "Documents",
+        "Pictures",
+        "Movies",
+        "Music",
+        "Alarms",
+        "Notifications",
+        "Podcasts",
+        "Ringtones",
+    )
+    private val Q_DIRECTORIES = listOf("Screenshots")
+    private val ANDROID_DIRECTORIES = listOf(
+        "Android/data",
+        "Android/obb",
+        "Android/media",
+    )
+    private val ALL_EXTERNAL_SUFFIXES: Set<String> =
+        (PUBLIC_DIRECTORIES + Q_DIRECTORIES + ANDROID_DIRECTORIES).toSet()
+
+    fun currentUserId(): Int = android.os.Process.myUid() / PER_USER_RANGE
+
+    fun trim(): List<String> = listOf("sm", "fstrim")
+
+    fun listUsers(): List<String> = listOf("pm", "list", "users")
+
+    fun listPackages(userId: Int): List<String> =
+        listOf("pm", "list", "packages", "-3", "--user", userId.toString())
+
+    fun clearPackage(userId: Int, packageName: String): List<String> =
+        listOf("pm", "clear", "--user", userId.toString(), packageName)
+
+    fun externalDirectories(sdkInt: Int): List<String> = buildList {
+        addAll(PUBLIC_DIRECTORIES)
+        if (sdkInt >= 29) addAll(Q_DIRECTORIES)
+        addAll(ANDROID_DIRECTORIES)
+    }
+
+    fun deleteExternalStorage(userId: Int, sdkInt: Int): List<String> =
+        listOf("rm", "-rf", "--") +
+            externalDirectories(sdkInt).map { "/storage/emulated/$userId/$it" }
+
+    fun parseUserIds(stdout: String): List<Int> =
+        USER_REGEX.findAll(stdout)
+            .mapNotNull { match -> match.groupValues[1].toIntOrNull() }
+            .filter { it >= 0 }
+            .distinct()
+            .toList()
+
+    fun parsePackageNames(stdout: String): List<String> =
+        stdout.lineSequence()
+            .map { line -> line.trim() }
+            .mapNotNull { line ->
+                if (!line.startsWith("package:")) {
+                    null
+                } else {
+                    line.removePrefix("package:").trim().takeIf { it.isNotEmpty() }
+                }
+            }
+            .distinct()
+            .toList()
+
+    /** Returns null when [argv] is one of the bounded root wipe operations, else a reason. */
+    fun rootPolicyViolation(argv: List<String>): String? {
+        if (argv.isEmpty()) return "No command specified"
+        if (argv == trim() || argv == listUsers()) return null
+        if (argv.size == 6 &&
+            argv[0] == "pm" &&
+            argv[1] == "list" &&
+            argv[2] == "packages" &&
+            argv[3] == "-3" &&
+            argv[4] == "--user" &&
+            isUserId(argv[5])
+        ) {
+            return null
+        }
+        if (argv.size == 5 &&
+            argv[0] == "pm" &&
+            argv[1] == "clear" &&
+            argv[2] == "--user" &&
+            isUserId(argv[3]) &&
+            PACKAGE_NAME_REGEX.matches(argv[4])
+        ) {
+            return null
+        }
+        if (argv.size > 3 && argv[0] == "rm" && argv[1] == "-rf" && argv[2] == "--") {
+            for (path in argv.drop(3)) {
+                if (!isAllowedExternalPath(path)) {
+                    return "Path is not in the bounded external storage wipe set: $path"
+                }
+            }
+            return null
+        }
+        return "Command is not in the bounded root wipe operation set"
+    }
+
+    private fun isUserId(value: String): Boolean =
+        USER_ID_REGEX.matches(value) && (value.toIntOrNull() ?: -1) >= 0
+
+    private fun isAllowedExternalPath(path: String): Boolean {
+        val match = EXTERNAL_PATH_REGEX.matchEntire(path) ?: return false
+        val userId = match.groupValues[1]
+        val suffix = match.groupValues[2]
+        return isUserId(userId) &&
+            !suffix.contains("..") &&
+            !suffix.contains("*") &&
+            suffix in ALL_EXTERNAL_SUFFIXES
+    }
+}
+
+/**
  * Runs a command given as an argv list (never through an intermediate shell) and captures
  * stdout, stderr, exit code, and timeout state. Pure JVM so it can be unit-tested with a fake
  * [Process] starter.

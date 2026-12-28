@@ -90,4 +90,16 @@
     <string name="files_access_action">Grant Files Access</string>
     <string name="proceed">Proceed</string>
     <string name="cancel">Cancel</string>
+
+    <!-- Optional privilege backends (Milestone C) -->
+    <string name="privilege_card_header">Optional privileges</string>
+    <string name="root_status_granted">Root: granted — app data clears, external storage cleanup and TRIM armed (best effort)</string>
+    <string name="root_status_not_granted">Root: not granted — optional best-effort fallback</string>
+    <string name="root_action_grant">Grant Root</string>
+    <string name="root_action_recheck">Recheck Root</string>
+    <string name="dhizuku_status_ready">Dhizuku: owner available — full factory reset backend armed</string>
+    <string name="dhizuku_status_permission">Dhizuku: permission not granted</string>
+    <string name="dhizuku_status_unavailable">Dhizuku: not installed, not activated, or unsupported</string>
+    <string name="dhizuku_action_grant">Grant Dhizuku Permission</string>
+    <string name="dhizuku_action_check">Check Dhizuku</string>
 </resources>

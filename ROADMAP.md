@@ -8,7 +8,9 @@ milestone.
 **Milestone A complete and CI green**; **OPEN-1 resolved** (debug builds default Debug Mode ON /
 wipe blocked, release builds default OFF; unreadable state still fails closed). **Milestone B
 complete and CI green** (typed Device Owner provisioning, structured shell result; JVM tests,
-debug build, and web tests verified). Next: Milestone C, slice 1.
+debug build, and web tests verified). **Milestone C complete locally** (root + Dhizuku backends,
+structured Shizuku backend; JVM tests, debug build, and web tests verified). Next: Milestone D,
+slice 1.
 
 ## Operating rules
 
@@ -189,62 +191,69 @@ introducing any trigger dependency.
 
 ## Milestone C — ADB/root and Dhizuku backends derived from OwnDroid concepts
 
-**Status:** Not started (depends on B).
+**Status:** Completed (2026-12-28).
 
 **Goal:** Add independent privilege backends and include them in the orchestrator without
 interactive prompts during wipe.
 
 **Files:**
 
-- New: `admin/privilege/PrivilegedShell.kt`, `admin/privilege/RootShellService.kt`,
-  `admin/wipe/RootWipeBackend.kt`, `admin/wipe/DhizukuWipeBackend.kt` (plus small fake-friendly
-  ports as needed).
+- New: `admin/privilege/RootShellService.kt` (libsu RootService, AIDL `IRootShell`, non-prompting
+  root client and setup helper), `admin/privilege/HiddenApiExemptions.kt` (isolated exemption used
+  only by the Dhizuku DPM bridge), `admin/wipe/RootWipeBackend.kt`,
+  `admin/wipe/DhizukuWipeBackend.kt` (+ production status/api/setup helpers),
+  `admin/wipe/ShellWipeOperationRunner.kt`, `aidl/me/lucky/wasted/admin/privilege/IRootShell.aidl`.
+  `admin/privilege/PrivilegedShell.kt` (introduced in B) was extended with the shared bounded
+  `WipeShellCommands` vocabulary/policy.
 - Modify: `admin/wipe/ShizukuWipeBackend.kt` (structured shell, argv-safe commands, awaited TRIM,
-  per-command results/timeouts, continuation), backend composition, `shizuku/ShizukuShell.kt` /
-  `ShizukuManager.kt` as needed, `AndroidManifest.xml` (non-exported root service), explicit
-  privilege setup UI in `fragment/MainFragment.kt` + layouts/strings, `app/build.gradle`
-  (dependency additions only).
-- Tests: new `admin/wipe/ShizukuWipeBackendTest.kt`, `RootWipeBackendTest.kt`,
-  `DhizukuWipeBackendTest.kt`; extend `WipeOrchestratorTest.kt`.
+  per-command results/timeouts, continuation), `admin/wipe/WipeBackends.kt`,
+  `admin/wipe/WipeSupport.kt`, `AndroidManifest.xml` (non-exported root service, Dhizuku minSdk
+  override), explicit privilege setup UI in `fragment/MainFragment.kt` + layout/strings,
+  `app/build.gradle` and `settings.gradle` (dependency additions/repository only).
+- Tests: `admin/wipe/ShizukuWipeBackendTest.kt`, `RootWipeBackendTest.kt`,
+  `DhizukuWipeBackendTest.kt`; new `admin/privilege/RootShellServiceTest.kt`; extended
+  `WipeOrchestratorTest.kt` and `WipeSupportTest.kt`.
 
 **Dependency allowance (only here, no upgrades to existing deps):**
 
-- Dhizuku client API (`io.github.iamr0s:Dhizuku-API`, reference version 2.6.0; **no** server API).
-- libsu `core` + `service` (reference version 6.0.0) for root service.
-- `hiddenapibypass` only if needed and isolated (reference 6.2), compatible with baseline build.
-- Verify `minSdk 24` / `compileSdk 36` compatibility before pinning; document chosen versions in
-  `DECISIONS.md` if they differ from the reference candidates.
+- Dhizuku client API (pinned `io.github.iamr0s:Dhizuku-API:2.5.4`; **no** server API; reference
+  2.6.0 requires compileSdk 37).
+- libsu `core` + `service` `6.0.0` for root service (JitPack group-restricted repository).
+- `hiddenapibypass` pinned `6.1` (reference 6.2 requires compileSdk 37), isolated to the Dhizuku
+  DPM binder reflection in `HiddenApiExemptions.kt`.
+- Verified `minSdk 24` / `compileSdk 36` compatibility; chosen versions/differences documented in
+  `DECISIONS.md` (D5).
 
 **Work items:**
 
-- [ ] `PrivilegedShell` structured contract and `ShizukuWipeBackend` upgrade: ADB UID 2000 shell,
+- [x] `PrivilegedShell` structured contract and `ShizukuWipeBackend` upgrade: ADB UID 2000 shell,
       `pm clear` per package/user, awaited `sm fstrim` (no `&`), per-command error tracking,
       timeouts, continue after individual errors.
-- [ ] `RootShellService` via libsu RootService in root context, UID 0 guard, non-prompting
+- [x] `RootShellService` via libsu RootService in root context, UID 0 guard, non-prompting
       readiness check; `RootWipeBackend` with bounded best-effort operation set (app data/cache,
       external storage, awaited TRIM; no partition/recovery/bootloader/FRP/undocumented commands);
       no root prompt during wipe; explicit setup UI action/status.
-- [ ] `DhizukuWipeBackend`: client-only readiness (`Dhizuku.init` + `isPermissionGranted` without
+- [x] `DhizukuWipeBackend`: client-only readiness (`Dhizuku.init` + `isPermissionGranted` without
       prompting; NOT_APPLICABLE if absent), owner-component Dhizuku DPM binder wrapper, API 34+
       `wipeDevice(flags)` / lower `wipeData(flags[, reason])` version guards, eUICC flag handling;
       explicit permission setup action/status outside triggers.
-- [ ] Compose order: Device Owner → legacy admin → Dhizuku (full reset), then root → Shizuku →
+- [x] Compose order: Device Owner → legacy admin → Dhizuku (full reset), then root → Shizuku →
       manual (best-effort); failures/NOT_APPLICABLE continue.
-- [ ] Manifest/service registration (not exported, root service dedicated process); no Dhizuku
+- [x] Manifest/service registration (not exported, root service dedicated process); no Dhizuku
       server mode.
 
 **Tests:**
 
-- [ ] Shizuku backend: disconnected/permission missing → NOT_APPLICABLE with zero commands;
+- [x] Shizuku backend: disconnected/permission missing → NOT_APPLICABLE with zero commands;
       awaited TRIM; per-package failures continue; exit codes/timeouts surfaced.
-- [ ] Root backend: root not already granted → NOT_APPLICABLE, zero calls/prompts; non-root service
+- [x] Root backend: root not already granted → NOT_APPLICABLE, zero calls/prompts; non-root service
       rejected; per-operation results/timeout; forbidden command categories never emitted.
-- [ ] Dhizuku backend: init failure/permission missing → NOT_APPLICABLE without prompt; binder
+- [x] Dhizuku backend: init failure/permission missing → NOT_APPLICABLE without prompt; binder
       exception → FAILED; API 34+ `wipeDevice(flags)`, API 28–33 `wipeData(flags, reason)`,
       API 24–27 `wipeData(flags)`; eUICC flag.
-- [ ] Orchestrator tests cover C ordering and continuation through all combinations of
+- [x] Orchestrator tests cover C ordering and continuation through all combinations of
       unavailable/failing privileges.
-- [ ] Full JVM suite + `assembleDebug` green in equipped environment.
+- [x] Full JVM suite + `assembleDebug` green in equipped environment.
 
 **Completion criteria:**
 
@@ -253,7 +262,20 @@ interactive prompts during wipe.
 - Provisioning/setup UI is explicit; dependency/build-stack constraints respected.
 - Tests/build gates pass.
 
-**Evidence:** _None yet._
+**Evidence (2026-12-28, local non-destructive verification):**
+
+- Portable toolchain outside the repo: Temurin JDK 17.0.21.1, Android SDK platform 36 +
+  build-tools 36.0.0/35.0.0, Node 24.24.0, pnpm 12.18.0. No device, emulator, ADB, root service,
+  DPM, `pm clear`, TRIM, or wipe operation was invoked; JVM tests use fakes/failure injection only.
+  No existing dependency or build-stack upgrades.
+- `.\gradlew.bat testDebugUnitTest --no-daemon --console=plain` — **PASS** (BUILD SUCCESSFUL;
+  268 tests, 0 failures/errors/skipped; Milestone C coverage in `ShizukuWipeBackendTest` 14,
+  `RootWipeBackendTest` 10, `DhizukuWipeBackendTest` 9, `RootShellServiceTest` 4,
+  `WipeOrchestratorTest` 19, `WipeSupportTest` 9).
+- `.\gradlew.bat assembleDebug --no-daemon --console=plain` — **PASS** (BUILD SUCCESSFUL; debug APK
+  built; D8 emitted non-fatal Kotlin metadata warnings). Incidental generated asset changes from
+  the build were reverted so only Milestone C sources/tests/docs remain.
+- `node --test tests/*.test.js` in `web/` — **PASS** (94/94).
 
 ---
 

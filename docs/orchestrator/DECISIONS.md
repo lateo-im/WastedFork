@@ -59,6 +59,16 @@ instructions; resolve them explicitly with the project owner.
   `wipeDevice(flags)` on API 34+ or `wipeData(flags[, reason])` below, version-guarded.
 - Only Milestone C may add dependencies: isolated Dhizuku client API, libsu `core`/`service`, and
   `hiddenapibypass` only if required and isolated. Existing dependencies/build stack stay unchanged.
+- Pinned Milestone C versions (compatibility-verified against `compileSdk 36` / AGP 8.13.2 /
+  `minSdk 24`, without upgrading the build stack): `io.github.iamr0s:Dhizuku-API:2.5.4` and
+  `org.lsposed.hiddenapibypass:hiddenapibypass:6.1` (the reference 2.6.0/6.2 AAR metadata requires
+  `compileSdk 37`, so the latest compatible releases are used); `com.github.topjohnwu.libsu:core`
+  and `:service` `6.0.0` from a JitPack repository restricted to the `com.github.topjohnwu.libsu`
+  group. `hiddenapibypass` is isolated in `admin/privilege/HiddenApiExemptions.kt` to the
+  `android.app.admin` DPM binder reflection used only by the Dhizuku client. Dhizuku-API declares
+  library `minSdk 26`: Wasted keeps `minSdk 24`, declares `tools:overrideLibrary` for the Dhizuku
+  package, and guards every Dhizuku call to API 26+ (below API 26 the backend reports
+  `NOT_APPLICABLE`).
 
 ### D6 — Trigger independence and P2P behavior (Milestone D)
 - Status: accepted.

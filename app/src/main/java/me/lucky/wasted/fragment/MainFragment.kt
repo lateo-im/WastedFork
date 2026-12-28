@@ -27,6 +27,8 @@ import me.lucky.wasted.R
 import me.lucky.wasted.admin.DeviceAdminManager
 import me.lucky.wasted.admin.DeviceOwnerProvisioner
 import me.lucky.wasted.admin.ProvisioningResult
+import me.lucky.wasted.admin.privilege.RootAccess
+import me.lucky.wasted.admin.wipe.DhizukuSetup
 import me.lucky.wasted.settings.LocalSettingsApplier
 import me.lucky.wasted.databinding.FragmentMainBinding
 import me.lucky.wasted.shizuku.ShizukuManager
@@ -202,6 +204,140 @@ class MainFragment : Fragment() {
             }
         }
         updateSetupCard()
+        updatePrivilegeCard()
+    }
+
+    // ─── Optional privilege backends (root / Dhizuku) ────────────────────────
+
+    private fun updatePrivilegeCard() {
+        val appContext = ctx.applicationContext
+        Thread {
+            val rootGranted = RootAccess.isGranted()
+            val dhizukuStatus = DhizukuSetup.status(appContext)
+            val act = activity ?: return@Thread
+            act.runOnUiThread {
+                if (!isAdded || view == null) return@runOnUiThread
+                binding.rootStatus.text = getString(
+                    if (rootGranted) R.string.root_status_granted
+                    else R.string.root_status_not_granted,
+                )
+                binding.rootAction.text = getString(
+                    if (rootGranted) R.string.root_action_recheck
+                    else R.string.root_action_grant,
+                )
+                binding.rootAction.isEnabled = true
+                binding.rootAction.setOnClickListener { requestRootAccess() }
+
+                binding.dhizukuStatus.text = when (dhizukuStatus) {
+                    DhizukuSetup.Status.READY ->
+                        getString(R.string.dhizuku_status_ready)
+                    DhizukuSetup.Status.PERMISSION_MISSING ->
+                        getString(R.string.dhizuku_status_permission)
+                    else -> getString(R.string.dhizuku_status_unavailable)
+                }
+                binding.dhizukuAction.text = getString(
+                    if (dhizukuStatus == DhizukuSetup.Status.PERMISSION_MISSING) {
+                        R.string.dhizuku_action_grant
+                    } else {
+                        R.string.dhizuku_action_check
+                    },
+                )
+                binding.dhizukuAction.isEnabled = true
+                binding.dhizukuAction.setOnClickListener { handleDhizukuAction() }
+            }
+        }.start()
+    }
+
+    private fun requestRootAccess() {
+        val appContext = ctx.applicationContext
+        binding.rootAction.isEnabled = false
+        Thread {
+            val alreadyGranted = RootAccess.isGranted()
+            val granted = alreadyGranted || RootAccess.requestRoot()
+            val act = activity ?: return@Thread
+            act.runOnUiThread {
+                if (!isAdded || view == null) return@runOnUiThread
+                binding.rootAction.isEnabled = true
+                refreshProtectionUI()
+                AlertDialog.Builder(ctx)
+                    .setTitle(if (granted) "Root access ready" else "Root access not granted")
+                    .setMessage(
+                        if (granted) {
+                            "The root backend is armed for best-effort app data clears, " +
+                                "external storage cleanup and TRIM. It never prompts during a wipe."
+                        } else {
+                            "Root was not granted. Optional root fallback stays unavailable; " +
+                                "other wipe backends are unaffected."
+                        },
+                    )
+                    .setPositiveButton("OK", null)
+                    .show()
+            }
+        }.start()
+    }
+
+    private fun handleDhizukuAction() {
+        val appContext = ctx.applicationContext
+        binding.dhizukuAction.isEnabled = false
+        Thread {
+            val status = DhizukuSetup.status(appContext)
+            val act = activity ?: return@Thread
+            act.runOnUiThread {
+                if (!isAdded || view == null) return@runOnUiThread
+                when (status) {
+                    DhizukuSetup.Status.PERMISSION_MISSING -> {
+                        DhizukuSetup.requestPermission(appContext) { granted ->
+                            activity?.runOnUiThread {
+                                if (!isAdded || view == null) return@runOnUiThread
+                                binding.dhizukuAction.isEnabled = true
+                                refreshProtectionUI()
+                                AlertDialog.Builder(ctx)
+                                    .setTitle(
+                                        if (granted) "Dhizuku permission granted"
+                                        else "Dhizuku permission not granted",
+                                    )
+                                    .setMessage(
+                                        if (granted) {
+                                            "The Dhizuku full-reset backend is armed as a " +
+                                                "fallback after Device Owner and legacy admin."
+                                        } else {
+                                            "Dhizuku permission was not granted. Other wipe " +
+                                                "backends are unaffected."
+                                        },
+                                    )
+                                    .setPositiveButton("OK", null)
+                                    .show()
+                            }
+                        }
+                    }
+                    DhizukuSetup.Status.READY -> {
+                        binding.dhizukuAction.isEnabled = true
+                        refreshProtectionUI()
+                        AlertDialog.Builder(ctx)
+                            .setTitle("Dhizuku ready")
+                            .setMessage(
+                                "Dhizuku is initialized and permitted. Its full factory reset " +
+                                    "backend is available without prompting during a wipe.",
+                            )
+                            .setPositiveButton("OK", null)
+                            .show()
+                    }
+                    else -> {
+                        binding.dhizukuAction.isEnabled = true
+                        refreshProtectionUI()
+                        AlertDialog.Builder(ctx)
+                            .setTitle("Dhizuku unavailable")
+                            .setMessage(
+                                "Install and activate Dhizuku as Device Owner, then grant " +
+                                    "Wasted permission from this screen. Dhizuku requires " +
+                                    "Android 8.0 or newer.",
+                            )
+                            .setPositiveButton("OK", null)
+                            .show()
+                    }
+                }
+            }
+        }.start()
     }
 
     /**
