@@ -10,9 +10,10 @@ wipe blocked, release builds default OFF; unreadable state still fails closed). 
 complete and CI green** (typed Device Owner provisioning, structured shell result; JVM tests,
 debug build, and web tests verified). **Milestone C complete and CI green** (root + Dhizuku
 backends, structured Shizuku backend; JVM tests, debug build, and web tests verified).
-**Milestone D complete locally** (local trigger integration + isolated lock, tile backend
+**Milestone D complete and CI green** (local trigger integration + isolated lock, tile backend
 readiness, immediate paired P2P reset with best-effort ACK, journal-authoritative remote
-`force_reset`; JVM tests, debug build, and web tests verified). Next: push/CI verification.
+`force_reset`; JVM tests, debug build, and web tests verified). All planned milestones A–D are
+complete; on-device destructive validation remains deferred per `DECISIONS.md` (D9/OPEN-2).
 
 ## Operating rules
 
@@ -286,7 +287,7 @@ interactive prompts during wipe.
 
 ## Milestone D — Trigger, P2P, and remote integration
 
-**Status:** Completed locally (2026-12-28); CI verification pending push.
+**Status:** Completed (2026-12-28); CI green.
 
 **Goal:** Route every ingress through the orchestrator and remove mandatory local confirmation and
 server/channel dependencies from recognized commands.
@@ -356,6 +357,9 @@ server/channel dependencies from recognized commands.
 - `node --test tests/*.test.js` in `web/` — **PASS** (94/94).
 - User-facing `README.md` updated for orchestrator behavior, P2P immediate reset, remote
   journal-authoritative `force_reset`, and Debug Mode defaults.
+- GitHub Actions on pushed commit `6624077`: [Android CI run 52321237293](https://github.com/lateo-im/WastedFork/actions/runs/52321237293)
+  **PASS** (web tests, `testDebugUnitTest`, `assembleDebug`); wrapper validation run `52321237252`
+  **PASS**.
 
 ---
 
