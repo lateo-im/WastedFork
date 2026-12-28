@@ -4,9 +4,10 @@ Canonical execution plan for WastedFork. Read [`AGENTS.md`](AGENTS.md) first, th
 [`docs/orchestrator/ARCHITECTURE.md`](docs/orchestrator/ARCHITECTURE.md) before implementing a
 milestone.
 
-**Current status (2026-12-28):** baseline published on `lateo-im/WastedFork` (`mod`), documentation
-complete, CI green on the baseline. **Milestone A complete** (JVM tests, debug build, and web tests
-verified locally); next: Milestone B, slice 1.
+**Current status (2026-12-28):** baseline published on `lateo-im/WastedFork` (`mod`).
+**Milestone A complete and CI green**; **OPEN-1 resolved** (debug builds default Debug Mode ON /
+wipe blocked, release builds default OFF; unreadable state still fails closed). Next: Milestone B,
+slice 1.
 
 ## Operating rules
 
@@ -113,6 +114,8 @@ unsupported status of any path never blocks remaining paths.
   built; D8 emitted non-fatal Kotlin metadata warnings). Incidental generated asset changes from
   the build were reverted so only Milestone A sources/tests/docs remain.
 - `node --test tests/*.test.js` in `web/` — **PASS** (94/94).
+- GitHub Actions on pushed commit `87fabec`: [Android CI run 52309544614](https://github.com/lateo-im/WastedFork/actions/runs/52309544614)
+  **PASS** (web tests, `testDebugUnitTest`, `assembleDebug`); wrapper validation run `52309544555` **PASS**.
 
 ---
 
@@ -299,7 +302,11 @@ server/channel dependencies from recognized commands.
 
 ## Release / follow-up gates (after D)
 
-- [ ] Resolve `OPEN-1` (Debug Mode default on fresh install) in `DECISIONS.md` and implement the
-      chosen behavior with tests before any public release of the orchestrator.
-- [ ] Decide and separately approve the on-device destructive validation matrix (`OPEN-2`).
-- [ ] Update user-facing `README.md` for the orchestrator behavior once implemented.
+- [x] Resolve `OPEN-1` (Debug Mode default on fresh install) in `DECISIONS.md` and implement the
+      chosen behavior with tests: debug builds default ON (wipe blocked), release builds default
+      OFF, stored values win, unreadable/corrupt state fails closed (`DebugModePolicy`,
+      `Preferences`, `RemoteBootPolicy`; see `DECISIONS.md`).
+- [x] Decide on-device destructive validation (`OPEN-2`): deferred to testers when they exist and
+      choose to run it; not a gate for Milestones A–D. Keep implementation tests non-destructive.
+- [ ] Update user-facing `README.md` for the full orchestrator behavior once implementation lands
+      (Debug Mode default text already updated).

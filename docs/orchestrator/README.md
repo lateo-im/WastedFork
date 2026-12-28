@@ -28,4 +28,5 @@ needed to continue the work without prior chat context is in this repository.
 - Reference repositories (read-only, no code copying): Déchaîner
   (`aa8b45f70610dcd393b8c6b4ed5e9ddb934bc2bc`) and OwnDroid
   (`5f945cc78ca7ce3aaa355a4429429d71c649541f`). Details in [`BASELINE.md`](BASELINE.md).
-- Current next action: start Milestone A, slice 1 (domain types, orchestrator, fake-backend tests).
+- Current status: Milestone A complete; OPEN-1 resolved (debug builds default Debug Mode ON, release
+  builds OFF). Next action: Milestone B (Device Owner provisioning).

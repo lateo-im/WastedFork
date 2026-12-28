@@ -264,7 +264,7 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="ON: remote wipes are blocked; dangerous commands are logged and notified. OFF: real wipes are allowed; turning it off requires local confirmation."
+                android:text="ON: wipes and dangerous commands are blocked, logged, and notified. OFF: real wipes are allowed; turning it off requires local confirmation. Defaults ON in debug builds and OFF in release builds; unreadable settings fail closed."
                 android:textAppearance="?attr/textAppearanceBodySmall" />
 
             <com.google.android.material.materialswitch.MaterialSwitch

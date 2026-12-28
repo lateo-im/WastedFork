@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.os.Build
 
+import me.lucky.wasted.DebugModePolicy
 import me.lucky.wasted.Preferences
 import me.lucky.wasted.Trigger
 import me.lucky.wasted.security.TinkEncryptedSharedPreferences
@@ -13,7 +14,10 @@ import me.lucky.wasted.security.TinkEncryptedSharedPreferences
  * It intentionally contains only the values required to report status and enforce the
  * Debug-Mode gate for a remote wipe before the first user unlock.
  */
-class RemoteBootPolicy(private val prefs: SharedPreferences) {
+class RemoteBootPolicy(
+    private val prefs: SharedPreferences,
+    private val defaultDebugMode: Boolean = true,
+) {
     companion object {
         private const val FILE_NAME = "remote_boot_policy_secure_prefs"
         private const val DEBUG_MODE = "debug_mode"
@@ -27,11 +31,14 @@ class RemoteBootPolicy(private val prefs: SharedPreferences) {
                 DirectBootStorage.context(ctx),
                 FILE_NAME,
             ),
+            defaultDebugMode = DebugModePolicy.defaultForBuild(
+                DebugModePolicy.isDebuggable(ctx),
+            ),
         )
     }
 
     var debugMode: Boolean
-        get() = runCatching { prefs.getBoolean(DEBUG_MODE, true) }.getOrDefault(true)
+        get() = runCatching { prefs.getBoolean(DEBUG_MODE, defaultDebugMode) }.getOrDefault(true)
         set(value) = prefs.edit().putBoolean(DEBUG_MODE, value).apply()
 
     var lockTriggerEnabled: Boolean

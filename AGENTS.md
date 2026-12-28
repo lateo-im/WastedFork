@@ -47,9 +47,10 @@ are archived upstream context, not active instructions for the orchestrator work
 5. **No mandatory local confirmation.** After a command is recognized, P2P and remote commands
    execute without a local confirmation dialog. Server acknowledgements, P2P ACKs, notifications,
    and remote state transitions are best-effort and must never gate or undo the local wipe attempt.
-6. **Debug Mode is the only global suppression gate.** It stays fail-closed: ON, missing, corrupt,
-   or unreadable state means zero destructive calls, re-read at the final boundary. Its current
-   default ON is an open product decision; do not change it silently.
+6. **Debug Mode is the only global suppression gate.** ON or corrupt/unreadable state means zero
+   destructive calls, re-read at the final boundary. When unset, the default is build-type based:
+   debug builds ON (wipe paths blocked), release builds OFF. An explicit stored value always wins.
+   Do not change these defaults or the fail-closed read behavior silently.
 7. **Outcome honesty.** Report full factory reset accepted separately from best-effort/partial
    wipe or failure. Never present best-effort cleanup as a factory reset.
 

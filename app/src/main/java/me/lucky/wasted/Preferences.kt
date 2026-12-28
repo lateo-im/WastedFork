@@ -50,6 +50,9 @@ class Preferences(ctx: Context, encrypted: Boolean = true) {
         )
     }
 
+    private val isDebuggable: Boolean = DebugModePolicy.isDebuggable(ctx)
+    private val defaultDebugMode: Boolean = DebugModePolicy.defaultForBuild(isDebuggable)
+
     private val prefs: SharedPreferences = if (encrypted) {
         TinkEncryptedSharedPreferences.create(
             ctx,
@@ -135,16 +138,26 @@ class Preferences(ctx: Context, encrypted: Boolean = true) {
         get() = runCatching { prefs.getBoolean(BIOMETRIC_UNLOCK, true) }.getOrDefault(true)
         set(value) = prefs.edit { putBoolean(BIOMETRIC_UNLOCK, value) }
 
-    /** Fail-closed: ON when missing, corrupt, or unreadable. */
+    /**
+     * Missing value uses the build-type default (debug: ON, release: OFF).
+     * Stored values win; corrupt or unreadable state fails closed (ON).
+     */
     var isDebugMode: Boolean
-        get() = runCatching { prefs.getBoolean(DEBUG_MODE, true) }.getOrDefault(true)
+        get() {
+            val stored = try {
+                if (prefs.contains(DEBUG_MODE)) prefs.getBoolean(DEBUG_MODE, defaultDebugMode) else null
+            } catch (_: Throwable) {
+                return DebugModePolicy.resolve(null, isDebuggable, readFailed = true)
+            }
+            return DebugModePolicy.resolve(stored, isDebuggable)
+        }
         set(value) {
             runCatching { prefs.edit { putBoolean(DEBUG_MODE, value) } }
         }
 
     fun initializeDebugModeIfMissing() {
         if (runCatching { prefs.contains(DEBUG_MODE) }.getOrDefault(false)) return
-        runCatching { prefs.edit { putBoolean(DEBUG_MODE, true) } }
+        runCatching { prefs.edit { putBoolean(DEBUG_MODE, defaultDebugMode) } }
     }
 
     var timerScheduledAtMs: Long

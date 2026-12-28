@@ -26,11 +26,14 @@ instructions; resolve them explicitly with the project owner.
 - `DeviceOwnerWipeBackend` does not require `isActive()`; ownership status from DPM is sufficient.
 
 ### D3 — Debug Mode gate
-- Status: accepted; default-value question remains open (see OPEN-1).
-- Debug Mode remains the only global suppression gate. ON, missing, corrupt, or unreadable state
-  fails closed with zero destructive calls. The orchestrator re-reads it before every backend
-  attempt (at least as strict as the baseline's two checks); a mid-sequence transition to ON blocks
-  remaining backends.
+- Status: accepted; OPEN-1 resolved (see Resolved questions log).
+- Debug Mode remains the only global suppression gate. ON state blocks, and corrupt/unreadable
+  state fails closed (ON) with zero destructive calls. When unset, the default is build-type based:
+  debug builds ON (wipe blocked), release builds OFF. An explicit stored value always wins. The
+  orchestrator re-reads it before every backend attempt (at least as strict as the baseline's two
+  checks); a mid-sequence transition to ON blocks remaining backends.
+- Existing behavior where enabling Remote Management locally forces Debug Mode ON is unchanged;
+  changing that would be a separate decision.
 
 ### D4 — Device Owner provisioning approach (Milestone B)
 - Status: accepted.
@@ -99,28 +102,23 @@ instructions; resolve them explicitly with the project owner.
 
 ## Open questions
 
-### OPEN-1 — Debug Mode default on fresh installs
-- Current behavior: `Preferences.isDebugMode` defaults to **ON** (fail-closed) when missing, corrupt,
-  or unreadable. This blocks every wipe path, including local and remote, until the owner disables
-  Debug Mode. README documents Debug Mode as ON by default.
-- Why it matters: an emergency-wipe fork may want recognized triggers armed immediately on a fresh
-  install, while Debug Mode is an important accidental-wipe safeguard. This is a product/security
-  decision, not an implementation detail.
-- Current instruction: keep default ON and fail-closed behavior unchanged until the project owner
-  decides. Milestones A–C do not depend on the default. Before release, decide whether to keep ON,
-  change the default, or add explicit onboarding/arming behavior, and record tests for the chosen
-  behavior here.
-- Owner: project owner. Status: **open**.
-
-### OPEN-2 — On-device destructive validation plan
-- Current status: deferred. Before any real-device wipe verification, define a separate approved
-  matrix (sacrificial hardware, Android versions spanning 7–16 / API 24–36, backup/consent
-  procedure, expected wipe level per privilege combination). No destructive on-device verification
-  is part of Milestones A–D.
-- Owner: project owner. Status: **open/deferred**.
+No open product questions currently block Milestones A–D. See `Resolved questions log` for the
+Debug Mode default decision; on-device destructive validation remains deferred to testers per D9.
 
 ## Resolved questions log
 
 - Repository location/visibility (2026-12-28): public `lateo-im/WastedFork`; baseline is the latest
   upstream `mod` commit (`6a9df0cf35d2c253700b00395205e8908ff21602`) plus needed orchestrator docs
   and files; reference repository code is not copied.
+- **OPEN-1 — Debug Mode default on fresh installs (resolved 2026-12-28):** implement build-type
+  defaults without build-stack changes: debug builds (debuggable) have Debug Mode ON by default so
+  wipe paths are blocked; release builds have Debug Mode OFF by default so fresh installations are
+  armed. A stored explicit value always wins; missing keys initialize to the build-type default;
+  corrupt/unreadable preference state still fails closed (ON) in every build type. Remote Boot
+  Policy uses the same build-type default when its key is missing and fail-closed on read errors.
+  Existing behavior where enabling Remote Management forces Debug Mode ON stays unchanged. Owner
+  decision: project owner; implemented via `DebugModePolicy` + `Preferences` + `RemoteBootPolicy`
+  with JVM tests.
+- **OPEN-2 — On-device destructive validation (resolved/deferred 2026-12-28):** the project owner
+  decided device tests will be performed by testers when testers exist and choose to run them. No
+  destructive on-device validation is required for Milestones A–D; keep tests non-destructive.
