@@ -4,7 +4,7 @@ WastedFork is a fork of [Wasted (Modded)](https://github.com/anonfaded/Wasted) v
 
 **Lineage:** `x13a/Wasted` → `anonfaded/Wasted` (`mod`, v3.0.0, commit `6a9df0c`) → `lateo-im/WastedFork` (`mod`, v4.0.0).
 
-> **Release 4.0.0 (app-only):** prepared for signing and tester builds. See [`CHANGELOG.md`](CHANGELOG.md) and [`docs/orchestrator/RELEASE.md`](docs/orchestrator/RELEASE.md). Database schema/SQL is unchanged from upstream (SQL release 3.0.0, schema 1); no database update or dashboard redeploy is required.
+> **Release 4.0.0 (app-only, pre-release):** the signed APK and checksums are available in the [`v4.0.0` GitHub Release](https://github.com/lateo-im/WastedFork/releases/tag/v4.0.0). See [`CHANGELOG.md`](CHANGELOG.md) and [`docs/orchestrator/RELEASE.md`](docs/orchestrator/RELEASE.md). Database schema/SQL is unchanged from upstream (SQL release 3.0.0, schema 1); no database update or dashboard redeploy is required.
 
 ## Why this fork exists
 

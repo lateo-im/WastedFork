@@ -10,16 +10,31 @@
 | Database / SQL release | `3.0.0`, schema version `1`; no migrations, no update bundle, no dashboard redeploy |
 | Package / SDK | `me.lucky.wasted`; minSdk 24, compile/target SDK 36 |
 | License | GPL-3.0 |
-| Prepared | 2026-12-28 |
+| Status | **Pre-release published 2026-12-28** |
+| Tag / commit | `v4.0.0` → `61c8f51cd7abbd38fcbf0a30e4b1c8f086080f89` |
+| Signed APK SHA-256 | `73b026afdef31827fc45403a18cd022b025d0b218a369d3e39af9ac03270f777` (20,748,416 bytes) |
+| Signer certificate SHA-256 | `ed9953edf912c616b4acdc4d12ee873522cc0aa202b6c6da250aa50d2e3caca5` |
 
 4.0.0 is a major bump because wipe orchestration, P2P reset handling, remote `force_reset`
 semantics, and Debug Mode defaults (release builds start armed) are behavior changes; see the README
 comparison table and `CHANGELOG.md`. It remains an app-only release with no database changes.
 
-**Status: prepared, not yet signed, tagged, or published.** The release signing keystore and
-`keystore.properties` are intentionally absent from the repository; the release owner must build and
-verify the signed APK. On-device testing is deferred to testers when available (see
-[`DECISIONS.md`](DECISIONS.md), OPEN-2) and is not performed by CI.
+**Published artifact:** [WastedFork v4.0.0 pre-release](https://github.com/lateo-im/WastedFork/releases/tag/v4.0.0).
+
+- Signed APK: [Wasted-v4.0.0.apk](https://github.com/lateo-im/WastedFork/releases/download/v4.0.0/Wasted-v4.0.0.apk),
+  with attached [Wasted-v4.0.0.apk.sha256](https://github.com/lateo-im/WastedFork/releases/download/v4.0.0/Wasted-v4.0.0.apk.sha256).
+- `assembleSignedRelease` succeeded; `apksigner verify --verbose --print-certs` passed (APK Signature
+  Scheme v2; RSA 4096; certificate DN `CN=Lateo Software, OU=Lateo, O=Lateo, L=Unknown, ST=Unknown, C=Unknown`);
+  `aapt2` confirmed `me.lucky.wasted`, `versionCode=45`, `versionName=4.0.0`; the downloaded release
+  asset's SHA-256 matches the value above.
+- CI on `61c8f51`: [Android CI run 52336371600](https://github.com/lateo-im/WastedFork/actions/runs/52336371600)
+  passed web tests, JVM tests (288), debug APK, and unsigned release APK; wrapper validation
+  `52336371489` passed.
+- The signing keystore and `keystore.properties` are intentionally absent from the repository and
+  from the release assets; the release owner moved them out before publication.
+- On-device destructive validation is deferred to testers when available (see
+  [`DECISIONS.md`](DECISIONS.md), OPEN-2) and is not performed by CI; the release remains a
+  pre-release until tester feedback is available.
 
 ## What ships
 
@@ -148,6 +163,7 @@ Prepared in the repository:
 - [x] This release runbook and tester guidance.
 - [x] User-facing README updated with release status and app-only SQL note.
 - [x] Local non-destructive verification prepared (JVM 288, web 94, debug and unsigned release APK).
-- [ ] Signed APK built and verified by release owner (requires local keystore, not in repo).
-- [ ] Tag `v4.0.0` and GitHub Release published with signed APK + checksums.
+- [x] Signed APK built and verified: `Wasted-v4.0.0.apk`, SHA-256 `73b026af...`, certificate SHA-256
+      `ed9953ed...`; signing files moved out before publication.
+- [x] Tag `v4.0.0` and GitHub Release published as pre-release with signed APK + checksum.
 - [ ] Tester feedback / optional on-device validation recorded (deferred per OPEN-2).

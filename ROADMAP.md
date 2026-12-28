@@ -374,9 +374,9 @@ server/channel dependencies from recognized commands.
 - [x] Update user-facing `README.md` for the full orchestrator behavior once implementation lands
       (Debug Mode default text already updated).
 
-## Release 4.0.0 preparation (2026-12-28)
+## Release 4.0.0 (2026-12-28)
 
-App-only release; runbook and full checklist: [`docs/orchestrator/RELEASE.md`](docs/orchestrator/RELEASE.md).
+App-only release; runbook, artifact checksums, and full checklist: [`docs/orchestrator/RELEASE.md`](docs/orchestrator/RELEASE.md).
 
 - [x] Bump `versionCode` to 45 / `versionName` to `4.0.0`; update `web/package.json` and
       `web/env-config.mjs` version metadata to 4.0.0.
@@ -385,8 +385,11 @@ App-only release; runbook and full checklist: [`docs/orchestrator/RELEASE.md`](d
 - [x] Add release runbook (`docs/orchestrator/RELEASE.md`) covering signing, artifact verification,
       tag/GitHub Release, tester builds, and rollback.
 - [x] Extend Android CI to assemble the unsigned release APK in addition to debug/JVM/web checks.
-- [ ] Release owner builds and verifies the signed release APK (`assembleSignedRelease` with local
-      `keystore.properties`/keystore; neither is in the repository).
-- [ ] Tag `v4.0.0` and publish the GitHub Release with signed APK, SHA-256, and certificate
-      fingerprint after owner approval.
-- [ ] Optional tester on-device validation (deferred per OPEN-2).
+- [x] Signed release APK built and verified (`assembleSignedRelease` with local keystore, then
+      signing files moved out before publication): `Wasted-v4.0.0.apk`, SHA-256
+      `73b026afdef31827fc45403a18cd022b025d0b218a369d3e39af9ac03270f777`, certificate SHA-256
+      `ed9953edf912c616b4acdc4d12ee873522cc0aa202b6c6da250aa50d2e3caca5`.
+- [x] Tag `v4.0.0` (at `61c8f51`) pushed and GitHub Release published as **pre-release** with signed
+      APK and `.sha256`: <https://github.com/lateo-im/WastedFork/releases/tag/v4.0.0>.
+- [ ] Optional tester on-device validation (deferred per OPEN-2; promote from pre-release when
+      feedback is available).
