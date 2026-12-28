@@ -15,7 +15,9 @@ privilege path.
 - Baseline code is upstream Wasted v3.0.0 at commit `6a9df0cf35d2c253700b00395205e8908ff21602`
   (`anonfaded/Wasted`, branch `mod`, tag `v3.0.0`).
 - Implementation status: **Milestones A–D complete and CI green** (commits and evidence in
-  [`ROADMAP.md`](ROADMAP.md)). On-device destructive validation remains deferred to testers per
+  [`ROADMAP.md`](ROADMAP.md)). **Release 3.1.0 is prepared** (`versionCode 45`; signing, tag, and
+  publication pending) — see [`docs/orchestrator/RELEASE.md`](docs/orchestrator/RELEASE.md).
+  On-device destructive validation remains deferred to testers per
   [`docs/orchestrator/DECISIONS.md`](docs/orchestrator/DECISIONS.md) (D9/OPEN-2).
 
 ## Read order (keep context small)
@@ -130,8 +132,9 @@ Rules (details and contracts in `ARCHITECTURE.md`):
   were blocked by missing JDK 17+ / Android SDK; GitHub Actions Android CI on the published
   baseline (`f48ac9a`, no source changes) passed web tests, `testDebugUnitTest`, and
   `assembleDebug` (run 52305465119). Wrapper validation passed (run 52305465168).
-- CI (`.github/workflows/android.yml`) runs web tests, JVM unit tests, and `assembleDebug` on
-  push/PR to `mod`; use a green CI run as evidence when local SDK is unavailable.
+- CI (`.github/workflows/android.yml`) runs web tests, JVM unit tests, `assembleDebug`, and unsigned
+  `assembleRelease` on push/PR to `mod`; use a green CI run as evidence when local SDK is
+  unavailable.
 - Current environment prerequisites, test matrices, and on-device gates: `VERIFICATION.md`.
 
 ## Documentation map
@@ -145,6 +148,7 @@ Rules (details and contracts in `ARCHITECTURE.md`):
 | `docs/orchestrator/BASELINE.md` | Verified baseline code map, defects, reference concepts, audit results. |
 | `docs/orchestrator/DECISIONS.md` | Settled decisions and open product questions. |
 | `docs/orchestrator/VERIFICATION.md` | Commands, environment, test matrix, definition of done. |
+| `docs/orchestrator/RELEASE.md` | Release 3.1.0 runbook: signing, artifact naming, publication checklist, tester builds. |
 | `README.md` | User-facing upstream Wasted guide plus fork-status banner. |
 
 Legacy files (`plan.md`, `HANDOFF.md`, `docs/README.md`, `docs/architecture.md`, `docs/backend/*`,

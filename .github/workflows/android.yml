@@ -46,3 +46,6 @@ jobs:
 
       - name: Assemble debug APK
         run: ./gradlew assembleDebug --no-daemon --console=plain
+
+      - name: Assemble unsigned release APK
+        run: ./gradlew assembleRelease --no-daemon --console=plain

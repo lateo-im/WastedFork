@@ -1,4 +1,4 @@
-# Wasted (Modded v3.0.0)
+# Wasted (Modded v3.1.0)
 
 > **WastedFork status:** this is the `lateo-im/WastedFork` fork implementing an independent
 > emergency wipe orchestrator (Milestones A–D in [`ROADMAP.md`](ROADMAP.md)). On any recognized
@@ -7,6 +7,10 @@
 > root, Shizuku/ADB, and manual cleanup. Unsupported, failing, or throwing backends never block the
 > remaining applicable paths. Debug Mode is the only global suppression gate. Start with
 > [`AGENTS.md`](AGENTS.md) and [`docs/orchestrator/README.md`](docs/orchestrator/README.md).
+>
+> **Release 3.1.0 (app-only):** prepared for signing and tester builds; see
+> [`CHANGELOG.md`](CHANGELOG.md) and [`docs/orchestrator/RELEASE.md`](docs/orchestrator/RELEASE.md).
+> Database schema/SQL is unchanged (SQL release 3.0.0, schema 1); no database update is required.
 
 **This is a modded version of [Wasted](https://github.com/x13a/Wasted)** — the original open-source emergency lock & factory reset app by [@x13a](https://github.com/x13a).
 
@@ -165,6 +169,8 @@ signed task fails unless `keystore.properties` and the keystore exist; unsigned 
 named `Wasted-v<version>-unsigned.apk`. Gradle regenerates the dashboard template,
 `supabase/setup.sql`, and the release update bundles from the tracked sources before packaging, so
 the APK never contains stale assets; set `NODE_BIN`/`PNPM_BIN` if Node or pnpm is not on `PATH`.
+Release 3.1.0 signing, publication, and tester-build guidance is in
+[`docs/orchestrator/RELEASE.md`](docs/orchestrator/RELEASE.md).
 Developers can verify the linked database against the migrations with `./gradlew :app:verifyRemoteSchema`
 (requires Supabase CLI, Docker, and `supabase link`).
 
@@ -173,6 +179,9 @@ migrations and schema version, and the build emits a folder per release
 (`supabase/releases/<version>/`) with `setup.sql`, cumulative update bundles, `verify.sql`, a
 checksummed manifest, and generated apply instructions. There is no automatic update check; release
 notes name the exact bundle to run after a backup.
+
+WastedFork 3.1.0 is an app-only release: the database schema and SQL release remain 3.0.0 (schema 1),
+so no database update bundle or dashboard redeploy is required.
 
 No CORS setup or build step is needed at the host. Updating the dashboard means uploading the new
 ZIP to the same Netlify project through **Deploys**; do not replace only `index.html` or create a

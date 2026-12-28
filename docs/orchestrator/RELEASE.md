@@ -1,0 +1,149 @@
+# Release Runbook — WastedFork 3.1.0
+
+## Release identity
+
+| Field | Value |
+| --- | --- |
+| App version / versionCode | `3.1.0` / `45` |
+| Branch | `mod` |
+| Release type | App-only (orchestrator A–D). Database schema is unchanged. |
+| Database / SQL release | `3.0.0`, schema version `1`; no migrations, no update bundle, no dashboard redeploy |
+| Package / SDK | `me.lucky.wasted`; minSdk 24, compile/target SDK 36 |
+| License | GPL-3.0 |
+| Prepared | 2026-12-28 |
+
+**Status: prepared, not yet signed, tagged, or published.** The release signing keystore and
+`keystore.properties` are intentionally absent from the repository; the release owner must build and
+verify the signed APK. On-device testing is deferred to testers when available (see
+[`DECISIONS.md`](DECISIONS.md), OPEN-2) and is not performed by CI.
+
+## What ships
+
+- **Signed release APK:** `Wasted-v3.1.0.apk` (Debug Mode defaults **OFF**, i.e. wipe paths armed on
+  a fresh install). This is the APK to publish after signing verification.
+- **Debug APK for safe tester smoke tests:** `Wasted-v3.1.0-debug.apk` (Debug Mode defaults **ON**,
+  so wipe paths are blocked unless explicitly disabled). Useful for UI, provisioning, setup, and
+  installer checks without destructive wipe behavior.
+- Source for the release (tag `v3.1.0`, created only at publish time).
+- **No database update and no dashboard redeploy:** SQL remains release 3.0.0 / schema 1. Existing
+  self-hosted Supabase projects stay compatible without running SQL. `web/package.json` and
+  `web/env-config.mjs` only advance the dashboard version metadata to 3.1.0.
+
+Release highlights and upgrade warnings live in [`../../CHANGELOG.md`](../../CHANGELOG.md)
+(`WastedFork v3.1.0` section).
+
+## 1. Preconditions
+
+- [ ] Clean `mod` worktree at the release commit; `git status --short --branch` shows no local
+      changes and the upstream `mod` commit history is intact.
+- [ ] CI green on the release commit (web tests, JVM unit tests, debug APK, unsigned release APK,
+      Gradle wrapper validation).
+- [ ] JDK 17+, Android SDK platform 36 + build tools, Node.js >= 20, pnpm 12.18.0 (or `NODE_BIN` /
+      `PNPM_BIN`).
+- [ ] Signing inputs exist locally and are gitignored: `keystore.properties` copied from
+      `keystore.properties.example` and the keystore file it points to. Never commit either file.
+- [ ] Release owner has decided whether testers have validated the build yet, and whether the GitHub
+      Release should be marked **pre-release** until they do.
+
+## 2. Verify and build
+
+Run from the repository root (`gradlew.bat` on Windows):
+
+```bash
+git pull --ff-only
+./gradlew testDebugUnitTest --no-daemon --console=plain
+./gradlew assembleDebug --no-daemon --console=plain
+cd web && pnpm test && cd ..
+./gradlew assembleRelease --no-daemon --console=plain
+./gradlew assembleSignedRelease --no-daemon --console=plain
+```
+
+Expected:
+
+- JVM suite: 288 tests, 0 failures/errors/skipped. Web suite: 94 tests, 0 failures.
+- Debug APK: `app/build/outputs/apk/debug/Wasted-v3.1.0-debug.apk`.
+- Unsigned release APK (no `keystore.properties`): `app/build/outputs/apk/release/Wasted-v3.1.0-unsigned.apk`.
+  This exists only for build verification and **must not be published**.
+- Signed release APK (with `keystore.properties` + keystore):
+  `app/build/outputs/apk/release/Wasted-v3.1.0.apk`. `assembleSignedRelease` runs
+  `verifyReleaseSigning` first and fails closed if any signing input is missing.
+
+Build tasks regenerate tracked dashboard/SQL assets in place. For this app-only release no new SQL
+release folder or generated SQL change is intended: inspect `git status --short` afterwards and revert
+incidental regenerated asset changes (as done for Milestones A–D) so the release commit does not
+carry unrelated legacy SQL/template churn. The APK itself always packages regenerated assets.
+
+### Signing verification
+
+```bash
+# Locate apksigner in the Android SDK build-tools, then:
+apksigner verify --verbose --print-certs \
+  app/build/outputs/apk/release/Wasted-v3.1.0.apk
+```
+
+- [ ] APK verifies as signed (not `-unsigned`).
+- [ ] Certificate SHA-256 matches the release keystore's expected certificate; record it in the
+      release notes/evidence.
+- [ ] `versionName=3.1.0` / `versionCode=45` observed via `apksigner`/`aapt2 dump badging` or the
+      Android installer app info.
+- [ ] SHA-256 checksum of `Wasted-v3.1.0.apk` recorded for the release notes.
+
+## 3. Tag and GitHub Release
+
+Only after the signed APK is verified and the owner approves publication:
+
+1. Create and push the tag: `git tag -a v3.1.0 -m "WastedFork v3.1.0"` and
+   `git push origin v3.1.0`. Do not move or rewrite a published tag.
+2. Create a GitHub Release titled **WastedFork v3.1.0** targeting the tag (do not attach the unsigned
+   APK).
+3. Attach `Wasted-v3.1.0.apk` and its SHA-256 checksum; include the signing certificate fingerprint
+   and the relevant `CHANGELOG.md` section.
+4. State clearly in the release notes:
+   - app-only release: no Supabase SQL/database update; SQL stays at 3.0.0 / schema 1;
+   - debug builds default Debug Mode **ON** (safe smoke testing), release builds default **OFF**
+     (armed); explicit saved settings win; corrupt/unreadable settings fail closed; enabling Remote
+     Management locally still forces Debug Mode **ON**;
+   - P2P reset from a paired/authenticated peer no longer asks for local confirmation and the ACK is
+     best-effort; remote `force_reset` is journal-authoritative as described in the CHANGELOG;
+   - on-device destructive validation was not performed in CI and is deferred to testers.
+5. Mark the Release **pre-release** if tester validation is still pending; promote only when the
+   owner is satisfied with tester feedback.
+
+## 4. Tester builds and device testing
+
+- **Debug build (`Wasted-v3.1.0-debug.apk`):** default Debug Mode ON blocks wipe paths. Use for
+  non-destructive smoke checks: install/upgrade, UI, setup/provisioning flows, tile/protection
+  status, P2P pairing, remote enrollment/sync where configured, and verifying Debug Mode blocks
+  reset commands.
+- **Release build (`Wasted-v3.1.0.apk`):** default Debug Mode OFF makes it armed. Provide only to
+  testers using sacrificial hardware with explicit owner consent and a documented test plan. Never
+  run destructive wipe checks on primary devices or in CI.
+- Suggested device matrix (when testers run it): Android 7–16 (API 24–36), clean install vs upgrade
+  from v3.0.0 with the same signing key, Device Owner / legacy Device Admin / Dhizuku / root /
+  Shizuku / manual-only privilege combinations, Local triggers / P2P paired command / Remote
+  `force_reset` (including server-unavailable behavior). Record device/OS/privilege/outcome and logs;
+  do not attach secrets or personal data.
+- Updating over an existing Wasted v3.0.0 install requires the **same signing key**. If the existing
+  install used a different key, Android rejects the update; uninstall first and clean install
+  (which removes local app data and ownership/enrollment state as applicable).
+
+## 5. Rollback / withdrawal
+
+- If a release is defective, mark the GitHub Release as pre-release or add a withdrawal notice; do
+  not silently replace the APK under the same version/checksum.
+- No database rollback is needed for 3.1.0 (no SQL changes). Reinstalling the previous APK requires
+  the same signing key; local debug mode and app state remain local.
+- Signing keys and `keystore.properties` must never be committed or attached to releases.
+
+## 6. Checklist summary
+
+Prepared in the repository:
+
+- [x] `versionCode 45` / `versionName 3.1.0` in `app/build.gradle`; web metadata version 3.1.0.
+- [x] `CHANGELOG.md` entry for `WastedFork v3.1.0` (features, behavior changes, upgrade notes).
+- [x] This release runbook and tester guidance.
+- [x] User-facing README updated with release status and app-only SQL note.
+- [x] Local non-destructive verification prepared (JVM 288, web 94, debug and unsigned release APK).
+- [ ] Signed APK built and verified by release owner (requires local keystore, not in repo).
+- [ ] Tag `v3.1.0` and GitHub Release published with signed APK + checksums.
+- [ ] Tester feedback / optional on-device validation recorded (deferred per OPEN-2).

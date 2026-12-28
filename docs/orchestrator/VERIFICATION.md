@@ -18,10 +18,11 @@ tasks were blocked there. The GitHub Actions baseline run above proves the Gradl
 JDK 17 + Android SDK runner; use CI (or an equivalently equipped machine) to prove Android changes.
 
 CI: `.github/workflows/android.yml` runs on pushes/PRs to `mod` (and manual dispatch) with JDK 17,
-Node 24, pnpm 12.18.0, `pnpm test`, `testDebugUnitTest`, and `assembleDebug`.
-`.github/workflows/gradle-wrapper-validation.yml` validates the Gradle wrapper. Treat CI as the
-verification environment when local Android SDK is unavailable; still never claim a task passed
-until the corresponding CI run is green.
+Node 24, pnpm 12.18.0, `pnpm test`, `testDebugUnitTest`, `assembleDebug`, and unsigned
+`assembleRelease`. `.github/workflows/gradle-wrapper-validation.yml` validates the Gradle wrapper.
+Treat CI as the verification environment when local Android SDK is unavailable; still never claim a
+task passed until the corresponding CI run is green. Signing and publishing steps are release-owner
+actions in [`RELEASE.md`](RELEASE.md), not CI actions.
 
 ## 2. Commands
 
@@ -34,6 +35,12 @@ Run from the repository root unless noted. Use `gradlew.bat` on Windows PowerShe
 # Debug APK build
 .\gradlew.bat assembleDebug --no-daemon --console=plain
 
+# Unsigned release APK build (build verification only; never publish)
+.\gradlew.bat assembleRelease --no-daemon --console=plain
+
+# Signed release APK (requires local keystore.properties + keystore; see RELEASE.md)
+.\gradlew.bat assembleSignedRelease --no-daemon --console=plain
+
 # Web dashboard tests (no Android SDK needed)
 Set-Location web
 node --test tests/*.test.js
@@ -43,9 +50,10 @@ pnpm test
 
 Notes:
 
-- `assembleDebug` runs `generateDashboardTemplate` (requires Node + pnpm + `web` deps) and
-  `generateSetupSql`; generated assets are tracked. After building, run `git status --short`; do not
-  commit incidental generated changes unless the task intentionally changes those sources.
+- `assembleDebug` / `assembleRelease` run `generateDashboardTemplate` (requires Node + pnpm + `web`
+  deps) and `generateSetupSql`; generated assets are tracked. After building, run
+  `git status --short`; do not commit incidental generated changes unless the task intentionally
+  changes those sources. Release 3.1.0 is app-only: no generated SQL change belongs to it.
 - A failed/blocked command is never reported as passing. Record the exact command and error.
 - Never use `./gradlew connectedAndroidTest` or invoke app flows on a device for these milestones.
 

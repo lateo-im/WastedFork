@@ -373,3 +373,20 @@ server/channel dependencies from recognized commands.
       choose to run it; not a gate for Milestones A–D. Keep implementation tests non-destructive.
 - [x] Update user-facing `README.md` for the full orchestrator behavior once implementation lands
       (Debug Mode default text already updated).
+
+## Release 3.1.0 preparation (2026-12-28)
+
+App-only release; runbook and full checklist: [`docs/orchestrator/RELEASE.md`](docs/orchestrator/RELEASE.md).
+
+- [x] Bump `versionCode` to 45 / `versionName` to `3.1.0`; update `web/package.json` and
+      `web/env-config.mjs` version metadata to 3.1.0.
+- [x] Add `WastedFork v3.1.0` entries to `CHANGELOG.md` and user-facing `README.md`; note SQL/schema
+      unchanged at 3.0.0 / schema 1 (no database update or dashboard redeploy required).
+- [x] Add release runbook (`docs/orchestrator/RELEASE.md`) covering signing, artifact verification,
+      tag/GitHub Release, tester builds, and rollback.
+- [x] Extend Android CI to assemble the unsigned release APK in addition to debug/JVM/web checks.
+- [ ] Release owner builds and verifies the signed release APK (`assembleSignedRelease` with local
+      `keystore.properties`/keystore; neither is in the repository).
+- [ ] Tag `v3.1.0` and publish the GitHub Release with signed APK, SHA-256, and certificate
+      fingerprint after owner approval.
+- [ ] Optional tester on-device validation (deferred per OPEN-2).
