@@ -25,6 +25,8 @@ import me.lucky.wasted.Application as WastedApp
 import me.lucky.wasted.Preferences
 import me.lucky.wasted.R
 import me.lucky.wasted.admin.DeviceAdminManager
+import me.lucky.wasted.admin.DeviceOwnerProvisioner
+import me.lucky.wasted.admin.ProvisioningResult
 import me.lucky.wasted.settings.LocalSettingsApplier
 import me.lucky.wasted.databinding.FragmentMainBinding
 import me.lucky.wasted.shizuku.ShizukuManager
@@ -379,24 +381,44 @@ class MainFragment : Fragment() {
     }
 
     private fun doBecomeDeviceOwner() {
+        val appContext = ctx.applicationContext
         binding.setupAction.isEnabled = false
-        binding.setupBody.text = "Running command via Shizuku shell…"
+        binding.setupBody.text = "Setting up Device Owner via Shizuku…"
 
         Thread {
-            val (success, message) = try {
-                val out = shizuku()!!.setDeviceOwner()
-                Pair(true, out.ifBlank { "Wasted is now Device Owner.\nFull factory reset is armed." })
-            } catch (e: Exception) {
-                Pair(false, e.message ?: "Unknown error.")
+            val result = try {
+                DeviceOwnerProvisioner.create(appContext).provision()
+            } catch (e: Throwable) {
+                ProvisioningResult.Failed(
+                    ProvisioningResult.FailureReason.UNEXPECTED_ERROR,
+                    e.message ?: "Unknown error.",
+                )
             }
 
             val act = activity ?: return@Thread
             act.runOnUiThread {
                 if (!isAdded) return@runOnUiThread
                 binding.setupAction.isEnabled = true
+                val (success, title, message) = when (result) {
+                    ProvisioningResult.AlreadyDeviceOwner -> Triple(
+                        true,
+                        "✓ Device Owner Already Active",
+                        "Wasted is already the Device Owner on this phone. Full factory reset is armed.",
+                    )
+                    is ProvisioningResult.Provisioned -> Triple(
+                        true,
+                        "✓ Device Owner Set",
+                        result.message,
+                    )
+                    is ProvisioningResult.Failed -> Triple(
+                        false,
+                        "Device Owner Setup Failed",
+                        result.message,
+                    )
+                }
                 if (success) refreshProtectionUI()
                 AlertDialog.Builder(ctx)
-                    .setTitle(if (success) "✓ Device Owner Set" else "Failed")
+                    .setTitle(title)
                     .setMessage(message)
                     .setPositiveButton("OK") { _, _ -> if (success) refreshProtectionUI() }
                     .show()

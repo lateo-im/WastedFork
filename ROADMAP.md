@@ -6,8 +6,9 @@ milestone.
 
 **Current status (2026-12-28):** baseline published on `lateo-im/WastedFork` (`mod`).
 **Milestone A complete and CI green**; **OPEN-1 resolved** (debug builds default Debug Mode ON /
-wipe blocked, release builds default OFF; unreadable state still fails closed). Next: Milestone B,
-slice 1.
+wipe blocked, release builds default OFF; unreadable state still fails closed). **Milestone B
+complete** (typed Device Owner provisioning, structured shell result; local JVM tests, debug build,
+and web tests verified). Next: Milestone C, slice 1.
 
 ## Operating rules
 
@@ -121,43 +122,46 @@ unsupported status of any path never blocks remaining paths.
 
 ## Milestone B — Device Owner provisioning derived from Déchaîner concepts
 
-**Status:** Not started (depends on A).
+**Status:** Completed (2026-12-28).
 
 **Goal:** Make configuring Wasted as Device Owner reliable, idempotent, and reversible without
 introducing any trigger dependency.
 
 **Files:**
 
-- New: `admin/DeviceOwnerProvisioner.kt`, `admin/DeviceOwnerBinderBridge.kt`.
+- New: `admin/DeviceOwnerProvisioner.kt`, `admin/DeviceOwnerBinderBridge.kt`,
+  `admin/privilege/PrivilegedShell.kt` (structured shell result/contract and argv process runner
+  shared with Milestone C), `aidl/me/lucky/wasted/admin/privilege/ShellResult.aidl`.
 - Modify: `app/src/main/aidl/me/lucky/wasted/IRemoteShell.aidl`, `shizuku/ShizukuShell.kt`,
   `shizuku/ShizukuManager.kt` (structured shell result; remove text-parsing `setDeviceOwner()`),
   `fragment/MainFragment.kt`, `p2p/P2PNetworkFragment.kt` (call provisioner, show typed results).
 - `app/build.gradle`: only if the isolated binder bridge requires `hiddenapibypass`; no upgrades
-  to existing dependencies/AGP/Kotlin/Gradle/SDK.
-- Tests: new `app/src/test/java/me/lucky/wasted/admin/DeviceOwnerProvisionerTest.kt` (plus shell
-  result unit tests).
+  to existing dependencies/AGP/Kotlin/Gradle/SDK. (Not changed: no new dependency was added;
+  reflection/hidden-API failures return a typed fallback to the CLI path.)
+- Tests: new `app/src/test/java/me/lucky/wasted/admin/DeviceOwnerProvisionerTest.kt`,
+  `app/src/test/java/me/lucky/wasted/admin/privilege/ShellResultTest.kt`.
 
 **Work items:**
 
-- [ ] Structured shell result in AIDL/`ShizukuShell` (exit code, stdout, stderr, timeout) with
+- [x] Structured shell result in AIDL/`ShizukuShell` (exit code, stdout, stderr, timeout) with
       argument-safe execution; keep `ShizukuShell` in `:shizuku`, not exported.
-- [ ] `DeviceOwnerProvisioner`: idempotent `isDeviceOwnerApp` check; Shizuku/permission/shell
+- [x] `DeviceOwnerProvisioner`: idempotent `isDeviceOwnerApp` check; Shizuku/permission/shell
       preconditions; snapshot `secure user_setup_complete`; temporarily set `0`; privileged DPM
       binder attempt (`setActiveAdmin`/`setDeviceOwner` compat via `DeviceOwnerBinderBridge`);
       structured-shell `dpm set-device-owner` fallback; final DPM ownership verification.
-- [ ] Always restore snapshot in `finally`; best-effort `forceUpdateUserSetupComplete`; surface
+- [x] Always restore snapshot in `finally`; best-effort `forceUpdateUserSetupComplete`; surface
       restore failures; no automatic account/profile/package deletion.
-- [ ] Typed provisioning result (`AlreadyDeviceOwner`, `Provisioned(method)`, `Failed(reason)`) and
+- [x] Typed provisioning result (`AlreadyDeviceOwner`, `Provisioned(method)`, `Failed(reason)`) and
       UI integration; provisioning never runs a wipe or depends on P2P/remote.
 
 **Tests:**
 
-- [ ] `DeviceOwnerProvisionerTest`: already owner → no side effects; binder success → no fallback
+- [x] `DeviceOwnerProvisionerTest`: already owner → no side effects; binder success → no fallback
       command; binder failure/exception → CLI fallback; CLI failure; DPM not owner after apparent
       success; snapshot/restore verified on success, failure, exception (including restore-failure
       surfaced); snapshot read failure makes zero mutations; no destructive cleanup calls.
-- [ ] Shell tests: structured output/exit code/timeout; no parsing of `ERROR:`/`EXCEPTION:` strings.
-- [ ] Existing JVM tests remain green; `assembleDebug` succeeds in the equipped environment.
+- [x] Shell tests: structured output/exit code/timeout; no parsing of `ERROR:`/`EXCEPTION:` strings.
+- [x] Existing JVM tests remain green; `assembleDebug` succeeds in the equipped environment.
 
 **Completion criteria:**
 
@@ -165,7 +169,19 @@ introducing any trigger dependency.
 - Temporary setup-state changes are always restored/observed; ownership is confirmed via DPM.
 - No trigger path calls the provisioner; build/test gates pass.
 
-**Evidence:** _None yet._
+**Evidence (2026-12-28, local non-destructive verification):**
+
+- Portable toolchain outside the repo: Temurin JDK 17.0.21.1, Android SDK platform 36 +
+  build-tools 36.0.0/35.0.0, Node 24.24.0, pnpm 12.18.0. No device, emulator, ADB, DPM, `settings`
+  mutation, package clear, TRIM, or wipe operation was invoked; JVM tests use fakes/failure
+  injection only. No dependency/build-stack changes.
+- `.\gradlew.bat testDebugUnitTest --no-daemon --console=plain` — **PASS** (BUILD SUCCESSFUL;
+  235 tests, 0 failures/errors/skipped; 30 new Milestone B tests: `DeviceOwnerProvisionerTest`
+  23 tests, `ShellResultTest` 7 tests).
+- `.\gradlew.bat assembleDebug --no-daemon --console=plain` — **PASS** (BUILD SUCCESSFUL; debug APK
+  built; D8 emitted non-fatal Kotlin metadata warnings). Incidental generated asset changes from
+  the build were reverted so only Milestone B sources/tests/docs remain.
+- `node --test tests/*.test.js` in `web/` — **PASS** (94/94).
 
 ---
 

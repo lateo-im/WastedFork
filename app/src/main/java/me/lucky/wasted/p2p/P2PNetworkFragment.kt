@@ -52,6 +52,8 @@ import me.lucky.wasted.R
 import me.lucky.wasted.Trigger
 import me.lucky.wasted.Utils
 import me.lucky.wasted.admin.DeviceAdminManager
+import me.lucky.wasted.admin.DeviceOwnerProvisioner
+import me.lucky.wasted.admin.ProvisioningResult
 import me.lucky.wasted.databinding.FragmentP2pNetworkBinding
 import me.lucky.wasted.p2p.database.WastedP2PDatabase
 import me.lucky.wasted.p2p.models.DeviceSettingsSnapshot
@@ -1376,11 +1378,12 @@ class P2PNetworkFragment : Fragment() {
     }
 
     private fun doBecomeDeviceOwner(shizuku: ShizukuManager) {
+        val appContext = requireContext().applicationContext
         showMessage("Checking device configuration…")
         Thread {
             var checkError: String? = null
             var managedProfiles: List<Pair<Int, String>>? = null
-            
+
             // First check for managed profiles (Work Profile blocks Device Owner)
             try {
                 managedProfiles = shizuku.getManagedProfiles()
@@ -1392,35 +1395,49 @@ class P2PNetworkFragment : Fragment() {
             }
 
             if (checkError == null) {
-                // No managed profiles, proceed with Device Owner setup
-                val (success, message) = try {
-                    val out = shizuku.setDeviceOwner()
-                    Pair(true, out.ifBlank { "Wasted is now Device Owner.\nFull factory reset is armed." })
-                } catch (e: Exception) {
-                    Pair(false, e.message ?: "Unknown error.")
+                // No managed profiles, proceed with the typed Device Owner provisioner
+                val result = try {
+                    DeviceOwnerProvisioner.create(appContext).provision()
+                } catch (e: Throwable) {
+                    ProvisioningResult.Failed(
+                        ProvisioningResult.FailureReason.UNEXPECTED_ERROR,
+                        e.message ?: "Unknown error.",
+                    )
+                }
+                val success = result !is ProvisioningResult.Failed
+                val title = when (result) {
+                    ProvisioningResult.AlreadyDeviceOwner -> "✓ Device Owner Already Active"
+                    is ProvisioningResult.Provisioned -> "✓ Device Owner Set"
+                    is ProvisioningResult.Failed -> "Failed"
+                }
+                val message = when (result) {
+                    ProvisioningResult.AlreadyDeviceOwner ->
+                        "Wasted is already the Device Owner on this phone. Full factory reset is armed."
+                    is ProvisioningResult.Provisioned -> result.message
+                    is ProvisioningResult.Failed -> result.message
                 }
 
                 val act = activity ?: return@Thread
                 act.runOnUiThread {
                     if (!isAdded) return@runOnUiThread
-                    
+
                     val hasAccountError = message.contains("account", ignoreCase = true)
                     val builder = AlertDialog.Builder(requireContext())
-                        .setTitle(if (success) "✓ Device Owner Set" else "Failed")
+                        .setTitle(title)
                         .setMessage(message)
                         .setPositiveButton("OK") { _, _ ->
                             if (success) {
                                 refreshP2pSetupCard()
                             }
                         }
-                    
+
                     // Show "Fix Accounts" button if account error
                     if (hasAccountError) {
                         builder.setNegativeButton("Fix Accounts") { _, _ ->
                             showAccountFixDialog(shizuku)
                         }
                     }
-                    
+
                     builder.show()
                 }
             } else {

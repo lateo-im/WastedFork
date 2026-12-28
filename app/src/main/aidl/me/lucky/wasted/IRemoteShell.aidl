@@ -1,7 +1,9 @@
 // Interface exposed by ShizukuShell running in the Shizuku (ADB-level) process.
-// Kept minimal: one method to execute a shell command and return its output.
+// Commands are passed as an argv array; the reply is a structured result.
 package me.lucky.wasted;
 
+import me.lucky.wasted.admin.privilege.ShellResult;
+
 interface IRemoteShell {
-    String executeNow(String command);
+    ShellResult execute(in String[] argv, long timeoutMs);
 }

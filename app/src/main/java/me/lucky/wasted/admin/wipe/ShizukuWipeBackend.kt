@@ -142,30 +142,37 @@ private class AndroidShizukuPort(private val ctx: Context) : ShizukuPort {
 
     override fun execute(command: String): ShizukuCommandResult {
         val manager = manager() ?: return ShizukuCommandResult(false, "Shizuku manager unavailable")
-        val output = manager.executeShellCommand(command)
-            ?: return ShizukuCommandResult(false, "Shizuku shell unavailable")
-        return interpret(command, output)
-    }
-
-    private fun interpret(command: String, output: String): ShizukuCommandResult {
-        val trimmed = output.trim()
-        if (trimmed.startsWith("ERROR:", ignoreCase = true) ||
-            trimmed.startsWith("EXCEPTION:", ignoreCase = true)
-        ) {
-            return ShizukuCommandResult(false, trimmed.take(DETAIL_LIMIT))
+        val result = manager.execute(commandArgv(command))
+        if (!result.isProcessSuccess) {
+            return ShizukuCommandResult(false, result.diagnostic.take(DETAIL_LIMIT))
         }
-        if (command.startsWith("pm clear")) {
-            val success = trimmed.contains("Success", ignoreCase = true)
-            return ShizukuCommandResult(
-                success = success,
-                message = if (success) {
-                    null
-                } else {
-                    trimmed.ifBlank { "pm clear reported failure" }.take(DETAIL_LIMIT)
-                },
-            )
+        if (!result.isSuccess) {
+            return ShizukuCommandResult(false, result.diagnostic.take(DETAIL_LIMIT))
+        }
+        if (command.startsWith("pm clear ") &&
+            !result.stdout.contains("Success", ignoreCase = true)
+        ) {
+            val detail = result.stdout.trim().ifBlank {
+                result.stderr.trim().ifBlank { "pm clear reported failure" }
+            }
+            return ShizukuCommandResult(false, detail.take(DETAIL_LIMIT))
         }
         return ShizukuCommandResult(true)
+    }
+
+    /**
+     * Converts the small fixed command vocabulary emitted by [ShizukuWipeBackend] into an argv
+     * list. The shell itself never receives a command string, so arguments are never
+     * interpreted by a shell.
+     */
+    private fun commandArgv(command: String): List<String> = when {
+        command == "sm fstrim" -> listOf("sm", "fstrim")
+        command.startsWith("pm clear ") -> listOf(
+            "pm",
+            "clear",
+            command.removePrefix("pm clear ").trim(),
+        )
+        else -> command.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
     }
 
     companion object {

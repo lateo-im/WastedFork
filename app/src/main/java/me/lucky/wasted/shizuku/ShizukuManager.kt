@@ -13,25 +13,28 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 import me.lucky.wasted.IRemoteShell
+import me.lucky.wasted.admin.privilege.PrivilegedShell
+import me.lucky.wasted.admin.privilege.ShellReadiness
+import me.lucky.wasted.admin.privilege.ShellResult
 import rikka.shizuku.Shizuku
 
 /**
- * Manages the lifecycle of the Shizuku connection and exposes wipe/setup commands.
+ * Manages the lifecycle of the Shizuku connection and exposes structured shell execution.
  *
  * Architecture:
  * - Shizuku runs with ADB-level privileges (no root required).
  * - Activated via Wireless Debugging on Android 11+.
  * - This manager binds once at startup (if already running) and keeps the shell alive.
- * - At wipe time, commands are dispatched synchronously via the pre-bound IRemoteShell.
+ * - Commands are dispatched synchronously via the pre-bound IRemoteShell as argv arrays.
  *
  * Setup flow for the user:
  * 1. Install Shizuku from Play Store.
  * 2. Enable Wireless Debugging in Developer Options.
  * 3. Open Shizuku → "Start via Wireless Debugging" → pair.
  * 4. Grant Wasted permission inside Shizuku.
- * 5. Optionally: use setDeviceOwner() to get full factory-reset capability.
+ * 5. Optionally: use DeviceOwnerProvisioner for full factory-reset capability.
  */
-class ShizukuManager(private val ctx: Context) {
+class ShizukuManager(private val ctx: Context) : PrivilegedShell {
 
     data class State(
         val installed: Boolean,
@@ -197,81 +200,51 @@ class ShizukuManager(private val ctx: Context) {
         boundConn = null
     }
 
-    // ─── Shell execution ─────────────────────────────────────────────────────
+    // ─── Structured shell execution ──────────────────────────────────────────
 
-    /**
-     * Execute a command through the connected shell for the wipe orchestrator.
-     * Returns null when the shell is not connected; command-level failures remain in the output
-     * until the structured shell result is introduced in Milestone C.
-     */
-    internal fun executeShellCommand(command: String): String? {
-        val s = shell ?: return null
+    override fun readiness(): ShellReadiness = try {
+        when {
+            !isRunning() -> ShellReadiness.SHIZUKU_NOT_RUNNING
+            !hasPermission() -> ShellReadiness.SHIZUKU_PERMISSION_MISSING
+            !isConnected() -> ShellReadiness.SHELL_NOT_CONNECTED
+            else -> ShellReadiness.READY
+        }
+    } catch (_: Throwable) {
+        ShellReadiness.UNAVAILABLE
+    }
+
+    override fun execute(argv: List<String>, timeoutMs: Long): ShellResult {
+        val s = shell ?: return ShellResult(
+            exitCode = null,
+            processError = "Shizuku shell is not connected",
+        )
         return try {
-            s.executeNow(command)
-        } catch (e: Exception) {
+            s.execute(argv.toTypedArray(), timeoutMs)
+        } catch (e: Throwable) {
             Log.e(TAG, "Shell command failed: ${e.message}")
-            "EXCEPTION: ${e.message}"
+            ShellResult(
+                exitCode = null,
+                processError = "Shell IPC failed: ${e.message ?: e.javaClass.simpleName}",
+            )
         }
     }
 
-    // ─── Device Owner setup ──────────────────────────────────────────────────
-
-    /**
-     * Run `dpm set-device-owner` via Shizuku shell.
-     * Returns a success message, or throws Exception with a user-readable explanation.
-     *
-     * Prerequisites (enforced by Android OS, not us):
-     * - ALL accounts must be removed from the device first (Settings → Accounts).
-     * - Apps holding background account tokens (Gmail, Samsung, etc.) must also be cleared.
-     * - Reboot after removing accounts before calling this.
-     */
-    @Throws(Exception::class)
-    fun setDeviceOwner(): String {
-        if (!isRunning()) throw Exception(
-            "Shizuku is not running.\n\n" +
-            "Open Shizuku and tap \"Start via Wireless Debugging\"."
-        )
-        if (!hasPermission()) throw Exception(
-            "Shizuku permission not granted.\n\n" +
-            "Tap \"Grant Permission\" in the Wasted setup card and allow it in the dialog."
-        )
-        val s = shell ?: throw Exception(
-            "Shell not connected yet.\n\n" +
-            "Wait a moment for Shizuku to finish connecting, then try again."
-        )
-
-        Log.i(TAG, "Running: dpm set-device-owner $DEVICE_ADMIN_COMPONENT")
-        val output = s.executeNow("dpm set-device-owner $DEVICE_ADMIN_COMPONENT")
-        Log.d(TAG, "dpm output: $output")
-
-        return when {
-            output.contains("Success", ignoreCase = true) -> {
-                Log.i(TAG, "Device Owner set successfully")
-                output
-            }
-            output.contains("account", ignoreCase = true) -> throw Exception(
-                "The device still has accounts registered.\n\n" +
-                "Steps to fix:\n" +
-                "1. Settings → Accounts → remove every account\n" +
-                "2. Settings → Apps → open Gmail, Samsung Account, Google, etc. → " +
-                "Account & sync → remove their accounts\n" +
-                "3. Check hidden accounts: on a second phone use Termux → pkg install android-tools → " +
-                "adb connect <this phone IP> → adb shell dumpsys account list\n" +
-                "4. Reboot this phone\n" +
-                "5. Come back and tap 'Set up Device Owner' again"
-            )
-            output.contains("already", ignoreCase = true) && output.contains("owner", ignoreCase = true) -> throw Exception(
-                "A device or profile owner is already set on this phone.\n\n" +
-                "To clear it: factory reset the phone, then immediately set Wasted as " +
-                "Device Owner before re-adding any accounts."
-            )
-            output.isBlank() -> throw Exception(
-                "No output from dpm command. Shizuku may have lost its connection.\n\n" +
-                "Try restarting Shizuku and retrying."
-            )
-            else -> throw Exception(output)
-        }
+    private fun runSetupCommand(vararg argv: String, timeoutMs: Long = SETUP_COMMAND_TIMEOUT_MS): ShellResult {
+        if (!isRunning()) throw Exception("Shizuku is not running.")
+        if (!hasPermission()) throw Exception("Shizuku permission not granted.")
+        if (shell == null) throw Exception("Shell not connected yet.")
+        val result = execute(argv.toList(), timeoutMs)
+        result.processError?.let { throw Exception(it) }
+        return result
     }
+
+    private fun ShellResult.combinedOutput(): String = buildString {
+        append(stdout)
+        if (stderr.isNotBlank()) {
+            if (isNotEmpty() && !endsWith("\n")) append('\n')
+            append(stderr)
+        }
+    }.trim()
 
     // ─── Account checking ────────────────────────────────────────────────────
 
@@ -281,12 +254,12 @@ class ShizukuManager(private val ctx: Context) {
      * Format: Extracts from lines like "Authenticator{account-type}:" and related package info.
      */
     fun getAccountProviderPackages(): List<String> {
-        if (!isRunning()) throw Exception("Shizuku is not running.")
-        if (!hasPermission()) throw Exception("Shizuku permission not granted.")
-        val s = shell ?: throw Exception("Shell not connected yet.")
-
         Log.i(TAG, "Running: dumpsys account list")
-        val output = s.executeNow("dumpsys account list")
+        val result = runSetupCommand("dumpsys", "account", "list")
+        if (!result.isSuccess) {
+            throw Exception("dumpsys account list failed: ${result.diagnostic}")
+        }
+        val output = result.combinedOutput()
         Log.d(TAG, "dumpsys output length: ${output.length}")
 
         val packages = mutableSetOf<String>()
@@ -330,31 +303,21 @@ class ShizukuManager(private val ctx: Context) {
      * Returns true if successful.
      */
     fun disablePackage(packageName: String): Boolean {
-        if (!isRunning()) throw Exception("Shizuku is not running.")
-        if (!hasPermission()) throw Exception("Shizuku permission not granted.")
-        val s = shell ?: throw Exception("Shell not connected yet.")
-
         Log.i(TAG, "Running: pm disable-user --user 0 $packageName")
-        val output = s.executeNow("pm disable-user --user 0 $packageName")
-        Log.d(TAG, "pm disable output: $output")
-
-        return output.isBlank() || output.contains("Success", ignoreCase = true)
+        val result = runSetupCommand("pm", "disable-user", "--user", "0", packageName)
+        Log.d(TAG, "pm disable result: exit=${result.exitCode} error=${result.diagnostic}")
+        return result.isSuccess
     }
 
     /**
-     * Enable a specific package via `pm enable-user`.
+     * Enable a specific package via `pm enable`.
      * Returns true if successful.
      */
     fun enablePackage(packageName: String): Boolean {
-        if (!isRunning()) throw Exception("Shizuku is not running.")
-        if (!hasPermission()) throw Exception("Shizuku permission not granted.")
-        val s = shell ?: throw Exception("Shell not connected yet.")
-
         Log.i(TAG, "Running: pm enable --user 0 $packageName")
-        val output = s.executeNow("pm enable --user 0 $packageName")
-        Log.d(TAG, "pm enable output: $output")
-
-        return output.isBlank() || output.contains("Success", ignoreCase = true)
+        val result = runSetupCommand("pm", "enable", "--user", "0", packageName)
+        Log.d(TAG, "pm enable result: exit=${result.exitCode} error=${result.diagnostic}")
+        return result.isSuccess
     }
 
     /**
@@ -363,12 +326,12 @@ class ShizukuManager(private val ctx: Context) {
      * Wasted cannot be Device Owner if ANY managed profile exists.
      */
     fun getManagedProfiles(): List<Pair<Int, String>> {
-        if (!isRunning()) throw Exception("Shizuku is not running.")
-        if (!hasPermission()) throw Exception("Shizuku permission not granted.")
-        val s = shell ?: throw Exception("Shell not connected yet.")
-
         Log.i(TAG, "Running: dumpsys user")
-        val output = s.executeNow("dumpsys user")
+        val result = runSetupCommand("dumpsys", "user")
+        if (!result.isSuccess) {
+            throw Exception("dumpsys user failed: ${result.diagnostic}")
+        }
+        val output = result.combinedOutput()
         Log.d(TAG, "dumpsys user output length: ${output.length}")
 
         val profiles = mutableListOf<Pair<Int, String>>()
@@ -414,15 +377,10 @@ class ShizukuManager(private val ctx: Context) {
      * After removal, device can become Device Owner.
      */
     fun removeManagedProfile(userId: Int): Boolean {
-        if (!isRunning()) throw Exception("Shizuku is not running.")
-        if (!hasPermission()) throw Exception("Shizuku permission not granted.")
-        val s = shell ?: throw Exception("Shell not connected yet.")
-
         Log.i(TAG, "Running: pm remove-user $userId")
-        val output = s.executeNow("pm remove-user $userId")
-        Log.d(TAG, "pm remove-user output: $output")
-
-        return output.isBlank() || output.contains("Success", ignoreCase = true)
+        val result = runSetupCommand("pm", "remove-user", userId.toString())
+        Log.d(TAG, "pm remove-user result: exit=${result.exitCode} error=${result.diagnostic}")
+        return result.isSuccess
     }
 
     /**
@@ -431,20 +389,24 @@ class ShizukuManager(private val ctx: Context) {
      * Requires Shizuku to be running and shell to be connected.
      */
     fun checkHiddenAccounts(): String = try {
-        val s = shell ?: return "Shell not connected. Wait a moment and try again."
+        if (shell == null) return "Shell not connected. Wait a moment and try again."
         Log.i(TAG, "Running: dumpsys account list")
-        val output = s.executeNow("dumpsys account list")
-        Log.d(TAG, "dumpsys output: $output")
-
-        when {
-            output.isBlank() || output.contains("Accounts: 0", ignoreCase = true) ||
-                output.contains("No accounts", ignoreCase = true) -> {
-                Log.i(TAG, "No accounts detected")
-                "✓ No accounts detected. You can now set Device Owner."
-            }
-            else -> {
-                Log.w(TAG, "Found accounts: $output")
-                "⚠️ ACCOUNTS DETECTED:\n\n$output\n\nRemove them before setting Device Owner."
+        val result = runSetupCommand("dumpsys", "account", "list")
+        val output = result.combinedOutput()
+        Log.d(TAG, "dumpsys success=${result.isSuccess} output length=${output.length}")
+        if (!result.isProcessSuccess) {
+            "Error checking accounts: ${result.diagnostic}"
+        } else {
+            when {
+                output.isBlank() || output.contains("Accounts: 0", ignoreCase = true) ||
+                    output.contains("No accounts", ignoreCase = true) -> {
+                    Log.i(TAG, "No accounts detected")
+                    "✓ No accounts detected. You can now set Device Owner."
+                }
+                else -> {
+                    Log.w(TAG, "Found accounts: $output")
+                    "⚠️ ACCOUNTS DETECTED:\n\n$output\n\nRemove them before setting Device Owner."
+                }
             }
         }
     } catch (e: Exception) {
@@ -456,7 +418,7 @@ class ShizukuManager(private val ctx: Context) {
         private const val TAG = "ShizukuManager"
         const val SHIZUKU_PACKAGE = "moe.shizuku.privileged.api"
         private const val RC_PERMISSION = 1
-        private const val SHELL_VERSION = 1
-        private const val DEVICE_ADMIN_COMPONENT = "me.lucky.wasted/.admin.DeviceAdminReceiver"
+        private const val SHELL_VERSION = 2
+        private const val SETUP_COMMAND_TIMEOUT_MS = 15_000L
     }
 }
