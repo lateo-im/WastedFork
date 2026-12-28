@@ -5,105 +5,224 @@ import java.util.concurrent.TimeUnit
 
 import kotlin.concurrent.thread
 
+import me.lucky.wasted.admin.wipe.FakeWipeBackend
+import me.lucky.wasted.admin.wipe.WipeCapability
+import me.lucky.wasted.admin.wipe.WipeOutcome
+
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ResetExecutorTest {
 
-    private class FakeResetPort(
-        private val supported: Boolean = true,
-        private val failure: Exception? = null,
-    ) : ResetPort {
-        var wipeCalls = 0
-            private set
-
-        override fun getResetSupport() = DeviceAdminManager.ResetSupport(
-            isSupported = supported,
-            userMessage = if (supported) "supported" else "Device Admin is not active on this phone.",
-        )
-
-        override fun wipeData() {
-            wipeCalls++
-            failure?.let { throw it }
-        }
-    }
-
-    private fun executor(debugMode: () -> Boolean, port: ResetPort) =
-        ResetExecutor(isDebugModeOn = debugMode, port = port)
+    private fun executor(
+        debugMode: () -> Boolean,
+        backends: List<FakeWipeBackend>,
+    ) = ResetExecutor(isDebugModeOn = debugMode, backends = backends)
 
     @Test
     fun `debug mode on blocks with zero destructive calls`() {
-        val port = FakeResetPort()
-        val result = executor({ true }, port).execute()
+        val backend = FakeWipeBackend(
+            "do",
+            WipeCapability.FULL_RESET,
+            outcome = WipeOutcome.ACCEPTED,
+        )
+        val result = executor({ true }, listOf(backend)).execute()
+
         assertTrue(result is ResetResult.DebugBlocked)
-        assertEquals(0, port.wipeCalls)
+        assertTrue((result as ResetResult.DebugBlocked).report.attempts.isEmpty())
+        assertEquals(0, backend.attemptCalls)
     }
 
     @Test
     fun `unreadable debug mode fails closed`() {
-        val port = FakeResetPort()
-        val result = executor({ throw IllegalStateException("corrupt preference") }, port).execute()
+        val backend = FakeWipeBackend(
+            "do",
+            WipeCapability.FULL_RESET,
+            outcome = WipeOutcome.ACCEPTED,
+        )
+        val result = executor({ throw IllegalStateException("corrupt preference") }, listOf(backend))
+            .execute()
+
         assertTrue(result is ResetResult.DebugBlocked)
-        assertEquals(0, port.wipeCalls)
+        assertEquals(0, backend.attemptCalls)
     }
 
     @Test
-    fun `debug mode off executes exactly once`() {
-        val port = FakeResetPort()
-        val result = executor({ false }, port).execute()
+    fun `debug mode off executes full reset exactly once`() {
+        val backend = FakeWipeBackend(
+            "do",
+            WipeCapability.FULL_RESET,
+            outcome = WipeOutcome.ACCEPTED,
+            message = "accepted",
+        )
+        val result = executor({ false }, listOf(backend)).execute()
+
         assertTrue(result is ResetResult.Initiated)
-        assertEquals(1, port.wipeCalls)
+        assertEquals(1, backend.attemptCalls)
+        val report = (result as ResetResult.Initiated).report
+        assertEquals(1, report.attempts.size)
+        assertEquals("do", report.attempts.single().backendId)
+        assertEquals(WipeOutcome.ACCEPTED, report.attempts.single().outcome)
     }
 
     @Test
-    fun `unsupported reset makes zero destructive calls`() {
-        val port = FakeResetPort(supported = false)
-        val result = executor({ false }, port).execute()
+    fun `no applicable backend returns not supported`() {
+        val full = FakeWipeBackend(
+            "do",
+            WipeCapability.FULL_RESET,
+            outcome = WipeOutcome.NOT_APPLICABLE,
+        )
+        val best = FakeWipeBackend(
+            "manual",
+            WipeCapability.BEST_EFFORT,
+            outcome = WipeOutcome.NOT_APPLICABLE,
+        )
+        val result = executor({ false }, listOf(full, best)).execute()
+
         assertTrue(result is ResetResult.NotSupported)
-        assertEquals(0, port.wipeCalls)
+        val report = (result as ResetResult.NotSupported).report
+        assertEquals(2, report.attempts.size)
+        assertEquals(1, full.attemptCalls)
+        assertEquals(1, best.attemptCalls)
     }
 
     @Test
-    fun `debug mode enabled before boundary blocks`() {
-        val port = FakeResetPort()
+    fun `debug mode enabled before boundary blocks with zero attempts`() {
+        val backend = FakeWipeBackend(
+            "do",
+            WipeCapability.FULL_RESET,
+            outcome = WipeOutcome.ACCEPTED,
+        )
         var reads = 0
-        val result = executor({ reads++ > 0 }, port).execute()
+        val result = executor({ reads++ > 0 }, listOf(backend)).execute()
+
         assertTrue(result is ResetResult.DebugBlocked)
-        assertEquals(0, port.wipeCalls)
+        assertTrue((result as ResetResult.DebugBlocked).report.attempts.isEmpty())
+        assertEquals(0, backend.attemptCalls)
     }
 
     @Test
-    fun `wipe failure is reported`() {
-        val port = FakeResetPort(failure = IllegalStateException("system user cannot wipe"))
-        val result = executor({ false }, port).execute()
+    fun `failure is reported with backend message and report`() {
+        val backend = FakeWipeBackend(
+            "do",
+            WipeCapability.FULL_RESET,
+            failure = IllegalStateException("system user cannot wipe"),
+        )
+        val result = executor({ false }, listOf(backend)).execute()
+
         assertTrue(result is ResetResult.Failed)
-        assertTrue((result as ResetResult.Failed).message.contains("system user"))
-        assertEquals(1, port.wipeCalls)
+        val failed = result as ResetResult.Failed
+        assertTrue(failed.message.contains("system user"))
+        assertEquals(1, failed.report.attempts.size)
+        assertEquals(WipeOutcome.FAILED, failed.report.attempts.single().outcome)
+        assertEquals(1, backend.attemptCalls)
+    }
+
+    @Test
+    fun `best effort completion is distinct from initiated`() {
+        val full = FakeWipeBackend(
+            "do",
+            WipeCapability.FULL_RESET,
+            outcome = WipeOutcome.NOT_APPLICABLE,
+        )
+        val shizuku = FakeWipeBackend(
+            "shizuku",
+            WipeCapability.BEST_EFFORT,
+            outcome = WipeOutcome.FAILED,
+            message = "trim failed",
+        )
+        val manual = FakeWipeBackend(
+            "manual",
+            WipeCapability.BEST_EFFORT,
+            outcome = WipeOutcome.COMPLETED,
+            message = "manual cleanup completed",
+        )
+        val result = executor({ false }, listOf(full, shizuku, manual)).execute()
+
+        assertTrue(result is ResetResult.BestEffort)
+        assertFalse(result is ResetResult.Initiated)
+        val bestEffort = result as ResetResult.BestEffort
+        assertTrue(bestEffort.message.contains("Best-effort", ignoreCase = true))
+        assertTrue(bestEffort.message.contains("full factory reset", ignoreCase = true))
+        assertEquals(3, bestEffort.report.attempts.size)
+        assertEquals(1, full.attemptCalls)
+        assertEquals(1, shizuku.attemptCalls)
+        assertEquals(1, manual.attemptCalls)
+    }
+
+    @Test
+    fun `full reset acceptance returns initiated without running best effort`() {
+        val full = FakeWipeBackend(
+            "do",
+            WipeCapability.FULL_RESET,
+            outcome = WipeOutcome.ACCEPTED,
+        )
+        val manual = FakeWipeBackend(
+            "manual",
+            WipeCapability.BEST_EFFORT,
+            outcome = WipeOutcome.COMPLETED,
+        )
+        val result = executor({ false }, listOf(full, manual)).execute()
+
+        assertTrue(result is ResetResult.Initiated)
+        assertEquals(1, full.attemptCalls)
+        assertEquals(0, manual.attemptCalls)
+        assertEquals(1, (result as ResetResult.Initiated).report.attempts.size)
+    }
+
+    @Test
+    fun `debug mode toggled mid sequence blocks remaining backends and keeps earlier report`() {
+        var debug = false
+        val full = FakeWipeBackend(
+            "do",
+            WipeCapability.FULL_RESET,
+            outcome = WipeOutcome.FAILED,
+            message = "denied",
+            onAttempt = { debug = true },
+        )
+        val manual = FakeWipeBackend(
+            "manual",
+            WipeCapability.BEST_EFFORT,
+            outcome = WipeOutcome.COMPLETED,
+        )
+        val result = executor({ debug }, listOf(full, manual)).execute()
+
+        assertTrue(result is ResetResult.DebugBlocked)
+        val report = (result as ResetResult.DebugBlocked).report
+        assertEquals(listOf("do"), report.attempts.map { it.backendId })
+        assertEquals(0, manual.attemptCalls)
     }
 
     @Test
     fun `concurrent reset is rejected without a second wipe`() {
         val started = CountDownLatch(1)
         val release = CountDownLatch(1)
-        val slowPort = object : ResetPort {
-            override fun getResetSupport() = DeviceAdminManager.ResetSupport(
-                isSupported = true,
-                userMessage = "supported",
-            )
-
-            override fun wipeData() {
+        val slowBackend = FakeWipeBackend(
+            "slow",
+            WipeCapability.FULL_RESET,
+            outcome = WipeOutcome.ACCEPTED,
+            onAttempt = {
                 started.countDown()
                 release.await()
-            }
-        }
-        val first = thread { executor({ false }, slowPort).execute() }
+            },
+        )
+        val first = thread { executor({ false }, listOf(slowBackend)).execute() }
         try {
             assertTrue(started.await(2, TimeUnit.SECONDS))
-            val secondPort = FakeResetPort()
-            val result = executor({ false }, secondPort).execute()
+            val secondBackend = FakeWipeBackend(
+                "second",
+                WipeCapability.FULL_RESET,
+                outcome = WipeOutcome.ACCEPTED,
+            )
+            val result = executor({ false }, listOf(secondBackend)).execute()
+
             assertTrue(result is ResetResult.Failed)
-            assertEquals(0, secondPort.wipeCalls)
+            val failed = result as ResetResult.Failed
+            assertTrue(failed.message.contains("already in progress"))
+            assertTrue(failed.report.attempts.isEmpty())
+            assertEquals(0, secondBackend.attemptCalls)
         } finally {
             release.countDown()
             first.join(2_000)

@@ -293,30 +293,29 @@ class P2PNetworkFragment : Fragment() {
         }
 
         localResetButton.setOnClickListener {
-            if (!adminManager.isActive()) {
-                showAdminRequiredDialog("Reset This Device")
-                return@setOnClickListener
-            }
-
-            val resetSupport = adminManager.getResetSupport()
-            if (!resetSupport.isSupported) {
-                MaterialAlertDialogBuilder(requireContext())
-                    .setTitle("Reset unavailable")
-                    .setMessage(resetSupport.userMessage)
-                    .setPositiveButton("OK", null)
-                    .show()
-                return@setOnClickListener
-            }
-
-            MaterialAlertDialogBuilder(requireContext())
-                .setTitle("Reset this device?")
-                .setMessage("This wipes device data and cannot be undone.")
-                .setNegativeButton("Cancel", null)
-                .setPositiveButton("Reset") { _, _ ->
-                    val result = controller.remoteControlManager.executeLocalReset()
-                    showMessage(result.userMessage)
+            viewLifecycleOwner.lifecycleScope.launch {
+                val resetSupport = withContext(Dispatchers.IO) {
+                    adminManager.getResetSupport()
                 }
-                .show()
+                if (!resetSupport.isSupported) {
+                    MaterialAlertDialogBuilder(requireContext())
+                        .setTitle("Reset unavailable")
+                        .setMessage(resetSupport.userMessage)
+                        .setPositiveButton("OK", null)
+                        .show()
+                    return@launch
+                }
+
+                MaterialAlertDialogBuilder(requireContext())
+                    .setTitle("Reset this device?")
+                    .setMessage("This wipes device data and cannot be undone.")
+                    .setNegativeButton("Cancel", null)
+                    .setPositiveButton("Reset") { _, _ ->
+                        val result = controller.remoteControlManager.executeLocalReset()
+                        showMessage(result.userMessage)
+                    }
+                    .show()
+            }
         }
     }
 
@@ -1054,14 +1053,15 @@ class P2PNetworkFragment : Fragment() {
             }
             binding.localAdminStatusText.text = summary
             binding.enableAdminButton.isVisible = !active
-            binding.localActionsDescription.text = if (active) {
-                if (resetSupport.isSupported) {
+            binding.localActionsDescription.text = when {
+                active && resetSupport.isSupported ->
                     "Use these only for this phone. Reset always asks for confirmation before wiping."
-                } else {
+                active ->
                     "Lock works on this phone, but reset is unavailable here. ${resetSupport.userMessage}"
-                }
-            } else {
-                "Lock and reset on this phone need Device Admin first. Use Enable Device Admin below, then come back to these actions."
+                resetSupport.isSupported ->
+                    "Lock needs Device Admin on this phone. Reset is available: ${resetSupport.userMessage}"
+                else ->
+                    "Lock and reset on this phone need Device Admin first. ${resetSupport.userMessage}"
             }
         }
     }

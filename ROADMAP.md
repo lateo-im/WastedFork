@@ -5,7 +5,8 @@ Canonical execution plan for WastedFork. Read [`AGENTS.md`](AGENTS.md) first, th
 milestone.
 
 **Current status (2026-12-28):** baseline published on `lateo-im/WastedFork` (`mod`), documentation
-complete, CI green on the baseline. **Implementation not started**; next: Milestone A, slice 1.
+complete, CI green on the baseline. **Milestone A complete** (JVM tests, debug build, and web tests
+verified locally); next: Milestone B, slice 1.
 
 ## Operating rules
 
@@ -41,7 +42,7 @@ complete, CI green on the baseline. **Implementation not started**; next: Milest
 
 ## Milestone A — Orchestrator with independent native backends
 
-**Status:** Not started.
+**Status:** Completed (2026-12-28).
 
 **Goal:** Replace the single sequential wipe chain with an attempt-based orchestrator so failure or
 unsupported status of any path never blocks remaining paths.
@@ -64,31 +65,31 @@ unsupported status of any path never blocks remaining paths.
 
 **Work items:**
 
-- [ ] Define domain types, `WipeBackend`/`WipeOrchestrator`, `ResetResult` variants (`Initiated`,
+- [x] Define domain types, `WipeBackend`/`WipeOrchestrator`, `ResetResult` variants (`Initiated`,
       `BestEffort`, `DebugBlocked`, `Failed`, `NotSupported`) and per-backend report.
-- [ ] Implement sequential attempts per `ARCHITECTURE.md`: full-reset backends until accepted, then
+- [x] Implement sequential attempts per `ARCHITECTURE.md`: full-reset backends until accepted, then
       every best-effort backend; per-backend exception isolation; backend construction before
       execution; single-flight duplicate rejection.
-- [ ] Re-read Debug Mode fail-closed before every backend attempt; ON/unreadable means zero
+- [x] Re-read Debug Mode fail-closed before every backend attempt; ON/unreadable means zero
       destructive calls for blocked boundary.
-- [ ] Implement `DeviceOwnerWipeBackend` (DO all APIs / org-owned profile owner API 34+, flags,
+- [x] Implement `DeviceOwnerWipeBackend` (DO all APIs / org-owned profile owner API 34+, flags,
       no `isActive` requirement), `LegacyAdminWipeBackend` (API < 34 active admin only),
       `ManualWipeBackend` (external files first when permitted, own data/cache last),
       `ShizukuWipeBackend` (self-checking, no silent success, structured outcome).
-- [ ] Update `getResetSupport`/`getProtectionTier` to reflect backend readiness (not only active
+- [x] Update `getResetSupport`/`getProtectionTier` to reflect backend readiness (not only active
       Device Admin; tiers 1–4 preserved/extended); update UI/status consumers and remove
       `getResetSupport` aggregate veto from the wipe path.
-- [ ] Remove the old sequential wipe chain and `ResetPort`/`DeviceAdminResetPort` usage.
+- [x] Remove the old sequential wipe chain and `ResetPort`/`DeviceAdminResetPort` usage.
 
 **Tests:**
 
-- [ ] `WipeOrchestratorTest`: debug ON/throw blocks with zero attempts; debug toggled mid-sequence
+- [x] `WipeOrchestratorTest`: debug ON/throw blocks with zero attempts; debug toggled mid-sequence
       blocks remaining backends; NOT_APPLICABLE/FAILED/exception continues in order; full-reset
       ACCEPTED stops sequence and returns `Initiated`; best-effort executed even after failures,
       Manual last; aggregate result/report correctness.
-- [ ] `ResetExecutorTest`: baseline guarantees preserved (zero calls on debug block, failure
+- [x] `ResetExecutorTest`: baseline guarantees preserved (zero calls on debug block, failure
       reported, concurrent duplicate rejected) plus best-effort vs initiated distinction.
-- [ ] Backend tests: API/flag selection, ownership without active admin, legacy API gating,
+- [x] Backend tests: API/flag selection, ownership without active admin, legacy API gating,
       manual deletion order/permissions, Shizuku unavailable/failure reporting, support/tier mapping.
 
 **Completion criteria:**
@@ -99,7 +100,19 @@ unsupported status of any path never blocks remaining paths.
 - All new/extended JVM tests pass and `assembleDebug` succeeds in an environment with JDK 17+ and
   Android SDK 36; web tests remain green.
 
-**Evidence:** _None yet._
+**Evidence (2026-12-28, local non-destructive verification):**
+
+- Portable toolchain outside the repo: Temurin JDK 17.0.21.1, Android SDK platform 36 +
+  build-tools 36.0.0/35.0.0, Node 24.24.0, pnpm 12.18.0. No device, emulator, ADB, DPM, package
+  clear, TRIM, or wipe operation was invoked; JVM tests use fakes/failure injection only.
+- `.\gradlew.bat testDebugUnitTest --no-daemon --console=plain` — **PASS** (BUILD SUCCESSFUL;
+  195 tests, 0 failures/errors/skipped; 67 new Milestone A tests across `ResetExecutorTest`,
+  `WipeOrchestratorTest`, `DeviceOwnerWipeBackendTest`, `LegacyAdminWipeBackendTest`,
+  `ManualWipeBackendTest`, `ShizukuWipeBackendTest`, `WipeSupportTest`).
+- `.\gradlew.bat assembleDebug --no-daemon --console=plain` — **PASS** (BUILD SUCCESSFUL; debug APK
+  built; D8 emitted non-fatal Kotlin metadata warnings). Incidental generated asset changes from
+  the build were reverted so only Milestone A sources/tests/docs remain.
+- `node --test tests/*.test.js` in `web/` — **PASS** (94/94).
 
 ---
 

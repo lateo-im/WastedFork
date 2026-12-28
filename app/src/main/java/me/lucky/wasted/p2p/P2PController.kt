@@ -470,6 +470,9 @@ class P2PController private constructor(context: Context) {
             val reason = payload["reason"] as? String
             when (status) {
                 "confirmed" -> _uiMessages.emit("$deviceName confirmed the reset request")
+                "best_effort" -> _uiMessages.emit(
+                    "$deviceName completed a best-effort wipe; full factory reset was not initiated"
+                )
                 "declined" -> _uiMessages.emit("$deviceName declined the reset request")
                 "failed" -> _uiMessages.emit(reason ?: "$deviceName could not start the reset")
             }

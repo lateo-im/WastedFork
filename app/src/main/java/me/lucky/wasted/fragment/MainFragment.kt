@@ -188,7 +188,8 @@ class MainFragment : Fragment() {
      * the user was told to follow.
      */
     private fun refreshProtectionUI() {
-        val showProtection = prefs.isWipeData && admin.isActive()
+        val resetSupport = admin.getResetSupport()
+        val showProtection = prefs.isWipeData && resetSupport.isSupported
         binding.protectionCard.visibility = if (showProtection) View.VISIBLE else View.GONE
         if (showProtection) {
             binding.protectionStatus.text = when (admin.getProtectionTier()) {

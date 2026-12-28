@@ -153,6 +153,8 @@ class Utils(private val ctx: Context) {
                         Log.e(TAG, "Wipe not supported: ${result.message}")
                     is ResetResult.Failed ->
                         Log.e(TAG, "Wipe failed: ${result.message}")
+                    is ResetResult.BestEffort ->
+                        Log.i(TAG, "Best-effort wipe completed: ${result.message}")
                     is ResetResult.Initiated -> Unit
                 }
             }

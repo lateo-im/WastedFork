@@ -101,6 +101,11 @@ class RemoteControlManager(
                 userMessage = "Device reset requested",
                 ackStatus = "confirmed",
             )
+            is ResetResult.BestEffort -> ResetExecutionResult(
+                success = true,
+                userMessage = result.message,
+                ackStatus = "best_effort",
+            )
             is ResetResult.DebugBlocked -> {
                 Log.i(TAG, "Local action blocked")
                 ResetExecutionResult(

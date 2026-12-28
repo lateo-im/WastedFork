@@ -3,7 +3,6 @@ package me.lucky.wasted.shizuku
 import android.content.ComponentName
 import android.content.Context
 import android.content.ServiceConnection
-import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.IBinder
@@ -198,46 +197,20 @@ class ShizukuManager(private val ctx: Context) {
         boundConn = null
     }
 
-    // ─── Wipe commands ───────────────────────────────────────────────────────
+    // ─── Shell execution ─────────────────────────────────────────────────────
 
     /**
-     * Run TRIM + pm clear on all user-installed apps.
-     * Call this before deepManualWipe() on Android 14+ when not Device Owner.
-     * The shell must already be connected (isConnected() == true).
-     * This call is synchronous — run from a background thread or wipe context.
+     * Execute a command through the connected shell for the wipe orchestrator.
+     * Returns null when the shell is not connected; command-level failures remain in the output
+     * until the structured shell result is introduced in Milestone C.
      */
-    fun runWipeCommands() {
-        val s = shell ?: run {
-            Log.w(TAG, "runWipeCommands: shell not connected")
-            return
-        }
-        Log.i(TAG, "Running wipe commands via Shizuku")
-
-        // TRIM: tells NAND flash to zero free blocks → deleted data unrecoverable
-        try {
-            Log.d(TAG, "Running sm fstrim")
-            s.executeNow("sm fstrim &")
+    internal fun executeShellCommand(command: String): String? {
+        val s = shell ?: return null
+        return try {
+            s.executeNow(command)
         } catch (e: Exception) {
-            Log.e(TAG, "TRIM failed: ${e.message}")
-        }
-
-        // Clear data of every user-installed app (excluding Wasted itself)
-        try {
-            val packages = ctx.packageManager.getInstalledPackages(0)
-                .filter { pkg ->
-                    val flags = pkg.applicationInfo?.flags ?: 0
-                    (flags and ApplicationInfo.FLAG_SYSTEM) == 0 &&
-                        pkg.packageName != ctx.packageName
-                }
-            Log.d(TAG, "Clearing ${packages.size} user app(s)")
-            packages.forEach { pkg ->
-                try {
-                    s.executeNow("pm clear ${pkg.packageName}")
-                    Log.d(TAG, "Cleared: ${pkg.packageName}")
-                } catch (_: Exception) {}
-            }
-        } catch (e: Exception) {
-            Log.e(TAG, "clearAllAppsData failed: ${e.message}")
+            Log.e(TAG, "Shell command failed: ${e.message}")
+            "EXCEPTION: ${e.message}"
         }
     }
 

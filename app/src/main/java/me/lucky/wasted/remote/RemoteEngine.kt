@@ -132,9 +132,9 @@ class RemoteEngine private constructor(
                 },
                 reset = {
                     if (directBoot) {
-                        ResetExecutor(
+                        ResetExecutor.create(
+                            ctx,
                             isDebugModeOn = { bootPolicy.debugMode },
-                            port = me.lucky.wasted.admin.DeviceAdminResetPort(ctx),
                         ).execute()
                     } else {
                         ResetExecutor.create(ctx).execute()
