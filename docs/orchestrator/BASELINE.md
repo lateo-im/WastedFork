@@ -229,8 +229,10 @@ catalog at commit `5f945cc...`:
 
 | Check | Result | Notes |
 | --- | --- | --- |
-| Web tests | **PASS 94/94** | `web/`: `node --test tests/*.test.js` with Node v24.20.0; 0 failed/skipped. Equivalent to `pnpm test`; pnpm was not on PATH in audit env. |
-| `testDebugUnitTest` | **BLOCKED (environment)** | Default Java 8 fails configuration ("Dependency requires at least JVM runtime version 11"). With JDK 20 it stops at "SDK location not found" (no `ANDROID_HOME`, `local.properties`, `android.jar`, or `sdkmanager`). Not a diagnosed source/test failure. |
-| `assembleDebug` | **BLOCKED (environment)** | Same missing Android SDK, failing at `:app:compileDebugJavaWithJavac` dependency resolution. Not a diagnosed source failure. |
+| Web tests (local audit) | **PASS 94/94** | `web/`: `node --test tests/*.test.js` with Node v24.20.0; 0 failed/skipped. Equivalent to `pnpm test`; pnpm was not on PATH in audit env. |
+| Local audit `testDebugUnitTest` | **BLOCKED (environment)** | Default Java 8 fails configuration ("Dependency requires at least JVM runtime version 11"). With JDK 20 it stops at "SDK location not found" (no `ANDROID_HOME`, `local.properties`, `android.jar`, or `sdkmanager`). Not a diagnosed source/test failure. |
+| Local audit `assembleDebug` | **BLOCKED (environment)** | Same missing Android SDK, failing at `:app:compileDebugJavaWithJavac` dependency resolution. Not a diagnosed source failure. |
+| GitHub Actions Android CI [`52305465119`](https://github.com/lateo-im/WastedFork/actions/runs/52305465119) | **PASS** | Published baseline `f48ac9a` (docs/workflows only; upstream source unchanged): web tests, `testDebugUnitTest`, `assembleDebug` all succeeded. |
+| GitHub Actions wrapper validation [`52305465168`](https://github.com/lateo-im/WastedFork/actions/runs/52305465168) | **PASS** | Gradle wrapper checksum validation succeeded. |
 
 Commands, prerequisites, and the test matrix for new work are in [`VERIFICATION.md`](VERIFICATION.md).

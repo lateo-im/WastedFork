@@ -13,8 +13,9 @@ while implementing or testing. JVM tests use fakes/failure injection only.
 | Node.js | >= 20 (audit used v24.20.0) | Web tests and generated dashboard/SQL assets. `NODE_BIN` can override the binary. |
 | pnpm | 12.18.0 (matches `web/packageManager`), or `PNPM_BIN` override | APK asset generation runs `pnpm install --frozen-lockfile` and web build scripts. |
 
-The audit environment lacked an Android SDK (and had Java 8 as default), so Gradle tasks were
-blocked there. A machine or CI runner with the SDK/JDK above is required to prove Android changes.
+The local audit environment lacked an Android SDK (and had Java 8 as default), so local Gradle
+tasks were blocked there. The GitHub Actions baseline run above proves the Gradle tasks work on a
+JDK 17 + Android SDK runner; use CI (or an equivalently equipped machine) to prove Android changes.
 
 CI: `.github/workflows/android.yml` runs on pushes/PRs to `mod` (and manual dispatch) with JDK 17,
 Node 24, pnpm 12.18.0, `pnpm test`, `testDebugUnitTest`, and `assembleDebug`.
@@ -54,9 +55,11 @@ Audit ran on clean read-only copies of upstream `6a9df0cf35d2c253700b00395205e89
 
 | Check | Status | Evidence |
 | --- | --- | --- |
-| Web tests (`node --test tests/*.test.js`, Node 24.20.0) | **PASS** | 94 tests, 94 passed, 0 failed, 0 skipped. `pnpm` was not on PATH, so the exact script command was run directly. |
-| `testDebugUnitTest` | **BLOCKED (environment)** | Java 8 default: "Dependency requires at least JVM runtime version 11". With JDK 20: "SDK location not found" (no Android SDK installed). No source/test diagnosis possible. |
-| `assembleDebug` | **BLOCKED (environment)** | Same missing Android SDK; configuration stopped before compilation. |
+| Web tests, local audit (`node --test tests/*.test.js`, Node 24.20.0) | **PASS** | 94 tests, 94 passed, 0 failed, 0 skipped. `pnpm` was not on PATH, so the exact script command was run directly. |
+| Local audit `testDebugUnitTest` | **BLOCKED (environment)** | Java 8 default: "Dependency requires at least JVM runtime version 11". With JDK 20: "SDK location not found" (no Android SDK installed). Not a source/test failure. |
+| Local audit `assembleDebug` | **BLOCKED (environment)** | Same missing Android SDK; configuration stopped before compilation. |
+| GitHub Actions Android CI, run [`52305465119`](https://github.com/lateo-im/WastedFork/actions/runs/52305465119) | **PASS** | On published baseline `f48ac9a` (docs/workflows only; upstream source unchanged): web tests, `testDebugUnitTest`, `assembleDebug` all succeeded (JDK 17, Node 24, pnpm 12.18.0, Android SDK runner). |
+| GitHub Actions wrapper validation, run [`52305465168`](https://github.com/lateo-im/WastedFork/actions/runs/52305465168) | **PASS** | `gradle/actions/wrapper-validation@v4` succeeded. |
 | On-device checks | **NOT RUN** | Prohibited during planning/implementation; no devices/emulators/ADB used. |
 
 ## 4. Required test coverage by milestone

@@ -4,8 +4,8 @@ Canonical execution plan for WastedFork. Read [`AGENTS.md`](AGENTS.md) first, th
 [`docs/orchestrator/ARCHITECTURE.md`](docs/orchestrator/ARCHITECTURE.md) before implementing a
 milestone.
 
-**Current status (2026-12-28):** baseline published, documentation complete, **implementation not
-started**. Next: Milestone A, slice 1. Working branch: `mod`.
+**Current status (2026-12-28):** baseline published on `lateo-im/WastedFork` (`mod`), documentation
+complete, CI green on the baseline. **Implementation not started**; next: Milestone A, slice 1.
 
 ## Operating rules
 
@@ -30,9 +30,12 @@ started**. Next: Milestone A, slice 1. Working branch: `mod`.
 - [x] Mark legacy upstream docs as historical and record baseline verification results.
 - [x] Update GitHub Actions workflows for branch `mod` (web tests, JVM tests, debug APK, wrapper
       validation).
-- Evidence: baseline web tests 94/94 (Node 24.20.0); Gradle JVM tests/build blocked by missing
-  Android SDK / old default JDK in the audit environment, recorded in `VERIFICATION.md`; CI status
-  is verified after repository publication and recorded in the handoff/final report.
+- Evidence: baseline web tests 94/94 (Node 24.20.0); local audit Gradle tests/build blocked by
+  missing Android SDK / old default JDK, recorded in `VERIFICATION.md`. Published-baseline CI on
+  `f48ac9a`: [Android CI run 52305465119](https://github.com/lateo-im/WastedFork/actions/runs/52305465119)
+  succeeded for web tests, `testDebugUnitTest`, and `assembleDebug`;
+  [wrapper validation run 52305465168](https://github.com/lateo-im/WastedFork/actions/runs/52305465168)
+  succeeded.
 
 ---
 

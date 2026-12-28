@@ -123,8 +123,10 @@ Rules (details and contracts in `ARCHITECTURE.md`):
   `./gradlew assembleDebug --no-daemon --console=plain` (`gradlew.bat` on Windows).
 - Web: Node >= 20; `cd web && node --test tests/*.test.js` (or `pnpm test`). APK asset generation
   also needs pnpm (`NODE_BIN` / `PNPM_BIN` can override executables).
-- Baseline audit: web tests pass 94/94; JVM tests and debug build were blocked by missing JDK 17+
-  and Android SDK in the audit environment, not by diagnosed source failures.
+- Baseline audit: web tests pass 94/94. In the local audit environment JVM tests and debug build
+  were blocked by missing JDK 17+ / Android SDK; GitHub Actions Android CI on the published
+  baseline (`f48ac9a`, no source changes) passed web tests, `testDebugUnitTest`, and
+  `assembleDebug` (run 52305465119). Wrapper validation passed (run 52305465168).
 - CI (`.github/workflows/android.yml`) runs web tests, JVM unit tests, and `assembleDebug` on
   push/PR to `mod`; use a green CI run as evidence when local SDK is unavailable.
 - Current environment prerequisites, test matrices, and on-device gates: `VERIFICATION.md`.
