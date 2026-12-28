@@ -43,7 +43,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
-                        android:text="Pair trusted phones, view each phone's settings, update a specific device, and send reset requests with confirmation."
+                        android:text="Pair trusted phones, view each phone's settings, update a specific device, and send immediate reset requests."
                         android:textSize="13sp" />
                 </LinearLayout>
                 <com.google.android.material.switchmaterial.SwitchMaterial
@@ -82,7 +82,7 @@
                     android:id="@+id/p2pSetupTitle"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="⚠️ Device Owner setup required"
+                    android:text="🔒 Device Owner setup recommended"
                     android:textSize="16sp"
                     android:textStyle="bold" />
 
@@ -301,12 +301,6 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="Wipe eSIM with reset" />
-
-                <com.google.android.material.switchmaterial.SwitchMaterial
-                    android:id="@+id/localRemoteResetConfirmationSwitch"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="Require confirmation before remote reset" />
 
                 <TextView
                     android:layout_width="wrap_content"
@@ -591,7 +585,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
-                    android:text="Use these only for this phone. Reset always asks for confirmation before wiping." />
+                    android:text="Use these only for this phone. Triggers run without confirmation; the Reset button asks before starting." />
 
                 <TextView
                     android:id="@+id/localAdminStatusText"

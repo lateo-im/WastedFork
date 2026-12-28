@@ -79,8 +79,6 @@ class P2PNetworkFragment : Fragment() {
 
     private lateinit var controller: P2PController
     private lateinit var adminManager: DeviceAdminManager
-    private var remoteResetDialogVisible = false
-    private var remoteResetDialog: androidx.appcompat.app.AlertDialog? = null
     private var renderedPeers: List<Peer> = emptyList()
     private var peerSettingsSnapshots: Map<String, DeviceSettingsSnapshot> = emptyMap()
     private val lockCountPattern by lazy {
@@ -254,7 +252,7 @@ class P2PNetworkFragment : Fragment() {
                 appEnabled = localAppEnabledSwitch.isChecked,
                 wipeDataEnabled = localWipeDataSwitch.isChecked,
                 wipeEmbeddedSimEnabled = localWipeEmbeddedSimSwitch.isChecked,
-                remoteResetConfirmationEnabled = localRemoteResetConfirmationSwitch.isChecked,
+                remoteResetConfirmationEnabled = currentSnapshot.remoteResetConfirmationEnabled,
                 timeoutInput = localTimeoutEditText.text?.toString()?.trim().orEmpty(),
                 panicKitEnabled = localPanicKitSwitch.isChecked,
                 tileEnabled = localTileSwitch.isChecked,
@@ -310,7 +308,7 @@ class P2PNetworkFragment : Fragment() {
 
                 MaterialAlertDialogBuilder(requireContext())
                     .setTitle("Reset this device?")
-                    .setMessage("This wipes device data and cannot be undone.")
+                    .setMessage("This attempts a full factory reset when available, otherwise best-effort cleanup. It cannot be undone.")
                     .setNegativeButton("Cancel", null)
                     .setPositiveButton("Reset") { _, _ ->
                         val result = controller.remoteControlManager.executeLocalReset()
@@ -385,7 +383,7 @@ class P2PNetworkFragment : Fragment() {
                         binding.pairingStatusText.text = when (state) {
                             PairingState.UNPAIRED -> "🔓 Ready to pair. Tap 'Generate PIN' or 'Show QR' to start. Tap on info icon for full setup guide."
                             PairingState.PAIRING -> "⏳ Pairing active. Ask the other device to enter this PIN or scan the QR. Valid for 5 minutes."
-                            PairingState.PAIRED -> "✓ Paired! Both phones can now sync settings. To enable full factory reset: set up Device Owner on BOTH phones (see setup guide)."
+                            PairingState.PAIRED -> "✓ Paired! Both phones can now sync settings and send immediate reset commands. For full factory reset on Android 14+, set up a full-reset backend (Device Owner or Dhizuku); otherwise resets still run best-effort."
                             PairingState.PAIRING_FAILED -> "❌ Pairing failed. Check the PIN/QR and network connection, then try again."
                         }
                     }
@@ -404,9 +402,6 @@ class P2PNetworkFragment : Fragment() {
                 }
                 launch {
                     controller.localSettings.collectLatest { snapshot ->
-                        controller.remoteControlManager.handleRemoteResetConfirmationSettingChanged(
-                            snapshot.remoteResetConfirmationEnabled,
-                        )
                         renderLocalSettings(snapshot)
                     }
                 }
@@ -417,36 +412,6 @@ class P2PNetworkFragment : Fragment() {
                         } else {
                             "Last local settings update shared at ${DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(timestamp))}"
                         }
-                    }
-                }
-                launch {
-                    controller.pendingReset.collectLatest { pending ->
-                        if (pending == null) {
-                            remoteResetDialog?.dismiss()
-                            remoteResetDialog = null
-                            remoteResetDialogVisible = false
-                            return@collectLatest
-                        }
-                        if (remoteResetDialogVisible) {
-                            return@collectLatest
-                        }
-                        remoteResetDialogVisible = true
-                        remoteResetDialog = MaterialAlertDialogBuilder(requireContext())
-                            .setTitle("Remote reset approval")
-                            .setMessage("${pending.second} asked to reset this device. This action is irreversible.")
-                            .setNegativeButton("Decline") { _, _ ->
-                                controller.remoteControlManager.declineRemoteReset()
-                                remoteResetDialogVisible = false
-                            }
-                            .setPositiveButton("Confirm") { _, _ ->
-                                controller.remoteControlManager.confirmRemoteReset()
-                                remoteResetDialogVisible = false
-                            }
-                            .setOnDismissListener {
-                                remoteResetDialogVisible = false
-                                remoteResetDialog = null
-                            }
-                            .show()
                     }
                 }
             }
@@ -548,13 +513,9 @@ class P2PNetworkFragment : Fragment() {
             val peerSnapshot = peerSettingsSnapshots[peer.deviceId]
             val resetButton = createPeerActionButton("Remote Reset").apply {
                 text = "Remote Reset"
-                isEnabled = peer.pairedAt > 0L && peerSnapshot?.resetSupported != false
+                isEnabled = peer.pairedAt > 0L
                 setOnClickListener {
-                    val resetMessage = when (peerSnapshot?.remoteResetConfirmationEnabled) {
-                        true -> "Send a protected reset request to ${peer.deviceName}. ${peer.deviceName} must still confirm before wiping."
-                        false -> "Send a reset request to ${peer.deviceName}. ${peer.deviceName} is currently set to execute remote resets immediately without showing a confirmation dialog there."
-                        null -> "Send a reset request to ${peer.deviceName}. If that phone requires confirmation for remote reset, it will ask there before wiping."
-                    }
+                    val resetMessage = "Send a reset request to ${peer.deviceName}. Once received, that phone executes it immediately without a local confirmation dialog: full factory reset when a full-reset backend is available, otherwise best-effort wipe."
                     MaterialAlertDialogBuilder(requireContext())
                         .setTitle("Reset ${peer.deviceName}?")
                         .setMessage(resetMessage)
@@ -617,10 +578,6 @@ class P2PNetworkFragment : Fragment() {
             text = "Wipe eSIM with reset"
             isChecked = snapshot.wipeEmbeddedSimEnabled
             isEnabled = snapshot.wipeDataEnabled
-        }
-        val remoteResetConfirmationSwitch = SwitchMaterial(requireContext()).apply {
-            text = "Require confirmation before remote reset"
-            isChecked = snapshot.remoteResetConfirmationEnabled
         }
         wipeDataSwitch.setOnCheckedChangeListener { _, isChecked ->
             wipeEmbeddedSimSwitch.isEnabled = isChecked
@@ -761,7 +718,7 @@ class P2PNetworkFragment : Fragment() {
             text = if (snapshot.deviceAdminActive) {
                 "Device Admin active on ${peer.deviceName}"
             } else {
-                "Device Admin inactive on ${peer.deviceName}; lock and local reset actions on that phone will not work until it is enabled there."
+                "Device Admin inactive on ${peer.deviceName}; lock will not work there. Reset still attempts Device Owner, Dhizuku, root, Shizuku, and cleanup backends."
             }
             setPadding(0, 12.dp, 0, 0)
         }
@@ -773,7 +730,6 @@ class P2PNetworkFragment : Fragment() {
             addView(appEnabledSwitch)
             addView(wipeDataSwitch)
             addView(wipeEmbeddedSimSwitch)
-            addView(remoteResetConfirmationSwitch)
             addView(createSectionLabel("Trigger Settings"))
             addView(timeoutInputLayout)
             addView(panicKitSwitch)
@@ -816,7 +772,7 @@ class P2PNetworkFragment : Fragment() {
                 appEnabled = appEnabledSwitch.isChecked,
                 wipeDataEnabled = wipeDataSwitch.isChecked,
                 wipeEmbeddedSimEnabled = wipeEmbeddedSimSwitch.isChecked,
-                remoteResetConfirmationEnabled = remoteResetConfirmationSwitch.isChecked,
+                remoteResetConfirmationEnabled = snapshot.remoteResetConfirmationEnabled,
                 timeoutInput = timeoutInput.text?.toString()?.trim().orEmpty(),
                 panicKitEnabled = panicKitSwitch.isChecked,
                 tileEnabled = tileSwitch.isChecked,
@@ -953,8 +909,8 @@ class P2PNetworkFragment : Fragment() {
         showScrollableInfoDialog(
             title = "Peer Control Help",
             body =
-                "🔒 DEVICE OWNER (ANDROID 14+ ONLY):\n" +
-                "On Android 14+, set up Device Owner to enable full factory reset capability. On Android 13 and below, Device Admin alone is sufficient.\n\n" +
+                "🔒 FULL FACTORY RESET BACKENDS:\n" +
+                "Android 14+: Device Owner (or Dhizuku) enables full factory reset; legacy Device Admin works on Android 13 and below. If no full-reset backend is available, Wasted still attempts root, Shizuku, and manual cleanup.\n\n" +
                 "🔗 PAIRING FLOW:\n" +
                 "1. One phone: Tap 'Generate PIN' or 'Show QR'\n" +
                 "2. Other phone: Scan QR or enter PIN code\n" +
@@ -962,11 +918,11 @@ class P2PNetworkFragment : Fragment() {
                 "✓ ONCE PAIRED:\n" +
                 "• View each phone's settings\n" +
                 "• Edit another phone's settings\n" +
-                "• Send remote reset requests (confirmation optional per-device)\n" +
+                "• Send immediate reset requests (no local confirmation dialog)\n" +
                 "• Peer discovery is automatic on same local network\n\n" +
                 "🔐 SAFETY:\n" +
-                "• Remote reset confirmation can be toggled per-device in settings\n" +
-                "• Unapproved (not paired) phones cannot receive changes or requests\n" +
+                "• Only paired, authenticated phones can send commands\n" +
+                "• Reset executes Debug Mode gate and all applicable backends in order\n" +
                 "• All traffic is encrypted (TLS) and stays on local network"
         )
     }
@@ -983,12 +939,12 @@ class P2PNetworkFragment : Fragment() {
                 "   • Scan this phone's QR code, OR\n" +
                 "   • Enter the PIN code\n" +
                 "3. Pairing completes automatically — both phones exchange settings\n\n" +
-                "📌 DEVICE OWNER (Android 14+ only):\n" +
-                "If you want factory reset to work via P2P on Android 14+, set up Device Owner using the 'Set up Device Owner' guide card at the top of the P2P screen.\n\n" +
-                "💬 RESET CONFIRMATION:\n" +
-                "By default, remote resets execute immediately. To require confirmation, toggle 'Require confirmation before remote reset' in This Device Settings.\n\n" +
+                "📌 FULL FACTORY RESET (Android 14+):\n" +
+                "For a full factory reset via P2P on Android 14+, set up Device Owner (or Dhizuku) using the setup cards/actions in the app. Without one, reset still runs the best-effort backends (root, Shizuku, cleanup).\n\n" +
+                "💬 RESET EXECUTION:\n" +
+                "Remote reset commands execute immediately after the paired/auth check, with no local confirmation dialog. Debug Mode still blocks all destructive work when ON.\n\n" +
                 "🔐 FULL CONTROL:\n" +
-                "Even with confirmation disabled, all connected phones retain full control. If they toggle confirmation back on on either phone, the reset dialog is canceled."
+                "All paired phones retain full control of reset commands. Unpair or revoke a phone to stop it from sending commands."
         )
     }
 
@@ -999,8 +955,8 @@ class P2PNetworkFragment : Fragment() {
                 "This section edits only this phone.\n\n" +
                 "📝 SETTINGS MANAGED HERE:\n" +
                 "Wasted enable state, wipe options, trigger toggles, inactivity timeout, tile delay, fake applications, and recast fields.\n\n" +
-                "💬 REMOTE RESET CONFIRMATION:\n" +
-                "By default OFF. When enabled, remote reset requests show a confirmation dialog before executing. When disabled, resets execute immediately, but all the connected phones retain full control — toggling confirmation back on will cancel the reset.\n\n" +
+                "💬 REMOTE RESET:\n" +
+                "Paired reset commands execute immediately without a local confirmation dialog. Debug Mode remains the only global suppression gate; unreadable settings fail closed.\n\n" +
                 "⏱️ TIMEOUT FORMAT:\n" +
                 "Use format like: 7d (days), 48h (hours), or 120m (minutes).\n\n" +
                 "💾 SAVING:\n" +
@@ -1015,16 +971,13 @@ class P2PNetworkFragment : Fragment() {
                 "These actions affect only the phone in your hand.\n\n" +
                 "📋 ENABLE DEVICE ADMIN:\n" +
                 "Grants Wasted system privilege for locking.\n" +
-                "• Android 14+: Locking only (reset requires Device Owner via P2P setup)\n" +
-                "• Android 13 and below: Locking AND factory reset\n\n" +
-                "🔒 DEVICE OWNER SETUP (Android 14+ ONLY):\n" +
-                "Only needed on Android 14 and above. Use the 'Set up Device Owner' guide at the top of the P2P screen. Once set up:\n" +
-                "• Enables full factory reset capability\n" +
-                "• Works reliably for local and remote resets\n" +
-                "• Required for P2P remote control on Android 14+\n\n" +
+                "• Android 14+: Locking only (legacy admin wipe needs Android 13 or earlier)\n" +
+                "• Android 13 and below: Locking AND full factory reset\n\n" +
+                "🔒 FULL FACTORY RESET SETUP:\n" +
+                "On Android 14+, configure Device Owner or Dhizuku for full factory reset; root and Shizuku provide stronger best-effort cleanup. If none are configured, Wasted still attempts root, Shizuku, and manual cleanup on trigger.\n\n" +
                 "⚙️ LOCK & RESET BUTTONS:\n" +
                 "• Lock: Sends to lock screen immediately (no data loss)\n" +
-                "• Reset: Factory resets with confirmation (wipes data if enabled)"
+                "• Reset: Attempts full factory reset when available, otherwise best-effort cleanup (wipes data if enabled)"
         )
     }
 
@@ -1035,7 +988,7 @@ class P2PNetworkFragment : Fragment() {
     private fun showAdminRequiredDialog(actionLabel: String) {
         MaterialAlertDialogBuilder(requireContext())
             .setTitle("Enable Device Admin")
-            .setMessage("$actionLabel needs Device Admin on this phone. Enable it now so Wasted can lock or reset this device when asked.")
+            .setMessage("$actionLabel needs Device Admin on this phone. Enable it now so Wasted can lock this device when asked.")
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Enable") { _, _ -> requestDeviceAdmin() }
             .show()
@@ -1057,13 +1010,13 @@ class P2PNetworkFragment : Fragment() {
             binding.enableAdminButton.isVisible = !active
             binding.localActionsDescription.text = when {
                 active && resetSupport.isSupported ->
-                    "Use these only for this phone. Reset always asks for confirmation before wiping."
+                    "Use these only for this phone. Triggers run without confirmation; the Reset button asks before starting."
                 active ->
                     "Lock works on this phone, but reset is unavailable here. ${resetSupport.userMessage}"
                 resetSupport.isSupported ->
                     "Lock needs Device Admin on this phone. Reset is available: ${resetSupport.userMessage}"
                 else ->
-                    "Lock and reset on this phone need Device Admin first. ${resetSupport.userMessage}"
+                    "Lock needs Device Admin on this phone, and no reset backend is available. ${resetSupport.userMessage}"
             }
         }
     }
@@ -1073,7 +1026,6 @@ class P2PNetworkFragment : Fragment() {
         localWipeDataSwitch.isChecked = snapshot.wipeDataEnabled
         localWipeEmbeddedSimSwitch.isChecked = snapshot.wipeEmbeddedSimEnabled
         localWipeEmbeddedSimSwitch.isEnabled = snapshot.wipeDataEnabled
-        localRemoteResetConfirmationSwitch.isChecked = snapshot.remoteResetConfirmationEnabled
         localTimeoutEditText.setTextIfChanged(formatTimeoutInput((snapshot.inactivityTimeout / 60_000L).toInt().coerceAtLeast(1)))
         localTimeoutInputLayout.error = null
         localPanicKitSwitch.isChecked = hasFlag(snapshot.triggerMask, Trigger.PANIC_KIT.value)
@@ -1144,8 +1096,8 @@ class P2PNetworkFragment : Fragment() {
                 binding.p2pSetupAction.isEnabled = false
             } else {
                 binding.p2pSetupCard.visibility = View.VISIBLE
-                binding.p2pSetupTitle.text = "⚠️ Device Owner setup required"
-                binding.p2pSetupBody.text = "Tap 'Set up Device Owner' to complete setup steps.\n\nThis enables full factory reset capability.\n\n⚠️ This is final: while Wasted is Device Owner, Android blocks uninstalling it, and a factory reset is required to remove ownership."
+                binding.p2pSetupTitle.text = "🔒 Device Owner setup recommended"
+                binding.p2pSetupBody.text = "Tap 'Set up Device Owner' to enable full factory reset on Android 14+.\n\nWithout a full-reset backend, resets still run root, Shizuku, and manual best-effort cleanup.\n\n⚠️ This is final: while Wasted is Device Owner, Android blocks uninstalling it, and a factory reset is required to remove ownership."
                 binding.p2pSetupAction.apply {
                     text = "Set up Device Owner"
                     isEnabled = true
@@ -1831,10 +1783,9 @@ class P2PNetworkFragment : Fragment() {
         }
         val tileLabel = formatTileDelaySummary(snapshot.tileDelayMs)
         val recastLabel = if (snapshot.recastEnabled) "Recast on" else "Recast off"
-        val remoteResetLabel = if (snapshot.remoteResetConfirmationEnabled) "Remote confirm on" else "Remote confirm off"
         val enabledLabel = if (snapshot.appEnabled) "Enabled" else "Disabled"
         val resetLabel = if (snapshot.resetSupported) "Reset ready" else "Reset blocked"
-        return "$enabledLabel • ${formatTimeoutSummary(timeoutMinutes)} • $wipeLabel\nTriggers: ${triggerNames.joinToString(", ")}\nTile $tileLabel • $recastLabel • $remoteResetLabel • $resetLabel"
+        return "$enabledLabel • ${formatTimeoutSummary(timeoutMinutes)} • $wipeLabel\nTriggers: ${triggerNames.joinToString(", ")}\nTile $tileLabel • $recastLabel • $resetLabel"
     }
 
     private fun formatTileDelayLabel(delayMs: Long): String {

@@ -21,6 +21,7 @@ import me.lucky.wasted.trigger.panic.PanicResponderActivity
 import me.lucky.wasted.trigger.shared.ForegroundRequirement
 import me.lucky.wasted.trigger.shared.ForegroundService
 import me.lucky.wasted.trigger.shared.RestartReceiver
+import me.lucky.wasted.trigger.shared.TriggerAction
 import me.lucky.wasted.trigger.shortcut.ShortcutActivity
 import me.lucky.wasted.trigger.shortcut.ShortcutManager
 import me.lucky.wasted.trigger.tile.TileService
@@ -141,25 +142,36 @@ class Utils(private val ctx: Context) {
         )
 
     fun fire(trigger: Trigger, safe: Boolean = true) {
-        if (!prefs.isEnabled || prefs.triggers.and(trigger.value) == 0) return
-        val admin = DeviceAdminManager(ctx)
-        try {
-            admin.lockNow()
-            if (prefs.isWipeData && safe) {
-                when (val result = ResetExecutor.create(ctx).execute()) {
-                    is ResetResult.DebugBlocked ->
-                        Log.i(TAG, "Debug Mode ON — wipe blocked (trigger=$trigger)")
-                    is ResetResult.NotSupported ->
-                        Log.e(TAG, "Wipe not supported: ${result.message}")
-                    is ResetResult.Failed ->
-                        Log.e(TAG, "Wipe failed: ${result.message}")
-                    is ResetResult.BestEffort ->
-                        Log.i(TAG, "Best-effort wipe completed: ${result.message}")
-                    is ResetResult.Initiated -> Unit
-                }
-            }
-        } catch (exc: SecurityException) {}
-        if (prefs.isRecastEnabled && safe) recast()
+        val currentPrefs = prefs
+        TriggerAction.execute(
+            trigger = trigger,
+            parameters = TriggerAction.Parameters(
+                isEnabled = currentPrefs.isEnabled,
+                triggerMask = currentPrefs.triggers,
+                isWipeData = currentPrefs.isWipeData,
+                isRecastEnabled = currentPrefs.isRecastEnabled,
+                safe = safe,
+            ),
+            lock = { DeviceAdminManager(ctx).lockNow() },
+            reset = { ResetExecutor.create(ctx).execute() },
+            recast = { recast() },
+            onResetResult = { result -> logResetResult(trigger, result) },
+            onError = { stage, exc ->
+                Log.e(TAG, "Trigger action failed at $stage: ${exc.javaClass.simpleName}")
+            },
+        )
+    }
+
+    private fun logResetResult(trigger: Trigger, result: ResetResult) = when (result) {
+        is ResetResult.DebugBlocked ->
+            Log.i(TAG, "Debug Mode ON — wipe blocked (trigger=$trigger)")
+        is ResetResult.NotSupported ->
+            Log.e(TAG, "Wipe not supported: ${result.message}")
+        is ResetResult.Failed ->
+            Log.e(TAG, "Wipe failed: ${result.message}")
+        is ResetResult.BestEffort ->
+            Log.i(TAG, "Best-effort wipe completed: ${result.message}")
+        is ResetResult.Initiated -> Unit
     }
 
     fun isDeviceLocked() = ctx.getSystemService(KeyguardManager::class.java).isDeviceLocked

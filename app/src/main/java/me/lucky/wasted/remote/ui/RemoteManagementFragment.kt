@@ -215,12 +215,12 @@ class RemoteManagementFragment : Fragment() {
 
     private fun refreshDeviceOwnerHint() {
         lifecycleScope.launch {
-            val isOwner = withContext(Dispatchers.IO) {
-                adminManager.isDeviceOwner() || adminManager.isOrgOwnedProfileOwner()
+            val hasFullResetBackend = withContext(Dispatchers.IO) {
+                adminManager.getProtectionTier() == me.lucky.wasted.admin.wipe.WipeSupport.TIER_FULL_RESET
             }
-            val needsDeviceOwner = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
+            val needsFullResetHint = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
             binding.deviceOwnerHint.visibility =
-                if (needsDeviceOwner && !isOwner) View.VISIBLE else View.GONE
+                if (needsFullResetHint && !hasFullResetBackend) View.VISIBLE else View.GONE
         }
     }
 

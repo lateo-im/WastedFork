@@ -4,12 +4,8 @@ import android.content.Context
 import android.util.Log
 import com.google.gson.Gson
 import kotlinx.coroutines.*
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import me.lucky.wasted.Preferences
 import me.lucky.wasted.admin.DeviceAdminManager
 import me.lucky.wasted.admin.ResetExecutor
-import me.lucky.wasted.admin.ResetResult
 import me.lucky.wasted.p2p.database.WastedP2PDatabase
 import me.lucky.wasted.p2p.models.Message
 import me.lucky.wasted.p2p.models.MessageType
@@ -19,7 +15,11 @@ import me.lucky.wasted.p2p.models.Peer
 /**
  * Manages remote device control via P2P network.
  * Handles remote reset commands, device locking, and wipe operations.
- * 
+ *
+ * Reset commands reaching this class have already passed the paired-peer/auth ingress gate in
+ * P2PController. They execute immediately without a local confirmation dialog, and RESET_ACK is
+ * sent best-effort after the local attempt.
+ *
  * Log pattern:
  * INFO: "Reset command sent to [peer]"
  * DEBUG: "Reset command received from [peer]"
@@ -32,29 +32,17 @@ class RemoteControlManager(
     private val scope: CoroutineScope
 ) : CoroutineScope by scope {
 
-    data class ResetExecutionResult(
-        val success: Boolean,
-        val userMessage: String,
-        val ackStatus: String,
-        val ackReason: String? = null,
-    )
-
     companion object {
         private const val TAG = "RemoteControl"
     }
 
     private val gson = Gson()
     private val adminManager = DeviceAdminManager(context)
-    private val prefs = Preferences.new(context)
     private val peerDao = WastedP2PDatabase.getInstance(context).peerDao()
-
-    // Observable reset state
-    private val _pendingReset = MutableStateFlow<Pair<String, String>?>(null)  // peerId to peerName
-    val pendingReset: StateFlow<Pair<String, String>?> = _pendingReset
 
     /**
      * Send reset command to remote peer.
-     * Peer will show confirmation dialog before executing reset.
+     * After the paired-peer/auth gate the peer executes it immediately.
      */
     fun sendRemoteReset(peer: Peer) {
         Log.d(TAG, "Local action requested")
@@ -90,49 +78,18 @@ class RemoteControlManager(
     }
 
     /**
-     * Execute local reset after user confirmation.
+     * Execute local reset for this device (manual local action or paired P2P command).
      */
-    fun executeLocalReset(): ResetExecutionResult {
+    fun executeLocalReset(): P2PResetCommandHandler.ExecutionResult {
         Log.d(TAG, "Local action requested")
-
-        return when (val result = ResetExecutor.create(context).execute()) {
-            is ResetResult.Initiated -> ResetExecutionResult(
-                success = true,
-                userMessage = "Device reset requested",
-                ackStatus = "confirmed",
-            )
-            is ResetResult.BestEffort -> ResetExecutionResult(
-                success = true,
-                userMessage = result.message,
-                ackStatus = "best_effort",
-            )
-            is ResetResult.DebugBlocked -> {
-                Log.i(TAG, "Local action blocked")
-                ResetExecutionResult(
-                    success = false,
-                    userMessage = result.message,
-                    ackStatus = "debug_blocked",
-                    ackReason = result.message,
-                )
-            }
-            is ResetResult.NotSupported -> ResetExecutionResult(
-                success = false,
-                userMessage = result.message,
-                ackStatus = "failed",
-                ackReason = result.message,
-            )
-            is ResetResult.Failed -> ResetExecutionResult(
-                success = false,
-                userMessage = result.message,
-                ackStatus = "failed",
-                ackReason = result.message,
-            )
-        }
+        val result = P2PResetCommandHandler.mapResult(ResetExecutor.create(context).execute())
+        if (!result.success) Log.i(TAG, "Local action not executed: ${result.ackStatus}")
+        return result
     }
 
     /**
-     * Handle incoming reset command from peer.
-     * Shows confirmation dialog before executing.
+     * Handle incoming reset command from a paired peer. Executes immediately; mandatory local
+     * confirmation and the legacy confirmation preference are intentionally not consulted.
      */
     suspend fun handleResetCommandMessage(message: Message) {
         try {
@@ -140,67 +97,18 @@ class RemoteControlManager(
             Log.d(TAG, "P2P command received")
 
             val peerName = payload["deviceName"] as? String ?: "Remote Device"
-            if (!prefs.remoteResetConfirmationEnabled) {
-                Log.d(TAG, "Remote action approved")
-                val result = executeLocalReset()
-                sendResetAck(message.fromDeviceId, peerName, result.ackStatus, result.ackReason)
-                return
-            }
-
-            // Set pending reset to trigger UI confirmation dialog
-            _pendingReset.value = message.fromDeviceId to peerName
-
-            Log.d(TAG, "Showing P2P confirmation")
+            val handler = P2PResetCommandHandler(
+                execute = { ResetExecutor.create(context).execute() },
+                ack = { result ->
+                    sendResetAckBestEffort(message.fromDeviceId, peerName, result)
+                },
+                onAckError = { exc ->
+                    Log.e(TAG, "P2P acknowledgment failed: ${exc.javaClass.simpleName}")
+                },
+            )
+            handler.handle()
         } catch (e: Exception) {
             Log.e(TAG, "P2P action failed: ${e.javaClass.simpleName}")
-        }
-    }
-
-    fun handleRemoteResetConfirmationSettingChanged(enabled: Boolean) {
-        if (enabled) {
-            return
-        }
-
-        scope.launch {
-            val (peerId, peerName) = _pendingReset.value ?: return@launch
-            Log.d(TAG, "Remote action declined")
-            sendResetAck(
-                peerId,
-                peerName,
-                "declined",
-                "Remote reset confirmation was turned off before approval",
-            )
-            _pendingReset.value = null
-        }
-    }
-
-    /**
-     * User confirmed remote reset from peer.
-     */
-    fun confirmRemoteReset() {
-        scope.launch {
-            try {
-                val (peerId, peerName) = _pendingReset.value ?: return@launch
-                
-                Log.d(TAG, "P2P action confirmed")
-                val result = executeLocalReset()
-                sendResetAck(peerId, peerName, result.ackStatus, result.ackReason)
-                _pendingReset.value = null
-            } catch (e: Exception) {
-                Log.e(TAG, "P2P action failed: ${e.javaClass.simpleName}")
-            }
-        }
-    }
-
-    /**
-     * User declined remote reset from peer.
-     */
-    fun declineRemoteReset() {
-        scope.launch {
-            val (peerId, peerName) = _pendingReset.value ?: return@launch
-            sendResetAck(peerId, peerName, "declined")
-            _pendingReset.value = null
-            Log.d(TAG, "Remote action declined")
         }
     }
 
@@ -240,6 +148,22 @@ class RemoteControlManager(
      */
     private fun getDeviceName(): String {
         return android.os.Build.MODEL ?: "Unknown Device"
+    }
+
+    private fun sendResetAckBestEffort(
+        peerId: String,
+        peerName: String,
+        result: P2PResetCommandHandler.ExecutionResult,
+    ) {
+        scope.launch {
+            try {
+                sendResetAck(peerId, peerName, result.ackStatus, result.ackReason)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "P2P acknowledgment failed: ${e.javaClass.simpleName}")
+            }
+        }
     }
 
     private suspend fun sendResetAck(peerId: String, peerName: String, status: String, reason: String? = null) {

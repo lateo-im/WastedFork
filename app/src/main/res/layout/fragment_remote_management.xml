@@ -47,14 +47,14 @@
                     <TextView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="Device Owner setup required"
+                        android:text="Full factory reset setup recommended"
                         android:textAppearance="?attr/textAppearanceTitleSmall" />
 
                     <TextView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
-                        android:text="On Android 14+, full factory reset commands (remote or local) require Wasted to be Device Owner. Go to Home and follow “Set up Device Owner”."
+                        android:text="On Android 14+, Device Owner or Dhizuku enables full factory reset. Without a full-reset backend, remote/local resets still attempt root, Shizuku, and manual cleanup. Go to Home to configure a backend."
                         android:textAppearance="?attr/textAppearanceBodySmall" />
 
                     <com.google.android.material.button.MaterialButton

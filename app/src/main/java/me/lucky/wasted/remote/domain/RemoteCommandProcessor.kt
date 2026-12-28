@@ -14,15 +14,18 @@ import me.lucky.wasted.remote.data.RemoteCredentialStore
  * Executes remote commands with the plan's ordering and safety rules.
  *
  * Reset Timer is idempotent and may safely rerun after a crash.
- * Force Reset is never resumed destructively: an interrupted `executing` row is failed with
- * `interrupted_before_reset`, and Debug Mode is re-read immediately before every destructive step.
+ * Force Reset is authoritative in the local encrypted journal once a row exists: Debug Mode is
+ * checked first, the `executing` marker is persisted synchronously before the destructive call,
+ * the reset runs once without waiting for any server transition, and a terminal non-retryable
+ * local state is persisted afterward. Server transitions and events are best-effort only.
+ * An interrupted `executing` row is failed locally with `interrupted_before_reset` and never
+ * resumed destructively.
  */
 class RemoteCommandProcessor(
     private val api: RemoteApi,
     private val dao: RemoteCommandDao,
     private val credentials: RemoteCredentialStore,
     private val timer: RemoteTimerPort,
-    private val resetSupported: () -> Boolean,
     private val debugMode: () -> Boolean,
     private val setDebugMode: (Boolean) -> Unit,
     private val reset: () -> ResetResult,
@@ -68,13 +71,19 @@ class RemoteCommandProcessor(
         ProcessOutcome(processed, failed)
     }
 
-    /** Force Reset rows interrupted before `reset_initiated` are never resumed destructively. */
+    /** Force Reset rows interrupted in `executing` are marked terminal locally and never resumed. */
     private suspend fun recoverInterrupted(deviceId: String) {
         for (row in dao.commandsInStates(listOf(STATE_EXECUTING))) {
             when (row.type) {
                 TYPE_FORCE_RESET -> {
-                    sendTransition(deviceId, row.commandId, STATE_EXECUTING, STATE_FAILED, "interrupted_before_reset")
                     dao.updateCommandState(row.commandId, STATE_FAILED, row.executingAt, clock())
+                    sendTransitionBestEffort(
+                        deviceId,
+                        row.commandId,
+                        STATE_EXECUTING,
+                        STATE_FAILED,
+                        "interrupted_before_reset",
+                    )
                     events.emit(
                         RemoteEvent(
                             kind = RemoteEvent.Kind.COMMAND_FAILED,
@@ -185,6 +194,10 @@ class RemoteCommandProcessor(
     }
 
     private suspend fun processOne(deviceId: String, row: RemoteCommandJournalEntity): Boolean {
+        // Force Reset never waits for a server transition (not even queued -> received): once the
+        // command is in the local journal, local execution is authoritative.
+        if (row.type == TYPE_FORCE_RESET) return executeForceReset(deviceId, row)
+
         if (row.state == STATE_QUEUED) {
             when (sendTransition(deviceId, row.commandId, STATE_QUEUED, STATE_RECEIVED)) {
                 SendResult.OK -> dao.updateCommandState(row.commandId, STATE_RECEIVED, row.receivedAt, null)
@@ -303,10 +316,10 @@ class RemoteCommandProcessor(
     }
 
     private suspend fun executeForceReset(deviceId: String, row: RemoteCommandJournalEntity): Boolean {
-        // 4. Debug Mode is re-read before anything else; it can never be bypassed remotely.
+        // 1. Debug Mode is checked first and fails closed (ON or unreadable blocks with zero calls).
         if (readDebugMode()) {
-            sendTransition(deviceId, row.commandId, STATE_RECEIVED, STATE_DEBUG_BLOCKED, "debug_mode")
-            dao.updateCommandState(row.commandId, STATE_DEBUG_BLOCKED, null, clock())
+            dao.updateCommandState(row.commandId, STATE_DEBUG_BLOCKED, row.executingAt, clock())
+            notifyDebugBlockedBestEffort(deviceId, row)
             events.emit(
                 RemoteEvent(
                     kind = RemoteEvent.Kind.DEBUG_BLOCKED,
@@ -319,74 +332,177 @@ class RemoteCommandProcessor(
             return true
         }
 
-        // 5. Validate Device Admin/reset support.
-        val supported = runCatching { resetSupported() }.getOrDefault(false)
-        if (!supported) {
-            sendTransition(deviceId, row.commandId, STATE_RECEIVED, STATE_REJECTED, "reset_unsupported")
-            dao.updateCommandState(row.commandId, STATE_REJECTED, null, clock())
+        // 2. Persist the local attempt marker synchronously before the destructive boundary.
+        // If this fails, do not call reset at all (no unmarked destructive attempt).
+        val startedAt = clock()
+        val markerPersisted = runCatching {
+            dao.updateCommandState(row.commandId, STATE_EXECUTING, startedAt, null) > 0
+        }.getOrDefault(false)
+        if (!markerPersisted) {
+            runCatching {
+                dao.updateCommandState(row.commandId, STATE_FAILED, row.executingAt, clock())
+            }
             events.emit(
                 RemoteEvent(
                     kind = RemoteEvent.Kind.COMMAND_FAILED,
                     key = row.commandId,
-                    title = "Force Reset rejected",
-                    message = "Device reset is not supported on this device.",
+                    title = "Force Reset not executed",
+                    message = "The local attempt marker could not be saved; the reset was not called.",
                 ),
             )
-            Log.i(TAG, "Force Reset ${row.commandId} rejected: reset unsupported")
-            return true
+            Log.e(TAG, "Force Reset ${row.commandId} not executed: marker persistence failed")
+            return false
         }
 
-        // 6. Persist local executing, then require the server transition to succeed.
-        dao.updateCommandState(row.commandId, STATE_EXECUTING, clock(), null)
-        when (sendTransition(deviceId, row.commandId, STATE_RECEIVED, STATE_EXECUTING)) {
-            SendResult.OK -> Unit
-            SendResult.RETRYABLE -> return false
-            SendResult.FATAL -> {
-                dao.updateCommandState(row.commandId, STATE_FAILED, row.receivedAt, clock())
-                return false
+        // 3. Best-effort server notification only after the marker is durable locally.
+        notifyExecutingBestEffort(deviceId, row)
+
+        // 4. Execute exactly once; ResetExecutor re-reads Debug Mode before every backend.
+        val result = try {
+            reset()
+        } catch (exc: Throwable) {
+            ResetResult.Failed("reset failed: ${exc.javaClass.simpleName}")
+        }
+
+        // 5. Persist a terminal, non-retryable local state regardless of server availability.
+        val finishedAt = clock()
+        val terminalState: String
+        val resultCode: String
+        when (result) {
+            is ResetResult.Initiated -> {
+                terminalState = STATE_RESET_INITIATED
+                resultCode = "accepted"
+            }
+            is ResetResult.BestEffort -> {
+                terminalState = STATE_FAILED
+                resultCode = "best_effort"
+            }
+            is ResetResult.DebugBlocked -> {
+                terminalState = STATE_DEBUG_BLOCKED
+                resultCode = "debug_mode"
+            }
+            is ResetResult.Failed -> {
+                terminalState = STATE_FAILED
+                resultCode = "failed"
+            }
+            is ResetResult.NotSupported -> {
+                terminalState = STATE_FAILED
+                resultCode = "not_supported"
             }
         }
-
-        // 7./8. Re-read Debug Mode immediately before the destructive boundary.
-        if (readDebugMode()) {
-            sendTransition(deviceId, row.commandId, STATE_EXECUTING, STATE_DEBUG_BLOCKED, "debug_mode")
-            dao.updateCommandState(row.commandId, STATE_DEBUG_BLOCKED, clock(), clock())
-            events.emit(
-                RemoteEvent(
-                    kind = RemoteEvent.Kind.DEBUG_BLOCKED,
-                    key = row.commandId,
-                    title = "Force Reset blocked",
-                    message = "Debug Mode turned ON before execution. The command was not executed.",
-                ),
-            )
-            Log.i(TAG, "Force Reset ${row.commandId} blocked by Debug Mode at the boundary")
-            return true
+        val terminalPersisted = runCatching {
+            dao.updateCommandState(row.commandId, terminalState, startedAt, finishedAt) > 0
+        }.getOrDefault(false)
+        if (!terminalPersisted) {
+            Log.e(TAG, "Force Reset ${row.commandId} terminal local state could not be persisted")
         }
 
-        // 9. Record reset_initiated on the server before touching the destructive boundary.
-        when (sendTransition(deviceId, row.commandId, STATE_EXECUTING, STATE_RESET_INITIATED)) {
-            SendResult.OK -> Unit
-            SendResult.RETRYABLE -> return false
-            SendResult.FATAL -> {
-                dao.updateCommandState(row.commandId, STATE_FAILED, clock(), clock())
-                return false
-            }
-        }
-        dao.updateCommandState(row.commandId, STATE_RESET_INITIATED, row.executingAt, clock())
-
-        events.emit(
-            RemoteEvent(
-                kind = RemoteEvent.Kind.FORCE_RESET_INITIATED,
-                key = row.commandId,
-                title = "Force Reset initiated",
-                message = "The device reset was initiated.",
-            ),
+        // 6. Server transitions and local events are best-effort notifications from here on.
+        sendTransitionBestEffort(
+            deviceId,
+            row.commandId,
+            STATE_EXECUTING,
+            terminalState,
+            resultCode,
         )
-
-        // 10. Execute exactly once. ResetExecutor re-reads Debug Mode at its own boundary.
-        val result = runCatching { reset() }.getOrElse { ResetResult.Failed("reset failed") }
+        emitForceResetOutcome(row.commandId, result)
         Log.i(TAG, "Force Reset ${row.commandId} executed once: ${result::class.simpleName}")
         return true
+    }
+
+    private suspend fun notifyDebugBlockedBestEffort(
+        deviceId: String,
+        row: RemoteCommandJournalEntity,
+    ) {
+        when (row.state) {
+            STATE_QUEUED -> {
+                sendTransitionBestEffort(deviceId, row.commandId, STATE_QUEUED, STATE_RECEIVED)
+                sendTransitionBestEffort(
+                    deviceId,
+                    row.commandId,
+                    STATE_RECEIVED,
+                    STATE_DEBUG_BLOCKED,
+                    "debug_mode",
+                )
+            }
+            STATE_RECEIVED -> sendTransitionBestEffort(
+                deviceId,
+                row.commandId,
+                STATE_RECEIVED,
+                STATE_DEBUG_BLOCKED,
+                "debug_mode",
+            )
+            STATE_EXECUTING -> sendTransitionBestEffort(
+                deviceId,
+                row.commandId,
+                STATE_EXECUTING,
+                STATE_DEBUG_BLOCKED,
+                "debug_mode",
+            )
+        }
+    }
+
+    private suspend fun notifyExecutingBestEffort(
+        deviceId: String,
+        row: RemoteCommandJournalEntity,
+    ) {
+        when (row.state) {
+            STATE_QUEUED -> {
+                sendTransitionBestEffort(deviceId, row.commandId, STATE_QUEUED, STATE_RECEIVED)
+                sendTransitionBestEffort(deviceId, row.commandId, STATE_RECEIVED, STATE_EXECUTING)
+            }
+            STATE_RECEIVED -> sendTransitionBestEffort(
+                deviceId,
+                row.commandId,
+                STATE_RECEIVED,
+                STATE_EXECUTING,
+            )
+        }
+    }
+
+    private fun emitForceResetOutcome(commandId: String, result: ResetResult) {
+        when (result) {
+            is ResetResult.Initiated -> events.emit(
+                RemoteEvent(
+                    kind = RemoteEvent.Kind.FORCE_RESET_INITIATED,
+                    key = commandId,
+                    title = "Force Reset initiated",
+                    message = "The device reset was requested.",
+                ),
+            )
+            is ResetResult.BestEffort -> events.emit(
+                RemoteEvent(
+                    kind = RemoteEvent.Kind.COMMAND_FAILED,
+                    key = commandId,
+                    title = "Force Reset partial",
+                    message = "Best-effort wipe completed; full factory reset was not initiated.",
+                ),
+            )
+            is ResetResult.DebugBlocked -> events.emit(
+                RemoteEvent(
+                    kind = RemoteEvent.Kind.DEBUG_BLOCKED,
+                    key = commandId,
+                    title = "Force Reset blocked",
+                    message = "Debug Mode is ON. The command was logged and not executed.",
+                ),
+            )
+            is ResetResult.Failed -> events.emit(
+                RemoteEvent(
+                    kind = RemoteEvent.Kind.COMMAND_FAILED,
+                    key = commandId,
+                    title = "Force Reset failed",
+                    message = result.message,
+                ),
+            )
+            is ResetResult.NotSupported -> events.emit(
+                RemoteEvent(
+                    kind = RemoteEvent.Kind.COMMAND_FAILED,
+                    key = commandId,
+                    title = "Force Reset not supported",
+                    message = result.message,
+                ),
+            )
+        }
     }
 
     /**
@@ -490,6 +606,23 @@ class RemoteCommandProcessor(
         runCatching { debugMode() }.getOrDefault(true)
 
     private enum class SendResult { OK, RETRYABLE, FATAL }
+
+    /** Best-effort server transition: all OK/retryable/fatal outcomes are ignored for gating. */
+    private suspend fun sendTransitionBestEffort(
+        deviceId: String,
+        commandId: String,
+        expected: String,
+        newState: String,
+        resultCode: String? = null,
+    ) {
+        try {
+            sendTransition(deviceId, commandId, expected, newState, resultCode)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Best-effort notification only; local journal state is authoritative.
+        }
+    }
 
     private suspend fun sendTransition(
         deviceId: String,

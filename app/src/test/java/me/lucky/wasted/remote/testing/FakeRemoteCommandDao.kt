@@ -7,6 +7,7 @@ import me.lucky.wasted.remote.data.RemoteOutboxEntity
 class FakeRemoteCommandDao : RemoteCommandDao {
     val commands = LinkedHashMap<String, RemoteCommandJournalEntity>()
     val outbox = LinkedHashMap<String, RemoteOutboxEntity>()
+    var updateFailure: (commandId: String, state: String) -> Throwable? = { _, _ -> null }
 
     override suspend fun insertCommand(command: RemoteCommandJournalEntity): Long =
         if (commands.containsKey(command.commandId)) {
@@ -38,6 +39,7 @@ class FakeRemoteCommandDao : RemoteCommandDao {
         executingAt: Long?,
         terminalAt: Long?,
     ): Int {
+        updateFailure(commandId, state)?.let { throw it }
         val existing = commands[commandId] ?: return 0
         commands[commandId] = existing.copy(
             state = state,

@@ -120,9 +120,6 @@ class RemoteEngine private constructor(
                     override fun restartIfActive(): Boolean =
                         !directBoot && TimerCoordinator.create(ctx).restartIfActive()
                 },
-                resetSupported = {
-                    DeviceAdminManager(ctx).getResetSupport().isSupported
-                },
                 debugMode = {
                     if (directBoot) bootPolicy.debugMode else Preferences.new(ctx).isDebugMode
                 },

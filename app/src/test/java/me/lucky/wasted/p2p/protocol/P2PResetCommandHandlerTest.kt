@@ -1,0 +1,153 @@
+package me.lucky.wasted.p2p.protocol
+
+import me.lucky.wasted.admin.ResetExecutor
+import me.lucky.wasted.admin.ResetResult
+import me.lucky.wasted.admin.wipe.FakeWipeBackend
+import me.lucky.wasted.admin.wipe.WipeCapability
+import me.lucky.wasted.admin.wipe.WipeOutcome
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class P2PResetCommandHandlerTest {
+
+    @Test
+    fun `paired reset executes once and acks even with legacy confirmation preference on`() {
+        val calls = mutableListOf<String>()
+        val acked = mutableListOf<P2PResetCommandHandler.ExecutionResult>()
+        val handler = P2PResetCommandHandler(
+            execute = {
+                calls += "execute"
+                ResetResult.Initiated("Device reset initiated")
+            },
+            ack = {
+                calls += "ack"
+                acked += it
+            },
+        )
+
+        // Legacy remoteResetConfirmationEnabled wire/settings field remains but is inert.
+        val result = handler.handle(legacyConfirmationEnabled = true)
+
+        assertEquals(listOf("execute", "ack"), calls)
+        assertTrue(result.success)
+        assertTrue(result.executed)
+        assertEquals("confirmed", result.ackStatus)
+        assertEquals(listOf(result), acked)
+    }
+
+    @Test
+    fun `ack failure never changes the local result or execution count`() {
+        var executeCalls = 0
+        val errors = mutableListOf<Throwable>()
+        val handler = P2PResetCommandHandler(
+            execute = {
+                executeCalls++
+                ResetResult.BestEffort("cleanup completed")
+            },
+            ack = { throw IllegalStateException("network down") },
+            onAckError = { errors += it },
+        )
+
+        val result = handler.handle()
+
+        assertEquals(1, executeCalls)
+        assertTrue(result.success)
+        assertEquals("best_effort", result.ackStatus)
+        assertEquals(1, errors.size)
+    }
+
+    @Test
+    fun `debug blocked reports blocked and never claims a successful reset ack`() {
+        val backend = FakeWipeBackend(
+            "do",
+            WipeCapability.FULL_RESET,
+            outcome = WipeOutcome.ACCEPTED,
+        )
+        val acked = mutableListOf<P2PResetCommandHandler.ExecutionResult>()
+        val handler = P2PResetCommandHandler(
+            execute = { ResetExecutor(isDebugModeOn = { true }, backends = listOf(backend)).execute() },
+            ack = { acked += it },
+        )
+
+        val result = handler.handle()
+
+        assertEquals(0, backend.attemptCalls)
+        assertFalse(result.success)
+        assertFalse(result.executed)
+        assertEquals("debug_blocked", result.ackStatus)
+        assertNotEquals("confirmed", result.ackStatus)
+        assertNotEquals("best_effort", result.ackStatus)
+        assertEquals(listOf(result), acked)
+    }
+
+    @Test
+    fun `every reset result variant maps honestly`() {
+        assertEquals(
+            P2PResetCommandHandler.ExecutionResult(true, "Device reset requested", "confirmed"),
+            P2PResetCommandHandler.mapResult(ResetResult.Initiated("accepted")),
+        )
+        assertEquals(
+            P2PResetCommandHandler.ExecutionResult(
+                success = true,
+                userMessage = "Best-effort cleanup completed",
+                ackStatus = "best_effort",
+            ),
+            P2PResetCommandHandler.mapResult(ResetResult.BestEffort("Best-effort cleanup completed")),
+        )
+        assertEquals(
+            P2PResetCommandHandler.ExecutionResult(
+                success = false,
+                userMessage = "Debug Mode ON",
+                ackStatus = "debug_blocked",
+                ackReason = "Debug Mode ON",
+            ),
+            P2PResetCommandHandler.mapResult(ResetResult.DebugBlocked("Debug Mode ON")),
+        )
+        assertEquals(
+            P2PResetCommandHandler.ExecutionResult(
+                success = false,
+                userMessage = "failed",
+                ackStatus = "failed",
+                ackReason = "failed",
+            ),
+            P2PResetCommandHandler.mapResult(ResetResult.Failed("failed")),
+        )
+        assertEquals(
+            P2PResetCommandHandler.ExecutionResult(
+                success = false,
+                userMessage = "unsupported",
+                ackStatus = "failed",
+                ackReason = "unsupported",
+            ),
+            P2PResetCommandHandler.mapResult(ResetResult.NotSupported("unsupported")),
+        )
+    }
+
+    @Test
+    fun `execute exception is mapped to failed and acked best effort`() {
+        val acked = mutableListOf<P2PResetCommandHandler.ExecutionResult>()
+        val handler = P2PResetCommandHandler(
+            execute = { throw IllegalStateException("boom") },
+            ack = { acked += it },
+        )
+
+        val result = handler.handle()
+
+        assertFalse(result.success)
+        assertEquals("failed", result.ackStatus)
+        assertTrue(result.ackReason?.contains("Reset failed") == true)
+        assertEquals(listOf(result), acked)
+    }
+
+    @Test
+    fun `existing paired peer gate still rejects unpaired and revoked identities`() {
+        assertFalse(P2PResetCommandHandler.isPairedPeer(null))
+        assertFalse(P2PResetCommandHandler.isPairedPeer(0L))
+        assertFalse(P2PResetCommandHandler.isPairedPeer(-1L))
+        assertTrue(P2PResetCommandHandler.isPairedPeer(1L))
+    }
+}

@@ -9,8 +9,10 @@ milestone.
 wipe blocked, release builds default OFF; unreadable state still fails closed). **Milestone B
 complete and CI green** (typed Device Owner provisioning, structured shell result; JVM tests,
 debug build, and web tests verified). **Milestone C complete and CI green** (root + Dhizuku
-backends, structured Shizuku backend; JVM tests, debug build, and web tests verified). Next:
-Milestone D, slice 1.
+backends, structured Shizuku backend; JVM tests, debug build, and web tests verified).
+**Milestone D complete locally** (local trigger integration + isolated lock, tile backend
+readiness, immediate paired P2P reset with best-effort ACK, journal-authoritative remote
+`force_reset`; JVM tests, debug build, and web tests verified). Next: push/CI verification.
 
 ## Operating rules
 
@@ -284,7 +286,7 @@ interactive prompts during wipe.
 
 ## Milestone D — Trigger, P2P, and remote integration
 
-**Status:** Not started (depends on C).
+**Status:** Completed locally (2026-12-28); CI verification pending push.
 
 **Goal:** Route every ingress through the orchestrator and remove mandatory local confirmation and
 server/channel dependencies from recognized commands.
@@ -306,31 +308,31 @@ server/channel dependencies from recognized commands.
 
 **Work items:**
 
-- [ ] Local triggers: isolate `lockNow()` so lock failure does not skip wipe/recast; call
+- [x] Local triggers: isolate `lockNow()` so lock failure does not skip wipe/recast; call
       `ResetExecutor` directly; verify no P2P/remote objects constructed; keep prefs/trigger-bit/
       `isWipeData`/`safe` gates and recast; tile availability via backend readiness.
-- [ ] P2P: after existing paired/auth gate execute reset immediately; remove mandatory confirmation
+- [x] P2P: after existing paired/auth gate execute reset immediately; remove mandatory confirmation
       queue (`_pendingReset`/`confirmRemoteReset`/`declineRemoteReset`); keep legacy confirmation
       field inert if retained; ACK best-effort after local attempt; map all `ResetResult` variants.
-- [ ] Remote: remove `resetSupported` gate; for `force_reset` recognized in local journal, Debug
+- [x] Remote: remove `resetSupported` gate; for `force_reset` recognized in local journal, Debug
       Mode check → persist `executing` marker (failure prevents call) → call reset once without
       waiting for server transitions → persist terminal local state; server transitions/events
       best-effort only; no auto-resume; interrupted/redelivered commands never re-execute; direct
       boot uses `bootPolicy.debugMode`; other commands unchanged.
-- [ ] Update UI/settings copy/controls that promise mandatory confirmation or Device-Admin-only
+- [x] Update UI/settings copy/controls that promise mandatory confirmation or Device-Admin-only
       support; preserve compatibility fields needed by existing wire tests.
 
 **Tests:**
 
-- [ ] Trigger seam: lock exception still runs wipe + recast; disabled/bit-off/no-wipe/unsafe cases;
+- [x] Trigger seam: lock exception still runs wipe + recast; disabled/bit-off/no-wipe/unsafe cases;
       no P2P/remote construction.
-- [ ] P2P handler: paired command executes once with confirmation preference ON; ACK failure/delay
+- [x] P2P handler: paired command executes once with confirmation preference ON; ACK failure/delay
       irrelevant; debug blocked zero calls; unpaired gate still rejects.
-- [ ] Remote processor: server transitions all failing → reset still called once; Debug Mode ON
+- [x] Remote processor: server transitions all failing → reset still called once; Debug Mode ON
       blocks with zero calls/terminal state; marker write failure → zero calls; best-effort-only
       persists terminal; interrupted/redelivered never re-execute; direct-boot gate; other
       command tests unchanged.
-- [ ] Full JVM suite, `assembleDebug`, and web tests green in equipped environment.
+- [x] Full JVM suite, `assembleDebug`, and web tests green in equipped environment.
 
 **Completion criteria:**
 
@@ -339,7 +341,21 @@ server/channel dependencies from recognized commands.
   and server notifications never undo or block a local attempt.
 - Every backend failure continues to fallbacks; full test/build/web gates pass.
 
-**Evidence:** _None yet._
+**Evidence (2026-12-28, local non-destructive verification):**
+
+- Portable toolchain outside the repo: Temurin JDK 17.0.21.1, Android SDK platform 36 +
+  build-tools 36.0.0/35.0.0, Node 24.24.0, pnpm 12.18.0. No device, emulator, ADB, DPM, root
+  service, `pm clear`, TRIM, or wipe operation was invoked; JVM tests use fakes/failure injection
+  only. No dependency or build-stack changes.
+- `.\gradlew.bat testDebugUnitTest --no-daemon --console=plain` — **PASS** (BUILD SUCCESSFUL;
+  288 tests, 0 failures/errors/skipped; +20 Milestone D tests: `TriggerActionTest` 7,
+  `P2PResetCommandHandlerTest` 6, `RemoteCommandProcessorTest` +7 = 27).
+- `.\gradlew.bat assembleDebug --no-daemon --console=plain` — **PASS** (BUILD SUCCESSFUL; debug APK
+  built; D8 emitted non-fatal Kotlin metadata warnings). Incidental generated asset changes from
+  the build were reverted so only Milestone D sources/tests/docs remain.
+- `node --test tests/*.test.js` in `web/` — **PASS** (94/94).
+- User-facing `README.md` updated for orchestrator behavior, P2P immediate reset, remote
+  journal-authoritative `force_reset`, and Debug Mode defaults.
 
 ---
 
@@ -351,5 +367,5 @@ server/channel dependencies from recognized commands.
       `Preferences`, `RemoteBootPolicy`; see `DECISIONS.md`).
 - [x] Decide on-device destructive validation (`OPEN-2`): deferred to testers when they exist and
       choose to run it; not a gate for Milestones A–D. Keep implementation tests non-destructive.
-- [ ] Update user-facing `README.md` for the full orchestrator behavior once implementation lands
+- [x] Update user-facing `README.md` for the full orchestrator behavior once implementation lands
       (Debug Mode default text already updated).

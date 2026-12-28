@@ -3,12 +3,14 @@ package me.lucky.wasted.remote.domain
 import kotlinx.coroutines.runBlocking
 
 import me.lucky.wasted.admin.ResetResult
+import me.lucky.wasted.remote.data.RemoteBootPolicy
 import me.lucky.wasted.remote.data.RemoteCommandJournalEntity
 import me.lucky.wasted.remote.data.RemoteCredentialStore
 import me.lucky.wasted.remote.testing.FakeRemoteCommandDao
 import me.lucky.wasted.testing.InMemorySharedPreferences
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -16,7 +18,9 @@ class RemoteCommandProcessorTest {
 
     private class FakeApi : RemoteApi {
         val transitions = mutableListOf<TransitionCommandParams>()
+        val attemptedTransitions = mutableListOf<TransitionCommandParams>()
         val failures = ArrayDeque<Throwable>()
+        var failAll = false
 
         override suspend fun ensureAnonymousSession(forceNew: Boolean) = Unit
 
@@ -27,6 +31,8 @@ class RemoteCommandProcessorTest {
             error("not used")
 
         override suspend fun transitionCommand(params: TransitionCommandParams): RemoteCommandDto {
+            attemptedTransitions.add(params)
+            if (failAll) throw RemoteException(RemoteError.Network)
             failures.removeFirstOrNull()?.let { throw it }
             transitions.add(params)
             return RemoteCommandDto(
@@ -48,10 +54,10 @@ class RemoteCommandProcessorTest {
         deviceId = "device-1"
     }
     private var debug = false
-    private var supported = true
     private var restartResult = true
     private var restartCalls = 0
     private var lockCalls = 0
+    private var resetResult: ResetResult = ResetResult.Initiated("Device reset initiated")
     private val resetCalls = mutableListOf<ResetResult>()
     private val debugWrites = mutableListOf<Boolean>()
     private var debugWriteFails = false
@@ -68,7 +74,10 @@ class RemoteCommandProcessorTest {
         )
     }
 
-    private fun processor() = RemoteCommandProcessor(
+    private fun processor(
+        debugProvider: () -> Boolean = { debug },
+        bootDebugProvider: (() -> Boolean)? = null,
+    ) = RemoteCommandProcessor(
         api = api,
         dao = dao,
         credentials = credentials,
@@ -78,13 +87,12 @@ class RemoteCommandProcessorTest {
                 return restartResult
             }
         },
-        resetSupported = { supported },
-        debugMode = { debug },
+        debugMode = bootDebugProvider ?: debugProvider,
         setDebugMode = { enabled ->
             if (debugWriteFails) error("preference unavailable") else debugWrites.add(enabled)
         },
         reset = {
-            ResetResult.Initiated("Device reset initiated").also { resetCalls.add(it) }
+            resetResult.also { resetCalls.add(it) }
         },
         lock = { lockCalls++; true },
         events = RemoteEventSink { emitted.add(it) },
@@ -155,51 +163,65 @@ class RemoteCommandProcessorTest {
     }
 
     @Test
-    fun `debug mode enabled before the boundary blocks the second check`() = runBlocking {
-        var reads = 0
-        val racingProcessor = RemoteCommandProcessor(
-            api = api,
-            dao = dao,
-            credentials = credentials,
-            timer = object : RemoteTimerPort {
-                override fun restartIfActive() = true
-            },
-            resetSupported = { true },
-            debugMode = { reads++ > 0 },
-            setDebugMode = { enabled ->
-                if (debugWriteFails) error("preference unavailable") else debugWrites.add(enabled)
-            },
-            reset = {
-                ResetResult.Initiated("Device reset initiated").also { resetCalls.add(it) }
-            },
-            clock = { now },
-        )
+    fun `debug mode on blocks force reset with zero calls and terminal state when server fails`() =
+        runBlocking {
+            debug = true
+            api.failAll = true
+            seed("c1", type = "force_reset")
+
+            val outcome = processor().processPending()
+
+            assertEquals(1, outcome.processed)
+            assertEquals("debug_blocked", dao.commands.getValue("c1").state)
+            assertTrue(resetCalls.isEmpty())
+            assertTrue(api.transitions.isEmpty())
+            assertTrue(api.attemptedTransitions.isNotEmpty())
+            assertEquals(listOf(RemoteEvent.Kind.DEBUG_BLOCKED), emitted.map { it.kind })
+        }
+
+    @Test
+    fun `unreadable debug mode fails closed and blocks with zero calls`() = runBlocking {
         seed("c1", type = "force_reset")
 
-        racingProcessor.processPending()
+        processor(debugProvider = { throw IllegalStateException("corrupt") }).processPending()
 
-        assertEquals(
-            listOf("queued->received", "received->executing", "executing->debug_blocked"),
-            sent(),
-        )
         assertEquals("debug_blocked", dao.commands.getValue("c1").state)
         assertTrue(resetCalls.isEmpty())
     }
 
     @Test
-    fun `force reset is rejected when reset is unsupported`() = runBlocking {
-        supported = false
+    fun `debug blocked result after marker persists terminal debug state`() = runBlocking {
+        resetResult = ResetResult.DebugBlocked("Debug Mode ON")
         seed("c1", type = "force_reset")
 
         processor().processPending()
 
-        assertEquals(listOf("queued->received", "received->rejected"), sent())
-        assertEquals("rejected", dao.commands.getValue("c1").state)
-        assertTrue(resetCalls.isEmpty())
+        assertEquals(1, resetCalls.size)
+        val row = dao.commands.getValue("c1")
+        assertEquals("debug_blocked", row.state)
+        assertEquals(now, row.executingAt)
+        assertEquals(now, row.terminalAt)
+        assertEquals("executing->debug_blocked", sent().last())
+        assertEquals(listOf(RemoteEvent.Kind.DEBUG_BLOCKED), emitted.map { it.kind })
     }
 
     @Test
-    fun `force reset executes exactly once after reset_initiated`() = runBlocking {
+    fun `force reset executes once when every server transition fails`() = runBlocking {
+        api.failAll = true
+        seed("c1", type = "force_reset")
+
+        val outcome = processor().processPending()
+
+        assertEquals(1, outcome.processed)
+        assertEquals(1, resetCalls.size)
+        assertEquals("reset_initiated", dao.commands.getValue("c1").state)
+        assertTrue(api.transitions.isEmpty())
+        assertTrue(api.attemptedTransitions.isNotEmpty())
+        assertEquals(listOf(RemoteEvent.Kind.FORCE_RESET_INITIATED), emitted.map { it.kind })
+    }
+
+    @Test
+    fun `force reset executes once without a support precheck`() = runBlocking {
         seed("c1", type = "force_reset")
 
         processor().processPending()
@@ -214,17 +236,117 @@ class RemoteCommandProcessorTest {
     }
 
     @Test
-    fun `interrupted force reset is failed and never executed`() = runBlocking {
-        seed("c1", type = "force_reset", state = "executing")
+    fun `marker persistence failure prevents the reset call`() = runBlocking {
+        dao.updateFailure = { _, state ->
+            if (state == "executing") IllegalStateException("disk full") else null
+        }
+        seed("c1", type = "force_reset")
 
-        processor().processPending()
+        val outcome = processor().processPending()
 
-        assertEquals(listOf("executing->failed"), sent())
-        assertEquals("interrupted_before_reset", api.transitions.single().resultCode)
-        assertEquals("failed", dao.commands.getValue("c1").state)
+        assertEquals(1, outcome.failed)
         assertTrue(resetCalls.isEmpty())
+        assertEquals("failed", dao.commands.getValue("c1").state)
         assertEquals(listOf(RemoteEvent.Kind.COMMAND_FAILED), emitted.map { it.kind })
     }
+
+    @Test
+    fun `best effort result persists terminal local state and is never retried`() = runBlocking {
+        resetResult = ResetResult.BestEffort("Best-effort cleanup completed")
+        seed("c1", type = "force_reset")
+
+        val first = processor().processPending()
+
+        assertEquals(1, first.processed)
+        assertEquals(1, resetCalls.size)
+        assertEquals("failed", dao.commands.getValue("c1").state)
+        assertEquals("executing->failed", sent().last())
+        assertEquals("best_effort", api.transitions.last().resultCode)
+        assertEquals(listOf(RemoteEvent.Kind.COMMAND_FAILED), emitted.map { it.kind })
+        assertFalse(emitted.single().kind == RemoteEvent.Kind.FORCE_RESET_INITIATED)
+        assertTrue(emitted.single().message.contains("Best-effort", ignoreCase = true))
+
+        val second = processor().processPending()
+        assertEquals(0, second.processed)
+        assertEquals(1, resetCalls.size)
+        assertEquals("failed", dao.commands.getValue("c1").state)
+    }
+
+    @Test
+    fun `failed result is terminal and never retried`() = runBlocking {
+        resetResult = ResetResult.Failed("all backends failed")
+        seed("c1", type = "force_reset")
+
+        processor().processPending()
+        processor().processPending()
+
+        assertEquals(1, resetCalls.size)
+        assertEquals("failed", dao.commands.getValue("c1").state)
+        assertEquals("executing->failed", sent().last())
+        assertEquals("failed", api.transitions.last().resultCode)
+    }
+
+    @Test
+    fun `interrupted force reset is marked terminal despite server failure and never executed`() =
+        runBlocking {
+            api.failAll = true
+            seed("c1", type = "force_reset", state = "executing")
+            dao.commands["c1"] = dao.commands.getValue("c1").copy(executingAt = now - 1_000)
+
+            processor().processPending()
+
+            assertEquals("failed", dao.commands.getValue("c1").state)
+            assertTrue(resetCalls.isEmpty())
+            val attempted = api.attemptedTransitions.single()
+            assertEquals(RemoteCommandState.EXECUTING, attempted.expectedState)
+            assertEquals(RemoteCommandState.FAILED, attempted.newState)
+            assertEquals("interrupted_before_reset", attempted.resultCode)
+            assertEquals(listOf(RemoteEvent.Kind.COMMAND_FAILED), emitted.map { it.kind })
+        }
+
+    @Test
+    fun `redelivered terminal force reset is ignored and never re-executed`() = runBlocking {
+        seed("c1", type = "force_reset", state = "reset_initiated")
+        val inserted = dao.insertCommand(
+            RemoteCommandJournalEntity(
+                commandId = "c1",
+                type = "force_reset",
+                state = "queued",
+                receivedAt = now,
+                executingAt = null,
+                terminalAt = null,
+            ),
+        )
+
+        val outcome = processor().processPending()
+
+        assertEquals(-1L, inserted)
+        assertEquals(0, outcome.processed)
+        assertEquals(0, outcome.failed)
+        assertEquals("reset_initiated", dao.commands.getValue("c1").state)
+        assertTrue(resetCalls.isEmpty())
+        assertTrue(api.attemptedTransitions.isEmpty())
+    }
+
+    @Test
+    fun `direct boot uses boot policy debug gate and has no server or support pre-gate`() =
+        runBlocking {
+            val policy = RemoteBootPolicy(InMemorySharedPreferences(), defaultDebugMode = true)
+            api.failAll = true
+            seed("c1", type = "force_reset")
+
+            processor(bootDebugProvider = { policy.debugMode }).processPending()
+
+            assertEquals("debug_blocked", dao.commands.getValue("c1").state)
+            assertTrue(resetCalls.isEmpty())
+
+            policy.debugMode = false
+            seed("c2", type = "force_reset")
+            processor(bootDebugProvider = { policy.debugMode }).processPending()
+
+            assertEquals("reset_initiated", dao.commands.getValue("c2").state)
+            assertEquals(1, resetCalls.size)
+        }
 
     @Test
     fun `interrupted reset timer finishes idempotently`() = runBlocking {

@@ -29,6 +29,7 @@ import me.lucky.wasted.p2p.models.PairingState
 import me.lucky.wasted.p2p.models.Peer
 import me.lucky.wasted.p2p.network.P2PNetwork
 import me.lucky.wasted.p2p.pairing.PairingManager
+import me.lucky.wasted.p2p.protocol.P2PResetCommandHandler
 import me.lucky.wasted.p2p.protocol.RemoteControlManager
 import me.lucky.wasted.p2p.protocol.SettingsSyncManager
 
@@ -99,7 +100,6 @@ class P2PController private constructor(context: Context) {
     val pairingError: StateFlow<String?> = pairingManager.pairingError
     val localSettings: StateFlow<DeviceSettingsSnapshot> = settingsSyncManager.localSettings
     val peerSettings: StateFlow<Map<String, DeviceSettingsSnapshot>> = settingsSyncManager.peerSettings
-    val pendingReset = remoteControlManager.pendingReset
     private val _uiMessages = MutableSharedFlow<String>(extraBufferCapacity = 16)
     val uiMessages: SharedFlow<String> = _uiMessages
 
@@ -375,16 +375,10 @@ class P2PController private constructor(context: Context) {
         autoLockEnabled: Boolean,
     ) {
         settingsSyncManager.saveLocalSettings(inactivityTimeout, usbDetectionEnabled, autoLockEnabled)
-        remoteControlManager.handleRemoteResetConfirmationSettingChanged(
-            settingsSyncManager.localSettings.value.remoteResetConfirmationEnabled,
-        )
     }
 
     fun saveLocalSettings(settings: DeviceSettingsSnapshot) {
         settingsSyncManager.saveLocalSettings(settings)
-        remoteControlManager.handleRemoteResetConfirmationSettingChanged(
-            settings.remoteResetConfirmationEnabled,
-        )
     }
 
     fun announceCurrentSettings() {
@@ -424,7 +418,7 @@ class P2PController private constructor(context: Context) {
     private suspend fun handleIncomingMessage(message: Message) {
         if (revokedPeers.contains(message.fromDeviceId)) return
         val peer = peerDao.getPeerById(message.fromDeviceId)
-        val isPairedPeer = (peer?.pairedAt ?: 0L) > 0L
+        val isPairedPeer = P2PResetCommandHandler.isPairedPeer(peer?.pairedAt)
 
         when (message.type) {
             MessageType.UNPAIR_REQUEST -> if (isPairedPeer) handleIncomingUnpairRequest(message)
@@ -454,9 +448,6 @@ class P2PController private constructor(context: Context) {
 
     private suspend fun handleIncomingSettingsChange(message: Message) {
         val requesterName = settingsSyncManager.handleSettingsChangeMessage(message)
-        remoteControlManager.handleRemoteResetConfirmationSettingChanged(
-            settingsSyncManager.localSettings.value.remoteResetConfirmationEnabled,
-        )
         if (!requesterName.isNullOrBlank()) {
             _uiMessages.emit("$requesterName updated this phone's Wasted settings")
         }

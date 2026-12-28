@@ -33,8 +33,9 @@ class TileService : TileService() {
 
     override fun onStartListening() {
         super.onStartListening()
+        val hasWipeCapability = runCatching { admin.getResetSupport().isSupported }.getOrDefault(false)
         update(
-            if (prefs.isEnabled && admin.isActive()) Tile.STATE_INACTIVE
+            if (prefs.isEnabled && hasWipeCapability) Tile.STATE_INACTIVE
             else Tile.STATE_UNAVAILABLE
         )
     }
