@@ -1,3 +1,7 @@
+> **Legacy upstream artifact — Supabase/remote v3.0.0.** Preserved for provenance; not an active
+> instruction for the WastedFork emergency-orchestrator work. Canonical docs: [`AGENTS.md`](AGENTS.md),
+> [`ROADMAP.md`](ROADMAP.md), [`docs/orchestrator/README.md`](docs/orchestrator/README.md).
+
 # Wasted Remote Control — End-to-End Implementation Plan
 
 ## 0. How to execute this plan

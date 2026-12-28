@@ -1,0 +1,369 @@
+# Target Architecture — Emergency Wipe Orchestrator
+
+This document is the implementation contract for Milestones A–D. It describes required behavior and
+seams, not copied code. Exact class names may be refined during implementation only if the
+semantics and test obligations remain unchanged.
+
+Read [`AGENTS.md`](../../AGENTS.md) for non-negotiable requirements and [`ROADMAP.md`](../../ROADMAP.md)
+for milestone order and acceptance criteria.
+
+## 1. Component map
+
+```text
+Local triggers (Utils.fire): Application, Broadcast, Notification, PanicKit, Shortcut, Tile, USB, Lock timer
+        │
+        ├── P2P RESET_COMMAND ── after existing paired-peer + transport authentication gate
+        │
+        └── Remote force_reset ── after command exists in the local encrypted journal
+
+                              ▼
+        ResetExecutor (single production entry point)
+          - process-wide single-flight lock
+          - fail-closed Debug Mode gate
+          - builds backends BEFORE execution
+                              ▼
+        WipeOrchestrator (pure sequencing logic)
+                              ▼
+        WipeBackend.attempt() in order:
+          full reset:  DeviceOwnerWipeBackend → LegacyAdminWipeBackend → DhizukuWipeBackend
+          best-effort: RootWipeBackend → ShizukuWipeBackend → ManualWipeBackend (own data last)
+
+Separate explicit setup flows (never invoked by a trigger):
+        DeviceOwnerProvisioner (B)      Privilege setup UI: root / Dhizuku permission (C)
+```
+
+P2P, pairing, channel authentication, remote enrollment/network/server, UI dialogs, and remote
+notifications must never be constructed or consulted on the path from a local trigger to
+`ResetExecutor`.
+
+## 2. Core wipe contracts (Milestone A)
+
+### 2.1 Domain types
+
+Recommended shape in `admin/wipe/WipeBackend.kt` (package `me.lucky.wasted.admin.wipe`):
+
+```kotlin
+enum class WipeCapability { FULL_RESET, BEST_EFFORT }
+
+enum class WipeAvailability { READY, UNAVAILABLE }
+
+enum class WipeOutcome {
+    ACCEPTED,        // FULL_RESET only: platform accepted the reset request (call returned normally)
+    COMPLETED,       // BEST_EFFORT only: attempted; message may report partial per-item failures
+    NOT_APPLICABLE,  // precondition/privilege absent; nothing destructive was attempted
+    FAILED,          // applicable/attempted, but platform rejected or no operation succeeded
+}
+
+data class WipeAttemptResult(
+    val backendId: String,
+    val capability: WipeCapability,
+    val outcome: WipeOutcome,
+    val message: String? = null,
+)
+
+data class WipeReport(val attempts: List<WipeAttemptResult>)
+
+interface WipeBackend {
+    val id: String
+    val capability: WipeCapability
+
+    /** Read-only status for support/tier UI. Must never prompt or perform destructive work. */
+    fun readiness(): WipeAvailability
+
+    /** Self-checks and attempts the wipe. Never rely on readiness() having been called. */
+    fun attempt(): WipeAttemptResult
+}
+```
+
+Rules:
+
+- `attempt()` must be self-contained: it re-checks its own preconditions and returns
+  `NOT_APPLICABLE` if they are absent. `readiness()` exists only for UI/support queries and must
+  **never** be used by the orchestrator to veto an attempt.
+- `ACCEPTED` is valid only for `FULL_RESET` backends and means the platform call returned without
+  throwing (the reset request was accepted). A full-reset backend that throws/rejects returns
+  `FAILED`; missing privilege/API returns `NOT_APPLICABLE`.
+- Best-effort attempts continue internally after individual command/file errors where practical and
+  report `COMPLETED` if the attempt ran (message records partial errors) or `FAILED` if nothing
+  could be done. They never claim factory reset.
+- Backends must not let an exception escape; the orchestrator catches any `Throwable` anyway and
+  records a synthetic `FAILED` result for that backend.
+
+`ResetResult` in `ResetExecutor.kt` is extended while preserving existing fail-closed behavior:
+
+```kotlin
+sealed class ResetResult {
+    data class Initiated(val message: String, val report: WipeReport) : ResetResult()
+    data class BestEffort(val message: String, val report: WipeReport) : ResetResult()
+    data class DebugBlocked(val message: String, val report: WipeReport = WipeReport(emptyList())) : ResetResult()
+    data class Failed(val message: String, val report: WipeReport = WipeReport(emptyList())) : ResetResult()
+    data class NotSupported(val message: String) : ResetResult()
+}
+```
+
+- `Initiated` is returned **only** when a `FULL_RESET` backend returned `ACCEPTED`.
+- `BestEffort` is returned when no full reset was accepted but at least one best-effort backend
+  returned `COMPLETED`.
+- `DebugBlocked` is returned when Debug Mode is ON/unreadable at entry or before any backend; it
+  contains zero destructive calls for the blocked boundary (and any earlier attempts in `report`).
+- `Failed` covers no full reset accepted and no best-effort completed, and duplicate single-flight
+  rejection ("A device reset is already in progress").
+- `NotSupported` is retained for the degenerate case of no registered/applicable backend; it must
+  never be produced merely because Device Admin is inactive. `ManualWipeBackend` is normally always
+  available (tier 4 at minimum).
+- `ResetPort` / `DeviceAdminResetPort` are replaced by backend construction through
+  `ResetExecutor.create(ctx)`; tests construct `ResetExecutor` directly with fake backends.
+
+### 2.2 Orchestrator algorithm
+
+`WipeOrchestrator(backends: List<WipeBackend>, isDebugModeOn: () -> Boolean)` is pure Kotlin,
+synchronous, and contains no Android dependencies. `ResetExecutor` adds the single-flight lock and
+maps the orchestrator report to `ResetResult`.
+
+```text
+execute():
+  if (!singleFlightLock.tryLock()) return Failed("A device reset is already in progress")
+  try:
+    if (readDebugModeFailClosed()) return DebugBlocked(empty report)
+    attempts = []
+    for backend in backends.filter { capability == FULL_RESET }:
+      if (readDebugModeFailClosed()) return DebugBlocked(attempts)
+      result = try backend.attempt() catch Throwable -> FAILED result
+      attempts += result
+      if result.outcome == ACCEPTED: return Initiated(attempts)
+    for backend in backends.filter { capability == BEST_EFFORT }:
+      if (readDebugModeFailClosed()) return DebugBlocked(attempts)
+      result = try backend.attempt() catch Throwable -> FAILED result
+      attempts += result
+    if any best-effort result == COMPLETED: return BestEffort(attempts)
+    else if all best-effort results == NOT_APPLICABLE (no backend attempted):
+      return NotSupported(attempts)   // or Failed when at least one was attempted
+    else return Failed(attempts)
+  finally:
+    singleFlightLock.unlock()
+```
+
+Additional requirements:
+
+- Backends are constructed before execution begins, so deleting app data in the final backend
+  cannot prevent construction or invocation of later work.
+- `readDebugModeFailClosed()` returns `true` when the provider returns `true` or throws. Re-reading
+  before **every** backend attempt is at least as strict as the baseline's two reads. If Debug Mode
+  becomes ON mid-sequence, remaining backends are blocked and the report lists earlier attempts.
+- Full-reset backends are tried until one is `ACCEPTED`; `NOT_APPLICABLE`/`FAILED`/exception moves
+  to the next full-reset backend and then to best-effort backends.
+- Every best-effort backend is attempted even if an earlier one succeeded, failed, or threw;
+  `ManualWipeBackend` is always last. A full reset accepted earlier ends the sequence.
+- The single-flight lock remains process-wide (as in baseline `ResetExecutor.companion.executionLock`).
+  The orchestrator itself may stay lock-free so concurrency is tested through the facade.
+
+### 2.3 Backend catalog and order
+
+Composition order after Milestone C:
+`DeviceOwnerWipeBackend`, `LegacyAdminWipeBackend`, `DhizukuWipeBackend` (full reset), then
+`RootWipeBackend`, `ShizukuWipeBackend`, `ManualWipeBackend` (best-effort). Milestone A provides
+the native/Shizuku/manual subset; C inserts root and Dhizuku.
+
+| Backend | Capability | Self-check at attempt | Behavior |
+| --- | --- | --- | --- |
+| `DeviceOwnerWipeBackend` (A) | Full reset | `dpm.isDeviceOwnerApp(pkg)` OR (API 30+ `isProfileOwnerApp` and `isOrganizationOwnedDeviceWithManagedProfile` with full-wipe API); does **not** require `isActive()` | Device Owner: API 34+ `wipeDevice(buildWipeDeviceFlags())`; API 29–33 `wipeData(buildLegacyWipeFlags() or WIPE_RESET_PROTECTION_DATA)`; API 24–28 `wipeData(0)`. Org-owned profile owner: API 34+ `wipeDevice(buildWipeDeviceFlags())`, otherwise NOT_APPLICABLE. |
+| `LegacyAdminWipeBackend` (A) | Full reset | API < 34 and `dpm.isAdminActive(adminComponent)`; otherwise NOT_APPLICABLE | `dpm.wipeData(buildLegacyWipeFlags())`. Kept for Android 7–13 devices; never replaced with file deletion. |
+| `DhizukuWipeBackend` (C) | Full reset | Dhizuku owner available: `Dhizuku.init(ctx)` succeeds and `isPermissionGranted()` is true without prompting; otherwise NOT_APPLICABLE | Calls DPM through the Dhizuku binder wrapper using the Dhizuku owner component: API 34+ `wipeDevice(flags)`; below 34 `wipeData(flags[, reason])` with version guards. No Dhizuku server mode, no permission request during wipe. |
+| `RootWipeBackend` (C) | Best-effort | Root already granted (non-prompting check, e.g. libsu `isAppGrantedRoot() == true`) and root service UID 0; otherwise NOT_APPLICABLE; never triggers a root prompt during wipe | Runs the root-scoped data/cache/external-storage/TRIM operation set via `RootShellService` with per-operation results and timeouts. No partition, recovery, bootloader, FRP, or undocumented commands. |
+| `ShizukuWipeBackend` (A basic, C upgraded) | Best-effort | Shizuku binder connected, permission granted, shell available; otherwise NOT_APPLICABLE (no silent return) | ADB UID 2000 shell: awaited `sm fstrim`, `pm clear` per package (and users in C), per-command results, continues after individual failures. A must already surface `COMPLETED`/`FAILED`; C replaces text parsing with structured exit codes/timeouts. |
+| `ManualWipeBackend` (A) | Best-effort | Always READY (own data cleanup needs no privilege); external storage deletion only if `MANAGE_EXTERNAL_STORAGE`/legacy storage permission is granted | Deletes external public files first, then own `filesDir`/`cacheDir` **last**. Per-directory errors are caught. Always last backend in the list. |
+
+Flags: keep `WIPE_SILENTLY` on API 29+ (`Q`) for legacy/device-owner flags; `WIPE_EUICC` only on
+API 34+ when `prefs.isWipeEmbeddedSim` is true (`buildWipeDeviceFlags()`). Preserve existing flag
+builders in `DeviceAdminManager` (or a shared flags helper) so behavior is not lost.
+
+### 2.4 Support, tier, and status UI
+
+- `DeviceAdminManager` keeps admin management (`isActive`, `isDeviceOwner`, `isProfileOwner`,
+  `canUseFullDeviceWipeApi`, `isOrgOwnedProfileOwner`, `getManagementSummary`, `remove`),
+  `lockNow()`, flags builders, and storage permission checks. Remove its sequential wipe chain
+  (`wipeData`, `hardReset`, `deepManualWipe`, `deleteUserFiles`) once backends own those behaviors.
+- `getResetSupport()` (facade/orchestrator registry) must not require Device Admin active. It uses
+  read-only backend readiness: supported if any backend is READY (normally always true because of
+  manual cleanup); messages prioritize a ready full-reset path, then strong best-effort, partial,
+  or minimal cleanup.
+- `getProtectionTier()` semantics preserved and extended:
+  1 = a full-reset backend is ready (Device Owner/org-owned, legacy admin on API < 34, Dhizuku);
+  2 = root or Shizuku best-effort ready; 3 = external-storage file deletion ready; 4 = own data only.
+- Status/UI consumers must stop gating on `admin.isActive()` alone: `fragment/MainFragment.kt`
+  (`showProtection`, protection text), `p2p/P2PNetworkFragment.kt`, `p2p/protocol/SettingsSyncManager.kt`,
+  `remote/data/LocalRemoteStatusProvider.kt`, `remote/data/DirectBootRemoteStatusProvider.kt`, and
+  `trigger/tile/TileService.kt` (tile availability in Milestone D). Preserve user-facing setup
+  actions for Device Admin / Device Owner / Shizuku.
+
+### 2.5 Test seams
+
+- Orchestrator tests use fake `WipeBackend`s (configurable readiness/outcome/exception, call logs)
+  and a mutable debug provider; no Android framework needed.
+- Android backends expose small injectable ports/lambdas (e.g. `DeviceOwnerStatus`, `WipeApi`,
+  `ShizukuPort`, `RootPort`, `DhizukuPort`) so JVM tests assert API selection, flags, preconditions,
+  and failure continuation without touching a device or DPM.
+- `ResetExecutorTest` keeps the baseline guarantees (Debug Mode ON/throw, zero destructive calls,
+  failure reporting, concurrent duplicate rejection) and adapts to the new constructor/report;
+  `WipeOrchestratorTest` covers ordering/continuation.
+
+## 3. Device Owner provisioning (Milestone B)
+
+Files: `admin/DeviceOwnerProvisioner.kt`, `admin/DeviceOwnerBinderBridge.kt`; structured shell result
+in `IRemoteShell.aidl` / `ShizukuShell.kt`; `ShizukuManager` drops its text-parsing
+`setDeviceOwner()`; `MainFragment` and `P2PNetworkFragment` call the provisioner and show typed
+results. Provisioning is explicit UI only, never invoked by a trigger, and never performs a wipe.
+
+### 3.1 Provisioning contract
+
+```kotlin
+sealed class ProvisioningResult {
+    data object AlreadyDeviceOwner : ProvisioningResult()
+    data class Provisioned(val method: Method, val message: String) : ProvisioningResult()
+    data class Failed(val reason: FailureReason, val message: String) : ProvisioningResult()
+}
+```
+
+Flow:
+
+1. **Idempotence:** if `dpm.isDeviceOwnerApp(packageName)` is already true, return
+   `AlreadyDeviceOwner` without side effects.
+2. **Preconditions:** Shizuku running, permission granted, structured shell connected. If not,
+   return `Failed` before mutating anything.
+3. **Snapshot setup state:** read `settings --user <current-user> get secure user_setup_complete`
+   via structured shell and keep the raw value for exact restoration. If the read fails, stop
+   before changing it.
+4. **Temporarily set `secure user_setup_complete` to `0`** via the shell. On any failure from here
+   on, restore the snapshot.
+5. **Privileged binder attempt:** through `DeviceOwnerBinderBridge` (isolated reflection/private API
+   access, version-guarded; may use an isolated `hiddenapibypass` dependency only if required and
+   compatible with the baseline build), call the compat signatures for `setActiveAdmin` and
+   `setDeviceOwner` through a Shizuku-wrapped DPM binder. Verify ownership with DPM, never stdout.
+6. **CLI fallback:** if binder attempt is unsupported/fails or DPM still reports not owner, run
+   `dpm set-device-owner <package>/.admin.DeviceAdminReceiver` via structured shell and verify again
+   with `dpm.isDeviceOwnerApp`. Exit code/output are only diagnostics; DPM is authoritative.
+7. **Always restore** the snapshotted `user_setup_complete` value in `finally`, including
+   exceptions; best-effort call `forceUpdateUserSetupComplete` through the privileged DPM bridge
+   (version-guarded) so the platform observes the restored value. A restore failure must be logged
+   and surfaced (result message/warning), not swallowed.
+8. **No destructive cleanup:** never remove accounts, managed profiles, or packages automatically.
+   Account/profile errors map to actionable user-readable messages; the user resolves them.
+9. Binder reflection/private API differences across Android versions are confined to
+   `DeviceOwnerBinderBridge`; unsupported versions return a typed fallback signal to run the CLI
+   path instead of crashing.
+
+Structured shell result (used by B and C): exit code, stdout, stderr, timeout flag, and a clear
+distinction between process-level failure and command-level failure. No control flow based on
+`"ERROR:"`/`"EXCEPTION:"` text prefixes.
+
+`DeviceOwnerProvisionerTest` uses fake `PrivilegedShell`, fake `DeviceOwnerBinder`, fake
+`DeviceOwnerStatus`, and a fake setup-state store/recorder: already owner (no writes); binder success
+(no CLI fallback); binder failure/exception → CLI fallback; CLI failure; owner status not confirmed
+after apparent success; snapshot restored on success/failure/exception; snapshot read failure makes
+zero mutations; restore failure surfaced; no account/profile deletion calls exist.
+
+## 4. Privilege execution (Milestone C)
+
+- `admin/privilege/PrivilegedShell.kt`: common structured shell contract/result; command execution
+  uses argument arrays/quoting-safe APIs, exit codes, stdout/stderr, timeout, no fire-and-forget
+  background `&` for TRIM.
+- `ShizukuShell` (existing AIDL user service, process `:shizuku`, ADB UID 2000) implements the
+  structured result with `waitFor` + timeout and process cleanup. `ShizukuManager` keeps lifecycle,
+  permission request, and account/profile inspection helpers; its `runWipeCommands()` is removed
+  from the wipe path in favor of `ShizukuWipeBackend`.
+- `admin/privilege/RootShellService.kt`: libsu `RootService` running in root context; rejects/returns
+  failure unless `Process.myUid() == 0`; command set matches the bounded best-effort wipe operations
+  (app data/cache, external storage, awaited TRIM) with per-operation results and timeouts. Root is
+  requested only from explicit setup UI, never from `attempt()`; readiness uses a non-prompting
+  grant check. No partition/recovery/bootloader/FRP/undocumented commands.
+- `DhizukuWipeBackend`: client-only Dhizuku integration; readiness checks `Dhizuku.init(ctx)` +
+  `isPermissionGranted()` without prompting; DPM proxy via Dhizuku binder wrapper + owner component;
+  API 34+ `wipeDevice(flags)`, below 34 `wipeData(flags[, reason])` with version guards; missing
+  permission/init failure returns `NOT_APPLICABLE`; binder/call exceptions return `FAILED`.
+- Setup UI: explicit actions to check/request root and Dhizuku permission and display readiness,
+  alongside existing Shizuku/Device Owner setup. These are never required for local triggers to run.
+- Dependency allowance (C only): add isolated Dhizuku client API and libsu `core`/`service` (OwnDroid
+  reference versions `io.github.iamr0s:Dhizuku-API:2.6.0`, `com.github.topjohnwu.libsu:core:6.0.0`,
+  `com.github.topjohnwu.libsu:service:6.0.0`; verify `minSdk 24`/`compileSdk 36` compatibility before
+  pinning). Do not add `Dhizuku-SERVER_API` (no server mode), do not upgrade existing dependencies.
+- Manifest: register `RootShellService` (not exported, dedicated process) while keeping
+  `ShizukuShell` and `DeviceAdminReceiver`; no new component may be exported to other apps.
+
+## 5. Trigger, P2P, and remote integration (Milestone D)
+
+### 5.1 Local triggers
+
+All local triggers converge on `Utils.fire(trigger, safe)`:
+
+- Application (`ApplicationActivity`), Broadcast (`BroadcastReceiver`), Notification
+  (`NotificationListenerService`), PanicKit (`PanicResponderActivity`), Shortcut (`ShortcutActivity`),
+  Tile (`TileService`), USB (`UsbReceiver`), Lock timer (`TimerCoordinator`/`LockJobService`).
+- Preserve existing configuration gates: `prefs.isEnabled`, matching trigger bit in `prefs.triggers`,
+  `prefs.isWipeData`, and `safe` (non-wipe Tile passes `safe=false`; PanicKit can supply it).
+- Put `admin.lockNow()` in its own `try/catch`; a lock failure (e.g., `SecurityException`) must never
+  skip the wipe or recast. Wipe calls `ResetExecutor.create(ctx).execute()` directly.
+- Make the decision/execution order unit-testable via a small extracted seam (e.g.
+  `trigger/shared/TriggerAction.kt`) with injected `lock`, `reset`, and `recast` callbacks, or an
+  equivalent pure helper; `Utils.fire` delegates to it. No P2P/remote/UI object is constructed.
+- `TileService`: tile availability reflects `prefs.isEnabled` and available wipe capability (any
+  backend ready), not only `admin.isActive()`. Keep the existing tile delay/non-wipe behavior.
+
+### 5.2 P2P reset command
+
+- Ingress gate stays in `P2PController`: only a paired peer (`pairedAt > 0`, paired/revoked checks)
+  after existing transport authentication reaches `RemoteControlManager.handleResetCommandMessage`.
+  Do not weaken pairing/authentication/revocation.
+- After that gate, execute immediately. Remove the mandatory local confirmation path from
+  `handleResetCommandMessage` (`_pendingReset` queue / `confirmRemoteReset` / `declineRemoteReset`).
+  If `remoteResetConfirmationEnabled` remains in wire/settings models for backward compatibility, it
+  is inert for wipe behavior and must not block execution. Update P2P UI/settings copy/controls that
+  imply mandatory confirmation; keep wire models compatible where needed.
+- `executeLocalReset()` maps all `ResetResult` variants (`Initiated`, `BestEffort`, `DebugBlocked`,
+  `Failed`, `NotSupported`); only `Initiated`/`BestEffort` count as executed for status/ACK.
+- Send `RESET_ACK` after the local attempt as best-effort; a failed/slow/absent ACK must not change
+  the local result or delay the next trigger. Extract a pure/testable handler seam (e.g.
+  `P2PResetCommandHandler`) taking execute + ack callbacks so JVM tests can assert single execution
+  with confirmation preference ON and with failing ACK, without Android networking.
+
+### 5.3 Remote `force_reset`
+
+The local encrypted command journal is authoritative for idempotency once a `force_reset` row exists
+locally. Enrollment/network is still how new commands arrive; it is not a gate after recognition.
+
+Target `RemoteCommandProcessor.executeForceReset` behavior:
+
+1. **No support pre-check gate.** Remove `resetSupported` from the processor/`RemoteEngine` wiring;
+   `ResetExecutor`/orchestrator decides per backend.
+2. **Debug Mode first.** If Debug Mode is ON/unreadable, persist local terminal `debug_blocked` and
+   attempt to notify the server (`received`/`executing` → `debug_blocked`, whichever applies) as
+   best-effort; emit the local event; **zero** reset calls. Server transition failure must not
+   cause the row to remain pending for destructive retry.
+3. **Attempt marker before the destructive call.** If Debug Mode is OFF, persist the local attempt
+   marker (`executing` with its timestamp) **synchronously before** calling `reset()`. If persisting
+   the marker fails, do **not** call the reset (no unmarked destructive attempt) and report failure.
+   Only after the marker is persisted, optionally/best-effort notify server `→ executing`; its
+   failure is ignored for gating.
+4. **Execute once.** Invoke `reset()` (which re-reads Debug Mode at every backend boundary via
+   `ResetExecutor`). Do not wait for, retry, or require any server transition (including
+   `reset_initiated`) before or after the call.
+5. **Persist terminal local state.** After `reset()` returns (or throws—`ResetExecutor` normally
+   catches), persist a terminal, non-retryable local force-reset outcome. Use existing journal states
+   where compatible (`reset_initiated` when full reset was accepted; a non-retryable terminal state
+   for best-effort-only/failed/debug-blocked). The row must never return to `queued`/`received`/
+   `executing` for another destructive attempt. Server transitions/events are best-effort
+   notifications attempted after/around the local decision; their failure must not mark the local
+   command failed or pending.
+6. **No auto-resume.** On startup/processPending, any `force_reset` row left in `executing` was
+   possibly already attempted: mark it terminal locally (baseline uses `failed` /
+   `interrupted_before_reset`) and notify server best-effort; never call `reset()` for it.
+7. **Redelivery/idempotence.** A repeated server delivery of the same command ID must be ignored by
+   the local journal (`insertCommand` IGNORE + terminal/non-pending state), never re-executed.
+8. **Direct boot.** Keep the direct-boot composition and `bootPolicy.debugMode` as the fail-closed
+   gate in that mode; remove only the server/support pre-gates. Other remote command types
+   (`reset_timer`, `lock_now`, `debug_mode_on/off`) keep their current behavior and tests.
+
+`RemoteCommandProcessorTest` updates: force reset executes once with all server transitions failing;
+debug ON blocks with zero calls; interrupted `executing` is never executed; redelivered/terminal
+command is never executed; marker persistence failure prevents reset; direct boot uses the correct
+debug gate; other command tests remain unchanged. `RemoteSyncCoordinator`/DAO tests stay green; no
+server schema/migration changes are required.

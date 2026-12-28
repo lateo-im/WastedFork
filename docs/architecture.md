@@ -1,3 +1,8 @@
+> **Legacy upstream artifact — Supabase/remote v3.0.0.** Preserved for provenance; not the target
+> architecture for the WastedFork emergency wipe orchestrator. Canonical docs:
+> [`AGENTS.md`](../AGENTS.md), [`ROADMAP.md`](../ROADMAP.md),
+> [`docs/orchestrator/ARCHITECTURE.md`](./orchestrator/ARCHITECTURE.md).
+
 # Architecture
 
 Canonical system architecture for Wasted (Modded) and its Remote Management backend.

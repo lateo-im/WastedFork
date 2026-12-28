@@ -1,5 +1,11 @@
 # Wasted (Modded v3.0.0)
 
+> **WastedFork status (work in progress):** this is the `lateo-im/WastedFork` workspace for an
+> independent emergency wipe orchestrator. The code is still the unmodified upstream v3.0.0
+> baseline; orchestrator implementation has not started yet. Start with
+> [`ROADMAP.md`](ROADMAP.md), [`AGENTS.md`](AGENTS.md), and
+> [`docs/orchestrator/README.md`](docs/orchestrator/README.md).
+
 **This is a modded version of [Wasted](https://github.com/x13a/Wasted)** — the original open-source emergency lock & factory reset app by [@x13a](https://github.com/x13a).
 
 ## What's New in This Fork

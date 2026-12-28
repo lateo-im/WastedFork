@@ -1,3 +1,8 @@
+> **Legacy upstream artifact — Supabase/remote v3.0.0.** This directory documents the upstream
+> Wasted remote-management backend and is not an active instruction set for the WastedFork
+> emergency-orchestrator work. Canonical docs: [`AGENTS.md`](../AGENTS.md),
+> [`ROADMAP.md`](../ROADMAP.md), [`docs/orchestrator/README.md`](./orchestrator/README.md).
+
 # Documentation
 
 Canonical, self-sufficient documentation for Wasted (Modded) and its Remote Management backend.

@@ -1,0 +1,289 @@
+# Roadmap — Emergency Wipe Orchestrator
+
+Canonical execution plan for WastedFork. Read [`AGENTS.md`](AGENTS.md) first, then
+[`docs/orchestrator/ARCHITECTURE.md`](docs/orchestrator/ARCHITECTURE.md) before implementing a
+milestone.
+
+**Current status (2026-12-28):** baseline published, documentation complete, **implementation not
+started**. Next: Milestone A, slice 1. Working branch: `mod`.
+
+## Operating rules
+
+- Execute milestones in order: **A → B → C → D**. Do not start a later milestone while an earlier
+  one is incomplete unless the project owner explicitly re-sequences in `DECISIONS.md`.
+- Slices within a milestone are encouraged: keep tests green after each slice.
+- Tick a checkbox only when its work/tests pass and evidence is recorded. Update the milestone
+  status and evidence block on completion (commit/test summary/date).
+- If a requirement is ambiguous or conflicts with a decision, stop and record it in
+  `DECISIONS.md`; do not silently pick a new policy.
+- No destructive device/ADB/emulator operations, no dependency/build-stack upgrades outside the
+  Milestone C allowance, no copied reference code, no Supabase/external service configuration.
+- Verification commands and required test cases are in
+  [`docs/orchestrator/VERIFICATION.md`](docs/orchestrator/VERIFICATION.md).
+
+## M0 — Baseline publication and orchestration docs
+
+- [x] Publish upstream Wasted `mod` baseline (`6a9df0cf35d2c253700b00395205e8908ff21602`) to public
+      `lateo-im/WastedFork` with full Git history and `upstream` remote preserved.
+- [x] Write self-contained orchestrator docs: `AGENTS.md`, `ROADMAP.md`,
+      `docs/orchestrator/{README,ARCHITECTURE,BASELINE,DECISIONS,VERIFICATION}.md`.
+- [x] Mark legacy upstream docs as historical and record baseline verification results.
+- [x] Update GitHub Actions workflows for branch `mod` (web tests, JVM tests, debug APK, wrapper
+      validation).
+- Evidence: baseline web tests 94/94 (Node 24.20.0); Gradle JVM tests/build blocked by missing
+  Android SDK / old default JDK in the audit environment, recorded in `VERIFICATION.md`; CI status
+  is verified after repository publication and recorded in the handoff/final report.
+
+---
+
+## Milestone A — Orchestrator with independent native backends
+
+**Status:** Not started.
+
+**Goal:** Replace the single sequential wipe chain with an attempt-based orchestrator so failure or
+unsupported status of any path never blocks remaining paths.
+
+**Files:**
+
+- New under `app/src/main/java/me/lucky/wasted/admin/wipe/`:
+  `WipeBackend.kt` (types/interface), `WipeOrchestrator.kt`, `DeviceOwnerWipeBackend.kt`,
+  `LegacyAdminWipeBackend.kt`, `ManualWipeBackend.kt`, `ShizukuWipeBackend.kt`.
+- Modify `admin/ResetExecutor.kt`: facade with single-flight lock, fail-closed Debug Mode gate,
+  backend construction, orchestrator invocation, richer `ResetResult`/report.
+- Modify `admin/DeviceAdminManager.kt`: keep admin/lock/flag/status queries; remove sequential
+  `wipeData`/`hardReset`/`deepManualWipe`/`deleteUserFiles` chain.
+- Update support/tier consumers: `fragment/MainFragment.kt`, `p2p/P2PNetworkFragment.kt`,
+  `p2p/protocol/SettingsSyncManager.kt`, `remote/data/LocalRemoteStatusProvider.kt`,
+  `remote/data/DirectBootRemoteStatusProvider.kt`, `remote/RemoteEngine.kt` (compile with new
+  executor/support API; behavior wiring completed in D).
+- Tests: new `app/src/test/java/me/lucky/wasted/admin/wipe/WipeOrchestratorTest.kt`; adapt
+  `admin/ResetExecutorTest.kt`; add backend tests with fake ports as needed.
+
+**Work items:**
+
+- [ ] Define domain types, `WipeBackend`/`WipeOrchestrator`, `ResetResult` variants (`Initiated`,
+      `BestEffort`, `DebugBlocked`, `Failed`, `NotSupported`) and per-backend report.
+- [ ] Implement sequential attempts per `ARCHITECTURE.md`: full-reset backends until accepted, then
+      every best-effort backend; per-backend exception isolation; backend construction before
+      execution; single-flight duplicate rejection.
+- [ ] Re-read Debug Mode fail-closed before every backend attempt; ON/unreadable means zero
+      destructive calls for blocked boundary.
+- [ ] Implement `DeviceOwnerWipeBackend` (DO all APIs / org-owned profile owner API 34+, flags,
+      no `isActive` requirement), `LegacyAdminWipeBackend` (API < 34 active admin only),
+      `ManualWipeBackend` (external files first when permitted, own data/cache last),
+      `ShizukuWipeBackend` (self-checking, no silent success, structured outcome).
+- [ ] Update `getResetSupport`/`getProtectionTier` to reflect backend readiness (not only active
+      Device Admin; tiers 1–4 preserved/extended); update UI/status consumers and remove
+      `getResetSupport` aggregate veto from the wipe path.
+- [ ] Remove the old sequential wipe chain and `ResetPort`/`DeviceAdminResetPort` usage.
+
+**Tests:**
+
+- [ ] `WipeOrchestratorTest`: debug ON/throw blocks with zero attempts; debug toggled mid-sequence
+      blocks remaining backends; NOT_APPLICABLE/FAILED/exception continues in order; full-reset
+      ACCEPTED stops sequence and returns `Initiated`; best-effort executed even after failures,
+      Manual last; aggregate result/report correctness.
+- [ ] `ResetExecutorTest`: baseline guarantees preserved (zero calls on debug block, failure
+      reported, concurrent duplicate rejected) plus best-effort vs initiated distinction.
+- [ ] Backend tests: API/flag selection, ownership without active admin, legacy API gating,
+      manual deletion order/permissions, Shizuku unavailable/failure reporting, support/tier mapping.
+
+**Completion criteria:**
+
+- No wipe path depends on `getResetSupport()`/Device Admin aggregate support or a single backend.
+- Every existing baseline fallback is still reachable; best-effort runs if no full reset is
+  accepted; manual cleanup and own app data remain last.
+- All new/extended JVM tests pass and `assembleDebug` succeeds in an environment with JDK 17+ and
+  Android SDK 36; web tests remain green.
+
+**Evidence:** _None yet._
+
+---
+
+## Milestone B — Device Owner provisioning derived from Déchaîner concepts
+
+**Status:** Not started (depends on A).
+
+**Goal:** Make configuring Wasted as Device Owner reliable, idempotent, and reversible without
+introducing any trigger dependency.
+
+**Files:**
+
+- New: `admin/DeviceOwnerProvisioner.kt`, `admin/DeviceOwnerBinderBridge.kt`.
+- Modify: `app/src/main/aidl/me/lucky/wasted/IRemoteShell.aidl`, `shizuku/ShizukuShell.kt`,
+  `shizuku/ShizukuManager.kt` (structured shell result; remove text-parsing `setDeviceOwner()`),
+  `fragment/MainFragment.kt`, `p2p/P2PNetworkFragment.kt` (call provisioner, show typed results).
+- `app/build.gradle`: only if the isolated binder bridge requires `hiddenapibypass`; no upgrades
+  to existing dependencies/AGP/Kotlin/Gradle/SDK.
+- Tests: new `app/src/test/java/me/lucky/wasted/admin/DeviceOwnerProvisionerTest.kt` (plus shell
+  result unit tests).
+
+**Work items:**
+
+- [ ] Structured shell result in AIDL/`ShizukuShell` (exit code, stdout, stderr, timeout) with
+      argument-safe execution; keep `ShizukuShell` in `:shizuku`, not exported.
+- [ ] `DeviceOwnerProvisioner`: idempotent `isDeviceOwnerApp` check; Shizuku/permission/shell
+      preconditions; snapshot `secure user_setup_complete`; temporarily set `0`; privileged DPM
+      binder attempt (`setActiveAdmin`/`setDeviceOwner` compat via `DeviceOwnerBinderBridge`);
+      structured-shell `dpm set-device-owner` fallback; final DPM ownership verification.
+- [ ] Always restore snapshot in `finally`; best-effort `forceUpdateUserSetupComplete`; surface
+      restore failures; no automatic account/profile/package deletion.
+- [ ] Typed provisioning result (`AlreadyDeviceOwner`, `Provisioned(method)`, `Failed(reason)`) and
+      UI integration; provisioning never runs a wipe or depends on P2P/remote.
+
+**Tests:**
+
+- [ ] `DeviceOwnerProvisionerTest`: already owner → no side effects; binder success → no fallback
+      command; binder failure/exception → CLI fallback; CLI failure; DPM not owner after apparent
+      success; snapshot/restore verified on success, failure, exception (including restore-failure
+      surfaced); snapshot read failure makes zero mutations; no destructive cleanup calls.
+- [ ] Shell tests: structured output/exit code/timeout; no parsing of `ERROR:`/`EXCEPTION:` strings.
+- [ ] Existing JVM tests remain green; `assembleDebug` succeeds in the equipped environment.
+
+**Completion criteria:**
+
+- Old `ShizukuManager.setDeviceOwner()` text flow is gone; all provisioning outcomes are typed.
+- Temporary setup-state changes are always restored/observed; ownership is confirmed via DPM.
+- No trigger path calls the provisioner; build/test gates pass.
+
+**Evidence:** _None yet._
+
+---
+
+## Milestone C — ADB/root and Dhizuku backends derived from OwnDroid concepts
+
+**Status:** Not started (depends on B).
+
+**Goal:** Add independent privilege backends and include them in the orchestrator without
+interactive prompts during wipe.
+
+**Files:**
+
+- New: `admin/privilege/PrivilegedShell.kt`, `admin/privilege/RootShellService.kt`,
+  `admin/wipe/RootWipeBackend.kt`, `admin/wipe/DhizukuWipeBackend.kt` (plus small fake-friendly
+  ports as needed).
+- Modify: `admin/wipe/ShizukuWipeBackend.kt` (structured shell, argv-safe commands, awaited TRIM,
+  per-command results/timeouts, continuation), backend composition, `shizuku/ShizukuShell.kt` /
+  `ShizukuManager.kt` as needed, `AndroidManifest.xml` (non-exported root service), explicit
+  privilege setup UI in `fragment/MainFragment.kt` + layouts/strings, `app/build.gradle`
+  (dependency additions only).
+- Tests: new `admin/wipe/ShizukuWipeBackendTest.kt`, `RootWipeBackendTest.kt`,
+  `DhizukuWipeBackendTest.kt`; extend `WipeOrchestratorTest.kt`.
+
+**Dependency allowance (only here, no upgrades to existing deps):**
+
+- Dhizuku client API (`io.github.iamr0s:Dhizuku-API`, reference version 2.6.0; **no** server API).
+- libsu `core` + `service` (reference version 6.0.0) for root service.
+- `hiddenapibypass` only if needed and isolated (reference 6.2), compatible with baseline build.
+- Verify `minSdk 24` / `compileSdk 36` compatibility before pinning; document chosen versions in
+  `DECISIONS.md` if they differ from the reference candidates.
+
+**Work items:**
+
+- [ ] `PrivilegedShell` structured contract and `ShizukuWipeBackend` upgrade: ADB UID 2000 shell,
+      `pm clear` per package/user, awaited `sm fstrim` (no `&`), per-command error tracking,
+      timeouts, continue after individual errors.
+- [ ] `RootShellService` via libsu RootService in root context, UID 0 guard, non-prompting
+      readiness check; `RootWipeBackend` with bounded best-effort operation set (app data/cache,
+      external storage, awaited TRIM; no partition/recovery/bootloader/FRP/undocumented commands);
+      no root prompt during wipe; explicit setup UI action/status.
+- [ ] `DhizukuWipeBackend`: client-only readiness (`Dhizuku.init` + `isPermissionGranted` without
+      prompting; NOT_APPLICABLE if absent), owner-component Dhizuku DPM binder wrapper, API 34+
+      `wipeDevice(flags)` / lower `wipeData(flags[, reason])` version guards, eUICC flag handling;
+      explicit permission setup action/status outside triggers.
+- [ ] Compose order: Device Owner → legacy admin → Dhizuku (full reset), then root → Shizuku →
+      manual (best-effort); failures/NOT_APPLICABLE continue.
+- [ ] Manifest/service registration (not exported, root service dedicated process); no Dhizuku
+      server mode.
+
+**Tests:**
+
+- [ ] Shizuku backend: disconnected/permission missing → NOT_APPLICABLE with zero commands;
+      awaited TRIM; per-package failures continue; exit codes/timeouts surfaced.
+- [ ] Root backend: root not already granted → NOT_APPLICABLE, zero calls/prompts; non-root service
+      rejected; per-operation results/timeout; forbidden command categories never emitted.
+- [ ] Dhizuku backend: init failure/permission missing → NOT_APPLICABLE without prompt; binder
+      exception → FAILED; API 34+ `wipeDevice(flags)`, API 28–33 `wipeData(flags, reason)`,
+      API 24–27 `wipeData(flags)`; eUICC flag.
+- [ ] Orchestrator tests cover C ordering and continuation through all combinations of
+      unavailable/failing privileges.
+- [ ] Full JVM suite + `assembleDebug` green in equipped environment.
+
+**Completion criteria:**
+
+- Any combination of unavailable Device Admin, Shizuku, root, and Dhizuku still attempts every
+  applicable backend; no backend requires user interaction during a trigger.
+- Provisioning/setup UI is explicit; dependency/build-stack constraints respected.
+- Tests/build gates pass.
+
+**Evidence:** _None yet._
+
+---
+
+## Milestone D — Trigger, P2P, and remote integration
+
+**Status:** Not started (depends on C).
+
+**Goal:** Route every ingress through the orchestrator and remove mandatory local confirmation and
+server/channel dependencies from recognized commands.
+
+**Files:**
+
+- Local triggers: `Utils.kt` (orchestrator direct call, lock isolated), `trigger/tile/TileService.kt`
+  (availability from backend readiness), optional extracted seam
+  `trigger/shared/TriggerAction.kt`, new trigger test.
+- P2P: `p2p/protocol/RemoteControlManager.kt`, optional pure seam for reset command handling,
+  `p2p/P2PController.kt` (keep paired/auth ingress gate unchanged), `p2p/P2PNetworkFragment.kt`,
+  `p2p/protocol/SettingsSyncManager.kt` and wire models only as needed to keep legacy
+  `remoteResetConfirmationEnabled` inert; new P2P reset handler tests.
+- Remote: `remote/RemoteEngine.kt` (remove `resetSupported` gate, keep direct-boot composition),
+  `remote/domain/RemoteCommandProcessor.kt` (server-independent force reset, local attempt marker
+  and terminal state, best-effort notifications), possibly `RemoteDatabase`/DAO only if existing
+  journal states cannot express terminal local consumed state (no server schema changes).
+- Tests: `RemoteCommandProcessorTest.kt` updates, trigger/P2P tests above.
+
+**Work items:**
+
+- [ ] Local triggers: isolate `lockNow()` so lock failure does not skip wipe/recast; call
+      `ResetExecutor` directly; verify no P2P/remote objects constructed; keep prefs/trigger-bit/
+      `isWipeData`/`safe` gates and recast; tile availability via backend readiness.
+- [ ] P2P: after existing paired/auth gate execute reset immediately; remove mandatory confirmation
+      queue (`_pendingReset`/`confirmRemoteReset`/`declineRemoteReset`); keep legacy confirmation
+      field inert if retained; ACK best-effort after local attempt; map all `ResetResult` variants.
+- [ ] Remote: remove `resetSupported` gate; for `force_reset` recognized in local journal, Debug
+      Mode check → persist `executing` marker (failure prevents call) → call reset once without
+      waiting for server transitions → persist terminal local state; server transitions/events
+      best-effort only; no auto-resume; interrupted/redelivered commands never re-execute; direct
+      boot uses `bootPolicy.debugMode`; other commands unchanged.
+- [ ] Update UI/settings copy/controls that promise mandatory confirmation or Device-Admin-only
+      support; preserve compatibility fields needed by existing wire tests.
+
+**Tests:**
+
+- [ ] Trigger seam: lock exception still runs wipe + recast; disabled/bit-off/no-wipe/unsafe cases;
+      no P2P/remote construction.
+- [ ] P2P handler: paired command executes once with confirmation preference ON; ACK failure/delay
+      irrelevant; debug blocked zero calls; unpaired gate still rejects.
+- [ ] Remote processor: server transitions all failing → reset still called once; Debug Mode ON
+      blocks with zero calls/terminal state; marker write failure → zero calls; best-effort-only
+      persists terminal; interrupted/redelivered never re-execute; direct-boot gate; other
+      command tests unchanged.
+- [ ] Full JVM suite, `assembleDebug`, and web tests green in equipped environment.
+
+**Completion criteria:**
+
+- No local trigger constructs/consults P2P or remote objects.
+- No recognized remote/P2P command requires local confirmation or server round-trip to start; ACK
+  and server notifications never undo or block a local attempt.
+- Every backend failure continues to fallbacks; full test/build/web gates pass.
+
+**Evidence:** _None yet._
+
+---
+
+## Release / follow-up gates (after D)
+
+- [ ] Resolve `OPEN-1` (Debug Mode default on fresh install) in `DECISIONS.md` and implement the
+      chosen behavior with tests before any public release of the orchestrator.
+- [ ] Decide and separately approve the on-device destructive validation matrix (`OPEN-2`).
+- [ ] Update user-facing `README.md` for the orchestrator behavior once implemented.

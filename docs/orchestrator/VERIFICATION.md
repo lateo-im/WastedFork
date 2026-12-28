@@ -1,0 +1,174 @@
+# Verification and Test Gates
+
+All implementation checks in this repository are **non-destructive**. Do not use a real device,
+emulator, ADB, `dpm`, `pm clear`, `settings put`, `sm fstrim`, reboot/recovery, or any wipe API
+while implementing or testing. JVM tests use fakes/failure injection only.
+
+## 1. Environment prerequisites
+
+| Tool | Requirement | Why |
+| --- | --- | --- |
+| JDK | 17 or newer (`JAVA_HOME` set to it) | Gradle 8.14.4, AGP 8.13.2; app source/target is Java 17. Default Java 8 is too old. |
+| Android SDK | Platform 36 + build tools; set `ANDROID_HOME`/`ANDROID_SDK_ROOT` or gitignored `local.properties` | Required for any Gradle Android task. Never commit `local.properties` or SDK paths. |
+| Node.js | >= 20 (audit used v24.20.0) | Web tests and generated dashboard/SQL assets. `NODE_BIN` can override the binary. |
+| pnpm | 12.18.0 (matches `web/packageManager`), or `PNPM_BIN` override | APK asset generation runs `pnpm install --frozen-lockfile` and web build scripts. |
+
+The audit environment lacked an Android SDK (and had Java 8 as default), so Gradle tasks were
+blocked there. A machine or CI runner with the SDK/JDK above is required to prove Android changes.
+
+CI: `.github/workflows/android.yml` runs on pushes/PRs to `mod` (and manual dispatch) with JDK 17,
+Node 24, pnpm 12.18.0, `pnpm test`, `testDebugUnitTest`, and `assembleDebug`.
+`.github/workflows/gradle-wrapper-validation.yml` validates the Gradle wrapper. Treat CI as the
+verification environment when local Android SDK is unavailable; still never claim a task passed
+until the corresponding CI run is green.
+
+## 2. Commands
+
+Run from the repository root unless noted. Use `gradlew.bat` on Windows PowerShell.
+
+```powershell
+# JVM unit tests (non-destructive)
+.\gradlew.bat testDebugUnitTest --no-daemon --console=plain
+
+# Debug APK build
+.\gradlew.bat assembleDebug --no-daemon --console=plain
+
+# Web dashboard tests (no Android SDK needed)
+Set-Location web
+node --test tests/*.test.js
+# or, when pnpm is installed:
+pnpm test
+```
+
+Notes:
+
+- `assembleDebug` runs `generateDashboardTemplate` (requires Node + pnpm + `web` deps) and
+  `generateSetupSql`; generated assets are tracked. After building, run `git status --short`; do not
+  commit incidental generated changes unless the task intentionally changes those sources.
+- A failed/blocked command is never reported as passing. Record the exact command and error.
+- Never use `./gradlew connectedAndroidTest` or invoke app flows on a device for these milestones.
+
+## 3. Baseline results (audit date 2026-12-28)
+
+Audit ran on clean read-only copies of upstream `6a9df0cf35d2c253700b00395205e8908ff21602`:
+
+| Check | Status | Evidence |
+| --- | --- | --- |
+| Web tests (`node --test tests/*.test.js`, Node 24.20.0) | **PASS** | 94 tests, 94 passed, 0 failed, 0 skipped. `pnpm` was not on PATH, so the exact script command was run directly. |
+| `testDebugUnitTest` | **BLOCKED (environment)** | Java 8 default: "Dependency requires at least JVM runtime version 11". With JDK 20: "SDK location not found" (no Android SDK installed). No source/test diagnosis possible. |
+| `assembleDebug` | **BLOCKED (environment)** | Same missing Android SDK; configuration stopped before compilation. |
+| On-device checks | **NOT RUN** | Prohibited during planning/implementation; no devices/emulators/ADB used. |
+
+## 4. Required test coverage by milestone
+
+Use pure JVM JUnit tests with fakes; existing helpers (`InMemorySharedPreferences`,
+`FakeRemoteCommandDao`, etc.) are in `app/src/test/java/me/lucky/wasted/`. New Android-facing
+behaviors must be placed behind small pure seams/ports so tests never need Android framework
+classes or real privileges.
+
+### Milestone A — Orchestrator and native backends
+
+- New `WipeOrchestratorTest` (fake backends + mutable debug provider):
+  - Debug Mode ON or throwing at entry → `DebugBlocked`, zero backend attempts.
+  - Debug Mode becomes ON before a later backend → remaining backends not called, earlier attempts
+    reported.
+  - `NOT_APPLICABLE`, `FAILED`, and thrown exception in a full-reset backend → next full-reset
+    backend then best-effort backends still called in order.
+  - Full-reset `ACCEPTED` → stop sequence, `Initiated`; no best-effort calls after acceptance.
+  - No full reset accepted → every best-effort backend attempted (including after an earlier
+    best-effort failure/exception), manual cleanup last; `BestEffort` when at least one
+    `COMPLETED`.
+  - No full reset and no best-effort completed → `Failed`/`NotSupported` as specified, never
+    `Initiated`.
+  - Backend construction/order assumptions and report contents.
+- Adapt `ResetExecutorTest`:
+  - Keep baseline guarantees: Debug Mode ON/throw → zero calls; failure reported; concurrent
+    duplicate rejected with zero calls on the second executor.
+  - Update to new backend/report API; `Initiated` only from full reset; best-effort distinct.
+- Backend unit tests with fake ports (no DPM/device):
+  - `DeviceOwnerWipeBackend`: ownership without active admin; org-owned profile owner API 34+;
+    API 34+ `wipeDevice` flags including eUICC preference; API 29–33 DO flags; API 24–28 `wipeData(0)`;
+    exception → `FAILED`.
+  - `LegacyAdminWipeBackend`: API < 34 + active admin calls `wipeData(flags)`; API 34+ or inactive
+    admin → `NOT_APPLICABLE`; no file-deletion fallback on API < 34.
+  - `ShizukuWipeBackend`: disconnected/permission missing → `NOT_APPLICABLE` with no shell calls;
+    command failures → `FAILED` / partial reporting without silent success.
+  - `ManualWipeBackend`: external deletion only with storage permission; own data/cache deletion
+    last; per-item errors do not crash.
+- Support/tier tests (fake readiness): no active admin does not force unsupported; tier mapping
+  1–4; readiness never prompts.
+
+### Milestone B — Device Owner provisioning
+
+- New `DeviceOwnerProvisionerTest` (fake shell/binder/status/setup store):
+  - Already Device Owner → no mutations/commands.
+  - Shizuku/permission/shell unavailable → `Failed`, no setup-state writes.
+  - Snapshot read failure → no `user_setup_complete` writes.
+  - Binder success → owned verified by DPM; no shell fallback command.
+  - Binder throws/unsupported → structured `dpm set-device-owner` fallback; final DPM check decides
+    success, not stdout.
+  - CLI failure / owner still false after apparent success → `Failed`, setup state restored.
+  - Snapshot restored on success, failure, and exception (including restore-failure reporting).
+  - Account/profile/package cleanup methods are never called.
+- Structured shell tests: exit code/stdout/stderr captured separately; timeout kills/returns
+  result; no control flow based on `ERROR:`/`EXCEPTION:` text.
+
+### Milestone C — Privilege backends
+
+- `ShizukuWipeBackendTest` via `PrivilegedShell` fake: awaited TRIM, per-package `pm clear`,
+  per-command exit codes, continues after individual failures, timeout handling.
+- `RootWipeBackendTest` via fake root shell/port: non-granted root → `NOT_APPLICABLE` with zero
+  calls/prompts; UID check rejects non-root service; per-operation results; timeout; no forbidden
+  command categories.
+- `DhizukuWipeBackendTest` via fake Dhizuku/DPM port: init failure/permission missing →
+  `NOT_APPLICABLE`, no prompt; binder exception → `FAILED`; API 34+ `wipeDevice(flags)`;
+  API 28–33 `wipeData(flags, reason)`; API 24–27 `wipeData(flags)`; eUICC flag handling.
+- Extend orchestrator tests for the C order: DO → legacy → Dhizuku (full reset), then root →
+  Shizuku → manual; failures/not-applicable continue; accepted full reset stops.
+
+### Milestone D — Trigger, P2P, remote integration
+
+- Trigger seam test (`TriggerActionTest` or equivalent): lock throwing `SecurityException` still
+  calls reset and recast; disabled/trigger-bit-off does nothing; wipe disabled or `safe=false`
+  locks but skips reset; no P2P/remote dependency is constructed.
+- P2P reset handler test: paired command executes exactly once even with confirmation preference
+  ON; ACK failure/delay does not change result; debug blocked → no ACK success claim; unpaired
+  command is still rejected by the existing ingress gate test/seam.
+- `RemoteCommandProcessorTest` updates:
+  - Force reset executes exactly once even when every server transition fails (queued/received
+    and executing/reset_initiated notifications).
+  - Debug Mode ON blocks with zero reset calls and terminal local state despite server failures.
+  - Marker persistence failure → zero reset calls.
+  - Best-effort-only result persists terminal local state and is never retried.
+  - Interrupted `executing` force reset is marked terminal and never executed.
+  - Redelivery/terminal command never executes again.
+  - Direct boot uses `bootPolicy.debugMode` as gate and removes server/support gates.
+  - `resetSupported` no longer gates force reset.
+  - All non-force-reset command tests (`reset_timer`, `lock_now`, debug mode commands, retries)
+    remain passing.
+- Existing JVM suite (`./gradlew testDebugUnitTest`) and web tests (`web`: 94+) stay green;
+  `assembleDebug` succeeds in an equipped environment.
+
+## 5. Milestone completion checklist
+
+Before marking a milestone complete in `ROADMAP.md`:
+
+- [ ] New/updated tests cover success, unsupported, failure, exception, and debug-blocked paths.
+- [ ] `./gradlew testDebugUnitTest --no-daemon --console=plain` passes.
+- [ ] `./gradlew assembleDebug --no-daemon --console=plain` passes in an environment with JDK 17+
+      and Android SDK 36 (CI can provide this if local SDK is unavailable).
+- [ ] Web tests pass if any web/generated asset inputs were touched (run them regardless when
+      possible).
+- [ ] No source/build-stack/dependency changes outside the milestone allowance; no copied code; no
+      destructive operation or device use.
+- [ ] `ROADMAP.md` checkboxes and evidence updated; `DECISIONS.md`/architecture docs updated for
+      any semantic change.
+- [ ] `git diff --stat` reviewed; generated build artifacts/local paths/secrets not staged.
+
+## 6. On-device destructive verification (future, separately approved)
+
+No on-device wipe verification is part of Milestones A–D. When planned, it requires explicit owner
+approval, sacrificial hardware, a documented backup/consent procedure, and a matrix across Android
+7–16 (API 24–36) and privilege combinations (Device Owner, legacy admin, Dhizuku, root, Shizuku,
+manual). Until then, all device-specific confidence comes from fakes/unit tests plus
+`assembleDebug` compilation in CI.
