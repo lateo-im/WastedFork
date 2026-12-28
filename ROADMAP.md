@@ -7,8 +7,8 @@ milestone.
 **Current status (2026-12-28):** baseline published on `lateo-im/WastedFork` (`mod`).
 **Milestone A complete and CI green**; **OPEN-1 resolved** (debug builds default Debug Mode ON /
 wipe blocked, release builds default OFF; unreadable state still fails closed). **Milestone B
-complete** (typed Device Owner provisioning, structured shell result; local JVM tests, debug build,
-and web tests verified). Next: Milestone C, slice 1.
+complete and CI green** (typed Device Owner provisioning, structured shell result; JVM tests,
+debug build, and web tests verified). Next: Milestone C, slice 1.
 
 ## Operating rules
 
@@ -182,6 +182,8 @@ introducing any trigger dependency.
   built; D8 emitted non-fatal Kotlin metadata warnings). Incidental generated asset changes from
   the build were reverted so only Milestone B sources/tests/docs remain.
 - `node --test tests/*.test.js` in `web/` — **PASS** (94/94).
+- GitHub Actions on pushed commit `4dbe033`: [Android CI run 52313080109](https://github.com/lateo-im/WastedFork/actions/runs/52313080109)
+  **PASS** (web tests, `testDebugUnitTest`, `assembleDebug`); wrapper validation run `52313080186` **PASS**.
 
 ---
 
