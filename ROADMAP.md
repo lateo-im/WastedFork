@@ -8,9 +8,9 @@ milestone.
 **Milestone A complete and CI green**; **OPEN-1 resolved** (debug builds default Debug Mode ON /
 wipe blocked, release builds default OFF; unreadable state still fails closed). **Milestone B
 complete and CI green** (typed Device Owner provisioning, structured shell result; JVM tests,
-debug build, and web tests verified). **Milestone C complete locally** (root + Dhizuku backends,
-structured Shizuku backend; JVM tests, debug build, and web tests verified). Next: Milestone D,
-slice 1.
+debug build, and web tests verified). **Milestone C complete and CI green** (root + Dhizuku
+backends, structured Shizuku backend; JVM tests, debug build, and web tests verified). Next:
+Milestone D, slice 1.
 
 ## Operating rules
 
@@ -276,6 +276,9 @@ interactive prompts during wipe.
   built; D8 emitted non-fatal Kotlin metadata warnings). Incidental generated asset changes from
   the build were reverted so only Milestone C sources/tests/docs remain.
 - `node --test tests/*.test.js` in `web/` — **PASS** (94/94).
+- GitHub Actions on pushed commit `f261bef`: [Android CI run 52318040986](https://github.com/lateo-im/WastedFork/actions/runs/52318040986)
+  **PASS** (web tests, `testDebugUnitTest`, `assembleDebug`); wrapper validation run `52318040803`
+  **PASS**.
 
 ---
 
