@@ -1,30 +1,46 @@
-# Wasted (Modded v3.1.0)
+# Wasted (Modded v4.0.0) — WastedFork
 
-> **WastedFork status:** this is the `lateo-im/WastedFork` fork implementing an independent
-> emergency wipe orchestrator (Milestones A–D in [`ROADMAP.md`](ROADMAP.md)). On any recognized
-> trigger Wasted attempts ordered independent backends: full factory reset first (Device Owner /
-> org-owned profile owner, legacy Device Admin on Android 13 and below, Dhizuku), then best-effort
-> root, Shizuku/ADB, and manual cleanup. Unsupported, failing, or throwing backends never block the
-> remaining applicable paths. Debug Mode is the only global suppression gate. Start with
-> [`AGENTS.md`](AGENTS.md) and [`docs/orchestrator/README.md`](docs/orchestrator/README.md).
->
-> **Release 3.1.0 (app-only):** prepared for signing and tester builds; see
-> [`CHANGELOG.md`](CHANGELOG.md) and [`docs/orchestrator/RELEASE.md`](docs/orchestrator/RELEASE.md).
-> Database schema/SQL is unchanged (SQL release 3.0.0, schema 1); no database update is required.
+WastedFork is a fork of [Wasted (Modded)](https://github.com/anonfaded/Wasted) v3.0.0, itself a modded version of the original [Wasted](https://github.com/x13a/Wasted) by [@x13a](https://github.com/x13a). It keeps Wasted's emergency lock-and-wipe features and turns the wipe path into an independent, fallback-safe emergency orchestrator.
 
-**This is a modded version of [Wasted](https://github.com/x13a/Wasted)** — the original open-source emergency lock & factory reset app by [@x13a](https://github.com/x13a).
+**Lineage:** `x13a/Wasted` → `anonfaded/Wasted` (`mod`, v3.0.0, commit `6a9df0c`) → `lateo-im/WastedFork` (`mod`, v4.0.0).
 
-## What's New in This Fork
+> **Release 4.0.0 (app-only):** prepared for signing and tester builds. See [`CHANGELOG.md`](CHANGELOG.md) and [`docs/orchestrator/RELEASE.md`](docs/orchestrator/RELEASE.md). Database schema/SQL is unchanged from upstream (SQL release 3.0.0, schema 1); no database update or dashboard redeploy is required.
 
-- **P2P Network**: Remote factory reset via encrypted local Wi-Fi (TLS on port 9876) with mutual client certificates, pinned peer leaf-certificate hashes, identity-bound messages, and an encrypted peer database. A reset command from a paired and authenticated peer executes immediately without a mandatory local confirmation dialog; the RESET_ACK is best-effort and never gates the wipe.
-- **Android 14+ Device Owner Setup**: Interactive Shizuku-based setup to make Wasted Device Owner for full factory reset capability.
-- **Orchestrated reset backends**: Every local, P2P, and remote trigger routes through `ResetExecutor`. Full-reset backends are attempted first (Device Owner/org-owned profile owner, legacy Device Admin on Android 13 and below, Dhizuku), then all best-effort backends (root, Shizuku/ADB, manual cleanup with own app data last). An unavailable or failing backend never prevents later backends; a full-reset acceptance ends the sequence, and best-effort results are reported separately from a full factory reset.
-- **Debug Mode**: Debug builds start with Debug Mode ON (wipe paths blocked); release builds start with it OFF. An explicit setting always wins, and unreadable/corrupt settings fail closed (ON). While enabled, dangerous commands never execute — they are logged locally, and remote commands are shown as a notification stating they were received but not executed. Disable it locally with a danger confirmation to allow real wipes. For remote `force_reset`, the local encrypted journal is authoritative after recognition: Debug Mode is checked first, an `executing` marker is saved before the destructive call, the reset executes once without waiting for server transitions, and a terminal local state prevents retries or redelivery re-execution.
-- **Biometric App Unlock**: Optional biometric/device-credential prompt when Wasted opens. It is enabled by default and can be turned off under **Settings → Security**. When disabled, Wasted opens without an authentication prompt.
+## Why this fork exists
 
-All original features remain unchanged and fully compatible with Android 7+.
+In an emergency, the worst failure is not an overly aggressive wipe — it is a wipe that silently does not happen because one privilege path is unavailable, a UI dialog is waiting, or a server call failed. WastedFork is built around three rules:
 
-Release notes: [`CHANGELOG.md`](CHANGELOG.md).
+1. **Maximize erasure on a recognized trigger.** Attempt every applicable path, with full factory reset first.
+2. **Never let one path block another.** Unsupported, failing, throwing, or slow backends are isolated; the remaining applicable backends still run.
+3. **Keep triggers independent.** Local triggers never depend on P2P, remote networking, or UI; recognized P2P and remote commands do not wait for local confirmation or a server round-trip. Debug Mode remains the single global fail-closed safety gate.
+
+## What changed from the upstream project, and why
+
+Compared with upstream **Wasted (Modded) v3.0.0** (`anonfaded/Wasted`, `mod` at `6a9df0c`):
+
+| Area | What changed in WastedFork | Why |
+| --- | --- | --- |
+| **Wipe orchestration** | Every local, P2P, and remote trigger goes through one `ResetExecutor` / `WipeOrchestrator`. Full-reset backends are tried in order (Device Owner / org-owned profile owner, legacy Device Admin on Android 13 and below, Dhizuku); if none is accepted, every best-effort backend is tried (root, Shizuku/ADB, manual cleanup with Wasted's own data last). Results distinguish `Initiated` (full factory reset accepted) from `BestEffort`, with per-backend reports and duplicate suppression. | Upstream used one sequential chain that stopped on exceptions and aborted entirely when Device Admin was inactive. WastedFork treats failure of one path as the main danger and keeps every fallback reachable. |
+| **Device Owner provisioning** | Structured Shizuku shell, idempotent ownership check, privileged DPM binder attempt with version-guarded fallback to `dpm set-device-owner`, snapshot/restore of `user_setup_complete`, and authoritative DPM verification. No automatic account/profile/package deletion. | Upstream parsed CLI text with no setup-state restore or final verification. Device Owner is the preferred full-reset path, so provisioning must be reliable and reversible without becoming a trigger dependency. |
+| **Root and Dhizuku backends** | Added a root backend (libsu root service, UID 0 guard, non-prompting readiness, bounded best-effort operations) and a client-only Dhizuku backend (owner-component DPM binder, API-versioned `wipeDevice`/`wipeData`), plus explicit setup actions and status UI. Neither prompts during a wipe. | More independent privilege paths mean more data erased when Device Owner is unavailable. A permission prompt during an emergency trigger would block the wipe. |
+| **Shizuku shell** | Structured results (exit code, stdout, stderr, timeout), argv-safe commands, awaited `sm fstrim`, per-command error tracking, and continuation after individual failures. | Fire-and-forget TRIM and swallowed `pm clear` errors made the upstream path look successful even when nothing happened. |
+| **Local triggers and tile** | Screen lock is isolated from wipe/recast; the Quick Settings tile and protection status reflect any available wipe backend instead of only an active Device Admin. | A lock failure must never skip the wipe, and capability status should not hide usable fallback paths. |
+| **P2P reset command** | From an already paired and authenticated peer, `RESET_COMMAND` executes immediately without a mandatory local confirmation dialog. `RESET_ACK` is best-effort and never gates the wipe; pairing, authentication, and revocation gates are unchanged. | Upstream's optional local confirmation could leave a recognized remote wipe waiting indefinitely. Trust is enforced at the pairing/channel gate, not through an extra fragile dialog. |
+| **Remote `force_reset`** | Once recognized in the local encrypted journal, Debug Mode is checked first, an `executing` marker is persisted before calling reset once, then a terminal state is saved. Server transitions and notifications are best-effort; interrupted, redelivered, or terminal commands are never re-executed; direct boot keeps its Debug Mode gate. | Upstream required successful server transitions before wiping, so a network or server failure could block an already-recognized emergency command. The local journal is the right idempotency authority, and never auto-resuming avoids double wipes. |
+| **Debug Mode defaults** | Debug builds default **ON** (wipe blocked); release builds default **OFF** (armed). Explicit saved settings always win; corrupt or unreadable state fails closed (ON) in every build. Enabling Remote Management locally still forces Debug Mode ON. | Safe developer and tester builds without silently suppressing real emergency use in release. Fail-closed read behavior and existing remote-management safety remain intact. |
+| **Docs, roadmap, CI** | Added `AGENTS.md`, `ROADMAP.md`, and `docs/orchestrator/*` (architecture, baseline audit, decisions, verification, release runbook), plus CI gates for web tests, JVM tests, debug APK, and unsigned release APK. | Work should not depend on chat context: behavior, rationale, tests, and release steps stay in the repository. All implementation tests remain non-destructive. |
+
+**Why a major version bump (4.0.0)?** The wipe path, P2P reset behavior, remote Force Reset semantics, and Debug Mode defaults (especially release builds starting armed) are behavior changes that existing users and testers should review before upgrading. The original Wasted feature set remains available.
+
+### Upgrade notes at a glance
+
+- **Release builds start with Debug Mode OFF** (armed); debug builds start with it ON (blocked). Check the Debug Mode switch after updating if you want wipes blocked.
+- **P2P reset no longer waits for local confirmation** from a paired and authenticated peer.
+- **Remote Force Reset runs from the local journal** without waiting for server transitions; notifications remain best-effort.
+- **The same signing key is required** to update over an existing install; unsigned release artifacts are never for distribution.
+- **Database/SQL and dashboard:** unchanged (SQL release 3.0.0, schema 1); no database update bundle or dashboard redeploy is required.
+
+For the full design and verification details start with [`docs/orchestrator/README.md`](docs/orchestrator/README.md); milestone evidence is in [`ROADMAP.md`](ROADMAP.md), and release mechanics are in [`docs/orchestrator/RELEASE.md`](docs/orchestrator/RELEASE.md). Release notes: [`CHANGELOG.md`](CHANGELOG.md).
 
 ---
 
@@ -169,7 +185,7 @@ signed task fails unless `keystore.properties` and the keystore exist; unsigned 
 named `Wasted-v<version>-unsigned.apk`. Gradle regenerates the dashboard template,
 `supabase/setup.sql`, and the release update bundles from the tracked sources before packaging, so
 the APK never contains stale assets; set `NODE_BIN`/`PNPM_BIN` if Node or pnpm is not on `PATH`.
-Release 3.1.0 signing, publication, and tester-build guidance is in
+Release 4.0.0 signing, publication, and tester-build guidance is in
 [`docs/orchestrator/RELEASE.md`](docs/orchestrator/RELEASE.md).
 Developers can verify the linked database against the migrations with `./gradlew :app:verifyRemoteSchema`
 (requires Supabase CLI, Docker, and `supabase link`).
@@ -180,7 +196,7 @@ migrations and schema version, and the build emits a folder per release
 checksummed manifest, and generated apply instructions. There is no automatic update check; release
 notes name the exact bundle to run after a backup.
 
-WastedFork 3.1.0 is an app-only release: the database schema and SQL release remain 3.0.0 (schema 1),
+WastedFork 4.0.0 is an app-only release: the database schema and SQL release remain 3.0.0 (schema 1),
 so no database update bundle or dashboard redeploy is required.
 
 No CORS setup or build step is needed at the host. Updating the dashboard means uploading the new

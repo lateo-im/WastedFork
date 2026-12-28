@@ -15,7 +15,7 @@ privilege path.
 - Baseline code is upstream Wasted v3.0.0 at commit `6a9df0cf35d2c253700b00395205e8908ff21602`
   (`anonfaded/Wasted`, branch `mod`, tag `v3.0.0`).
 - Implementation status: **Milestones A–D complete and CI green** (commits and evidence in
-  [`ROADMAP.md`](ROADMAP.md)). **Release 3.1.0 is prepared** (`versionCode 45`; signing, tag, and
+  [`ROADMAP.md`](ROADMAP.md)). **Release 4.0.0 is prepared** (`versionCode 45`; signing, tag, and
   publication pending) — see [`docs/orchestrator/RELEASE.md`](docs/orchestrator/RELEASE.md).
   On-device destructive validation remains deferred to testers per
   [`docs/orchestrator/DECISIONS.md`](docs/orchestrator/DECISIONS.md) (D9/OPEN-2).
@@ -148,7 +148,7 @@ Rules (details and contracts in `ARCHITECTURE.md`):
 | `docs/orchestrator/BASELINE.md` | Verified baseline code map, defects, reference concepts, audit results. |
 | `docs/orchestrator/DECISIONS.md` | Settled decisions and open product questions. |
 | `docs/orchestrator/VERIFICATION.md` | Commands, environment, test matrix, definition of done. |
-| `docs/orchestrator/RELEASE.md` | Release 3.1.0 runbook: signing, artifact naming, publication checklist, tester builds. |
+| `docs/orchestrator/RELEASE.md` | Release 4.0.0 runbook: signing, artifact naming, publication checklist, tester builds. |
 | `README.md` | User-facing upstream Wasted guide plus fork-status banner. |
 
 Legacy files (`plan.md`, `HANDOFF.md`, `docs/README.md`, `docs/architecture.md`, `docs/backend/*`,

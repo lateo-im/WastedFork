@@ -53,7 +53,7 @@ Notes:
 - `assembleDebug` / `assembleRelease` run `generateDashboardTemplate` (requires Node + pnpm + `web`
   deps) and `generateSetupSql`; generated assets are tracked. After building, run
   `git status --short`; do not commit incidental generated changes unless the task intentionally
-  changes those sources. Release 3.1.0 is app-only: no generated SQL change belongs to it.
+  changes those sources. Release 4.0.0 is app-only: no generated SQL change belongs to it.
 - A failed/blocked command is never reported as passing. Record the exact command and error.
 - Never use `./gradlew connectedAndroidTest` or invoke app flows on a device for these milestones.
 

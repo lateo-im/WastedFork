@@ -1,8 +1,8 @@
 # Changelog
 
-## WastedFork v3.1.0 - December 28, 2026
+## WastedFork v4.0.0 - December 28, 2026
 
-App-only release: `versionCode` 45, `versionName` 3.1.0. Database schema and SQL release are
+App-only release: `versionCode` 45, `versionName` 4.0.0. Database schema and SQL release are
 unchanged (release 3.0.0, schema version 1): no database update bundle or dashboard redeploy is
 required.
 

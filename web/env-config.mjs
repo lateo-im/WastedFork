@@ -14,7 +14,7 @@ export function dashboardEnv(mode = "development") {
     supabaseUrl: (env.SUPABASE_URL ?? "").trim(),
     supabasePublishableKey: (env.SUPABASE_PUBLISHABLE_KEY ?? "").trim(),
     dashboardUrl: (env.DASHBOARD_URL ?? "").trim(),
-    version: (env.WASTED_VERSION ?? "3.1.0").trim(),
+    version: (env.WASTED_VERSION ?? "4.0.0").trim(),
   };
 }
 

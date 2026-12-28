@@ -11,7 +11,7 @@ needed to continue the work without prior chat context is in this repository.
 4. [`BASELINE.md`](BASELINE.md) — verified audit of upstream v3.0.0 and reference concepts.
 5. [`DECISIONS.md`](DECISIONS.md) — settled decisions and open product questions.
 6. [`VERIFICATION.md`](VERIFICATION.md) — commands, environment, non-destructive test matrix.
-7. [`RELEASE.md`](RELEASE.md) — release 3.1.0 runbook, signing/publish checklist, tester builds.
+7. [`RELEASE.md`](RELEASE.md) — release 4.0.0 runbook, signing/publish checklist, tester builds.
 
 ## Source of truth
 
@@ -31,7 +31,7 @@ needed to continue the work without prior chat context is in this repository.
   (`aa8b45f70610dcd393b8c6b4ed5e9ddb934bc2bc`) and OwnDroid
   (`5f945cc78ca7ce3aaa355a4429429d71c649541f`). Details in [`BASELINE.md`](BASELINE.md).
 - Current status: **Milestones A–D complete and CI green**; OPEN-1 resolved (debug builds default
-  Debug Mode ON, release builds OFF; unreadable state fails closed). **Release 3.1.0 prepared**
+  Debug Mode ON, release builds OFF; unreadable state fails closed). **Release 4.0.0 prepared**
   (`versionCode 45`, app-only: SQL/schema unchanged at 3.0.0/schema 1); signing, tag, and publication
   are pending the release owner — see [`RELEASE.md`](RELEASE.md). On-device destructive validation
   remains deferred to testers (OPEN-2).
