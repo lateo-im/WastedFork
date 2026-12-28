@@ -4,7 +4,7 @@
 [![Latest release](https://img.shields.io/github/v/release/lateo-im/WastedFork?include_prereleases&label=release)](https://github.com/lateo-im/WastedFork/releases)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
 
-**Quick links:** [Releases](https://github.com/lateo-im/WastedFork/releases) · [CI workflow](https://github.com/lateo-im/WastedFork/actions/workflows/android.yml) · [Roadmap](ROADMAP.md) · [Orchestrator docs](docs/orchestrator/README.md) · [Changelog](CHANGELOG.md)
+**Quick links:** [Releases](https://github.com/lateo-im/WastedFork/releases) · [CI workflow](https://github.com/lateo-im/WastedFork/actions/workflows/android.yml) · [Roadmap](ROADMAP.md) · [Orchestrator docs](docs/orchestrator/README.md) · [Changelog](CHANGELOG.md) · [Contributing](#contributing)
 
 WastedFork is a fork of [Wasted (Modded)](https://github.com/anonfaded/Wasted) v3.0.0, itself a modded version of the original [Wasted](https://github.com/x13a/Wasted) by [@x13a](https://github.com/x13a). It keeps Wasted's emergency lock-and-wipe features and turns the wipe path into an independent, fallback-safe emergency orchestrator.
 
@@ -261,6 +261,84 @@ The dashboard uses shadcn-compatible semantic CSS tokens (background, card, prim
      height="51" 
      src="https://badges.crowdin.net/badge/dark/crowdin-on-light@2x.png" 
      alt="Crowdin">](https://crwd.in/me-lucky-wasted)
+
+## Contributing
+
+Contributions are welcome: testing on real devices, clear bug reports, focused pull requests, and
+documentation fixes all help. WastedFork is a safety-critical, GPL-3.0 project, so please read the
+short rules below before opening an issue or pull request.
+
+### Testing on a device (testers)
+
+Device testing is volunteer-driven and happens when testers are available. Destructive on-device
+testing is never required for CI or for a contribution. Pick the build that matches the risk:
+
+- **Debug APK (`Wasted-v<version>-debug.apk`) — use this for non-destructive checks.** Debug builds
+  start with Debug Mode **ON**, so wipe paths are blocked while triggers (tile, shortcut, broadcast,
+  application, lock, USB, PanicKit), lock/recast, UI, Device Owner/Shizuku setup, P2P pairing, and
+  remote sync/command flows can still be exercised. Keep Debug Mode ON. It is a runtime switch that
+  can be disabled with a danger confirmation: the debug build is **not** a hard wipe lock.
+- **Signed release APK (`Wasted-v<version>.apk`) — this build can really wipe.** Release builds
+  start with Debug Mode **OFF** by default. Use it for destructive testing only on sacrificial
+  hardware, with explicit owner consent and a documented test plan; never on a primary device or in
+  CI.
+- **Verify downloads:** install only from the official GitHub Releases page and compare the
+  SHA-256 checksum (and signer certificate fingerprint for release builds) published with the
+  release. The debug APK is signed with the Android debug certificate and cannot update a release
+  install.
+- **Updating:** installing a release APK over an existing Wasted/WastedFork install requires the
+  same signing key; otherwise uninstall first (which removes local app data and
+  ownership/enrollment state as applicable).
+- **What to report:** device model, Android version/API level, app version/build type/APK checksum,
+  privilege setup (Device Owner, Device Admin, Shizuku, root, Dhizuku, manual-only), trigger or flow
+  tested, expected vs actual behavior, and sanitized logs or screenshots. Never include keystores,
+  passwords, enrollment tokens, private keys, account credentials, or personal data.
+- **Useful test matrix:** Android 7–16 (API 24–36); clean install and update with the same signing
+  key; combinations of Device Owner, legacy Device Admin, Dhizuku, root, Shizuku, and manual-only;
+  local triggers, paired P2P reset, remote `force_reset` (including offline/server-error cases),
+  Debug Mode blocking, and Device Owner provisioning/restore.
+
+### Reporting issues and requesting features
+
+- Search existing issues first and open **one issue per bug or feature request**.
+- Bug reports: include the information listed under “What to report” above, plus clear reproduction
+  steps and the affected trigger, backend, or component.
+- Feature requests: describe the problem and use case, and how it interacts with the non-negotiable
+  rules in [`AGENTS.md`](AGENTS.md) (independent fallbacks, trigger independence, Debug Mode,
+  no mandatory local confirmation).
+- **Security-sensitive reports** (wipe bypass, P2P/channel authentication flaw, remote-control
+  auth/RLS flaw, secret exposure): do not open a public issue with exploit details. Use the
+  repository’s private vulnerability reporting under **Security** if available, or contact the
+  maintainer privately first.
+
+### Pull requests
+
+- Read [`AGENTS.md`](AGENTS.md) (operating contract), [`ROADMAP.md`](ROADMAP.md), and the relevant
+  documents in [`docs/orchestrator/`](docs/orchestrator/README.md) before changing behavior. For
+  large or architectural changes, open an issue first so the approach can be agreed.
+- Branch from `mod`, keep each PR focused, and avoid mixing unrelated refactors with behavior
+  changes.
+- Preserve the project invariants: independent backend attempts; honest `Initiated` vs
+  `BestEffort` outcomes; Debug Mode fail-closed reads and build-type defaults; no trigger coupling
+  to P2P/remote/UI and no mandatory local confirmation; no dependency/build-stack upgrades; keep
+  `me.lucky.wasted`, `minSdk 24`, and GPL-3.0. Reference projects are read-only design references:
+  do not copy code from them.
+- Add non-destructive JVM tests with fakes/failure injection when behavior changes. Never add or
+  run real wipe, ADB, DPM, package-clear, TRIM, or device/emulator destructive flows in tests or
+  CI; on-device checks follow the tester guidance above.
+- Run the checks locally when your environment has JDK 17+ and the Android SDK 36 (otherwise rely on
+  CI): `./gradlew testDebugUnitTest --no-daemon --console=plain`,
+  `./gradlew assembleDebug --no-daemon --console=plain`,
+  `./gradlew assembleRelease --no-daemon --console=plain`, and `pnpm test` in `web/`. Full details:
+  [`docs/orchestrator/VERIFICATION.md`](docs/orchestrator/VERIFICATION.md).
+- Update `ROADMAP.md`, `DECISIONS.md`, and the relevant docs when you change behavior or make a
+  decision. Leave version bumps, `CHANGELOG.md` entries, release tags, and generated SQL/release
+  assets to release preparation unless the change is specifically release prep.
+- Never commit `keystore.properties`, keystores, passwords, tokens, local SDK paths, or personal
+  data. Make sure `git status` does not include generated build artifacts or incidental regenerated
+  assets.
+- By submitting a pull request you agree that your contribution is licensed under GPL-3.0. CI must
+  be green before merge.
 
 ## License
 
