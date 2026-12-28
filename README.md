@@ -4,7 +4,7 @@
 [![Latest release](https://img.shields.io/github/v/release/lateo-im/WastedFork?include_prereleases&label=release)](https://github.com/lateo-im/WastedFork/releases)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
 
-**Quick links:** [Releases](https://github.com/lateo-im/WastedFork/releases) · [CI workflow](https://github.com/lateo-im/WastedFork/actions/workflows/android.yml) · [Roadmap](ROADMAP.md) · [Orchestrator docs](docs/orchestrator/README.md) · [Changelog](CHANGELOG.md) · [Contributing](#contributing)
+**Quick links:** [Releases](https://github.com/lateo-im/WastedFork/releases) · [CI workflow](https://github.com/lateo-im/WastedFork/actions/workflows/android.yml) · [Roadmap](ROADMAP.md) · [Orchestrator docs](docs/orchestrator/README.md) · [Changelog](CHANGELOG.md) · [Contributing](#contributing) · [Donate](#supporting-the-project-optional)
 
 WastedFork is a fork of [Wasted (Modded)](https://github.com/anonfaded/Wasted) v3.0.0, itself a modded version of the original [Wasted](https://github.com/x13a/Wasted) by [@x13a](https://github.com/x13a). It keeps Wasted's emergency lock-and-wipe features and turns the wipe path into an independent, fallback-safe emergency orchestrator.
 
@@ -339,6 +339,32 @@ testing is never required for CI or for a contribution. Pick the build that matc
   assets.
 - By submitting a pull request you agree that your contribution is licensed under GPL-3.0. CI must
   be green before merge.
+
+### Supporting the project (optional)
+
+WastedFork is free software and every feature stays available without donations. If you find it
+useful, you can support development through one of the official channels below; these are the only
+donation details published by the project.
+
+**Ko-fi (card/PayPal, one-time or monthly):** <https://ko-fi.com/lateoim>
+
+**Bitcoin (BTC, on-chain):**
+
+```text
+bc1q5an2eshmakhxwwdffgv2380w50lxmqqxws07mt
+```
+
+**Monero (XMR, mainnet):**
+
+```text
+49DGWwud4KCjFCrH1BZm4kW7MfwVLv1HjBfpF5xGATC7LgyoM6Qc2kbgH49nbvL3z2Nhwk7RxGUX35LPDYgQh1EzKwdtgT1
+```
+
+Donations are voluntary gifts, not payment for support, features, or a service level, and are not
+tax-deductible unless stated otherwise. No feature is gated behind a donation. Copy the addresses or
+links directly from this README and be cautious of look-alike accounts or addresses sent via DM.
+Bitcoin transactions are public on-chain; Monero is designed for privacy. Thank you for supporting
+the project!
 
 ## License
 
