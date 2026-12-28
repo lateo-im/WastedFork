@@ -18,8 +18,9 @@ needed to continue the work without prior chat context is in this repository.
 - `plan.md`, `HANDOFF.md`, `docs/README.md`, `docs/architecture.md`, `docs/backend/*`, `supabase/*`
   and the existing `web/` remote dashboard are **legacy upstream artifacts** (Wasted v3.0.0
   Supabase/remote work). Read them only when a task explicitly touches that legacy functionality.
-- The code baseline remains upstream Wasted v3.0.0 (`6a9df0cf35d2c253700b00395205e8908ff21602`).
-  No orchestrator source changes have landed yet; Milestone A is the first implementation step.
+- The upstream code baseline was Wasted v3.0.0 (`6a9df0cf35d2c253700b00395205e8908ff21602`).
+  Orchestrator **Milestones A–D are implemented on `mod`**; commits, CI runs, and verification
+  evidence are recorded in [`../../ROADMAP.md`](../../ROADMAP.md).
 
 ## Quick orientation
 
@@ -28,5 +29,7 @@ needed to continue the work without prior chat context is in this repository.
 - Reference repositories (read-only, no code copying): Déchaîner
   (`aa8b45f70610dcd393b8c6b4ed5e9ddb934bc2bc`) and OwnDroid
   (`5f945cc78ca7ce3aaa355a4429429d71c649541f`). Details in [`BASELINE.md`](BASELINE.md).
-- Current status: Milestone A complete; OPEN-1 resolved (debug builds default Debug Mode ON, release
-  builds OFF). Next action: Milestone B (Device Owner provisioning).
+- Current status: **Milestones A–D complete and CI green**; OPEN-1 resolved (debug builds default
+  Debug Mode ON, release builds OFF; unreadable state fails closed). No open product questions
+  block release preparation; on-device destructive validation remains deferred to testers
+  (OPEN-2).

@@ -14,20 +14,22 @@ privilege path.
 - Device Owner factory reset is the preferred path, but it is not a prerequisite for the others.
 - Baseline code is upstream Wasted v3.0.0 at commit `6a9df0cf35d2c253700b00395205e8908ff21602`
   (`anonfaded/Wasted`, branch `mod`, tag `v3.0.0`).
-- Implementation has **not** started. Active milestone: **A** in [`ROADMAP.md`](ROADMAP.md).
+- Implementation status: **Milestones A–D complete and CI green** (commits and evidence in
+  [`ROADMAP.md`](ROADMAP.md)). On-device destructive validation remains deferred to testers per
+  [`docs/orchestrator/DECISIONS.md`](docs/orchestrator/DECISIONS.md) (D9/OPEN-2).
 
 ## Read order (keep context small)
 
 1. This file.
-2. [`ROADMAP.md`](ROADMAP.md) — active milestone, checkboxes, completion criteria.
-3. [`docs/orchestrator/ARCHITECTURE.md`](docs/orchestrator/ARCHITECTURE.md) — target design and
+2. [`ROADMAP.md`](ROADMAP.md) — milestones, status, evidence, completion criteria.
+3. [`docs/orchestrator/ARCHITECTURE.md`](docs/orchestrator/ARCHITECTURE.md) — implemented design and
    contracts; read before changing behavior or APIs.
 4. [`docs/orchestrator/VERIFICATION.md`](docs/orchestrator/VERIFICATION.md) — environment, commands,
    test rules, baseline results; read before running or adding tests.
 5. [`docs/orchestrator/DECISIONS.md`](docs/orchestrator/DECISIONS.md) — settled decisions and open
    product questions.
-6. [`docs/orchestrator/BASELINE.md`](docs/orchestrator/BASELINE.md) — verified audit of the baseline;
-   read once before Milestone A or when touching baseline internals.
+6. [`docs/orchestrator/BASELINE.md`](docs/orchestrator/BASELINE.md) — verified audit of the upstream
+   baseline; read when touching baseline internals or reviewing provenance.
 
 Do **not** load `plan.md`, `HANDOFF.md`, `docs/backend/*`, `docs/architecture.md`, `docs/README.md`,
 or `supabase/*` unless the task explicitly concerns the legacy v3.0.0 Supabase/dashboard work. They

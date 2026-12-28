@@ -112,8 +112,8 @@ instructions; resolve them explicitly with the project owner.
 
 ## Open questions
 
-No open product questions currently block Milestones A–D. See `Resolved questions log` for the
-Debug Mode default decision; on-device destructive validation remains deferred to testers per D9.
+No open product questions remain. See `Resolved questions log` for the Debug Mode default and
+on-device testing decisions; on-device destructive validation remains deferred to testers per D9.
 
 ## Resolved questions log
 
