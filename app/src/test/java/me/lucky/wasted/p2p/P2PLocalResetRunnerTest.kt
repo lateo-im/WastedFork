@@ -65,8 +65,10 @@ class P2PLocalResetRunnerTest {
             assertTrue(delivered.await(5, TimeUnit.SECONDS))
             runBlocking { withTimeout(5_000) { job.join() } }
 
-            assertEquals("p2p-reset-io", executeThread!!.name)
-            assertEquals("p2p-ui-main", deliverThread!!.name)
+            // Coroutine debug mode appends " @coroutine#N" to the worker thread name; assert the
+            // configured prefix rather than an exact name so the test is stable on CI too.
+            assertTrue(executeThread!!.name.startsWith("p2p-reset-io"))
+            assertTrue(deliverThread!!.name.startsWith("p2p-ui-main"))
             assertEquals("Device reset requested", deliveredMessage)
             scope.cancel()
         } finally {
@@ -108,7 +110,8 @@ class P2PLocalResetRunnerTest {
             assertEquals(1, executed.get())
             assertEquals(0, delivered.get())
             assertTrue(executeThread != null && executeThread !== callerThread)
-            assertEquals("p2p-reset-io", executeThread!!.name)
+            // Coroutine debug mode may append " @coroutine#N" to the worker thread name.
+            assertTrue(executeThread!!.name.startsWith("p2p-reset-io"))
         } finally {
             ioDispatcher.close()
             ioExecutor.shutdownNow()
