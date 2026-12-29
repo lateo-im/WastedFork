@@ -143,13 +143,31 @@ class P2PResetCommandHandler(
                 cleanReason.contains("not executed", ignoreCase = true) ||
                     cleanReason.contains("no destructive work", ignoreCase = true)
                 )
+            val reasonMentionsTimeout =
+                cleanReason?.contains("timed out", ignoreCase = true) == true
+            val hasTimedOutAttempt = attempts.any {
+                it.substringAfterLast(':').trim().equals("timed_out", ignoreCase = true)
+            } || reasonMentionsTimeout
             return when (status) {
                 "confirmed" -> "$deviceName confirmed the reset request"
-                "best_effort" -> "$deviceName completed a best-effort wipe; " +
-                    "full factory reset was not initiated"
-                "partial" -> "$deviceName partially wiped data before Debug Mode blocked " +
-                    "the remaining backends; full factory reset was not initiated" +
-                    cleanReason?.let { " ($it)" }.orEmpty()
+                "best_effort" -> if (hasTimedOutAttempt) {
+                    "$deviceName completed a best-effort wipe; full factory reset was not confirmed " +
+                        "(one or more attempts timed out)"
+                } else {
+                    "$deviceName completed a best-effort wipe; " +
+                        "full factory reset was not initiated"
+                }
+                "partial" -> {
+                    val base = if (hasTimedOutAttempt) {
+                        "$deviceName partially wiped data or an attempt timed out " +
+                            "(possibly destructive) before Debug Mode blocked the remaining " +
+                            "backends; full factory reset was not confirmed"
+                    } else {
+                        "$deviceName partially wiped data before Debug Mode blocked the " +
+                            "remaining backends; full factory reset was not confirmed"
+                    }
+                    base + cleanReason?.let { " ($it)" }.orEmpty()
+                }
                 "debug_blocked" -> {
                     val reasonSuffix = cleanReason
                         ?.takeUnless { reasonHasMisleadingNoWorkClaim }

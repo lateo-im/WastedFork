@@ -19,6 +19,28 @@ data class UnlockReconciliationResult(
 }
 
 /**
+ * Pure UI text helper for the unlock reconciliation warning shown by MainFragment (R-4).
+ * It only claims Debug Mode stays ON when reconciliation actually left it fail-closed ON; other
+ * partial failures (for example only a non-Debug DPS mirror sync failure) use a neutral prompt.
+ */
+object UnlockReconciliationWarning {
+    fun message(result: UnlockReconciliationResult): String? {
+        if (result.success) return null
+        return when {
+            !result.debugModeReconciled && result.debugMode ->
+                "Storage warning: settings were not fully reconciled. Debug Mode stays ON " +
+                    "(fail-closed)."
+            result.debugMode ->
+                "Storage warning: settings were not fully reconciled. Debug Mode is ON; " +
+                    "verify settings."
+            else ->
+                "Storage warning: settings were not fully reconciled. Verify Debug Mode and " +
+                    "settings."
+        }
+    }
+}
+
+/**
  * Single startup/unlock sequence shared by Application, RestartReceiver, and ForegroundService:
  * reconcile Debug Mode, apply any direct-boot snapshot through the fail-closed authority rules,
  * then refresh the DPS mirror. Every failure is returned and logged; Debug Mode stays fail-closed

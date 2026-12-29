@@ -82,15 +82,16 @@ class AnchoredTriggerDispatcher(
 
 /**
  * Service-side execution queue: consumes a registered task exactly once, runs tasks sequentially
- * on [executor], and invokes [onIdle] when the last active task finishes so the host service can
- * stop itself. Framework-free for JVM tests of the dispatcher/service seam.
+ * on [executor], and invokes [onIdle] under the shared state [lock] when the last active task
+ * finishes so the host service can stop itself without racing a concurrent start/submit (R-2).
+ * Framework-free for JVM tests of the dispatcher/service seam.
  */
 class TriggerServiceRunner(
     private val registry: TriggerTaskRegistry,
     private val executor: Executor,
+    private val lock: Any = Any(),
     private val onIdle: () -> Unit,
 ) {
-    private val lock = Any()
     private var active = 0
 
     fun hasActiveTasks(): Boolean = synchronized(lock) { active > 0 }
@@ -103,21 +104,20 @@ class TriggerServiceRunner(
                 try {
                     task()
                 } finally {
-                    val idle = synchronized(lock) {
-                        active--
-                        active == 0
-                    }
-                    if (idle) onIdle()
+                    finishTask()
                 }
             }
         } catch (exc: Throwable) {
-            val idle = synchronized(lock) {
-                active--
-                active == 0
-            }
-            if (idle) onIdle()
+            synchronized(lock) { active-- }
             throw exc
         }
         return true
+    }
+
+    private fun finishTask() {
+        synchronized(lock) {
+            active--
+            if (active == 0) onIdle()
+        }
     }
 }

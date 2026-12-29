@@ -229,9 +229,10 @@ instructions; resolve them explicitly with the project owner.
 No open product questions remain after the post-review owner decisions (2026-12-29). See
 `Resolved questions log` for the Debug Mode defaults, on-device testing program, and review-1
 dispositions (D10–D15). On-device destructive validation remains restricted to approved tester
-hardware per D9/D14. Automated post-review fix batches F1–F16 are complete (2026-12-29);
-F18-corr implements D15; stable promotion of `v4.0.0` remains a project-owner decision after tester
-coverage/sign-off (D9/D14/OPEN-2) and does not change D10–D15.
+hardware per D9/D14. Automated post-review fix batches F1–F16, review-2 F17–F19/F18-corr, and
+review-3 F20-fix are complete (2026-12-29); F18-corr implements D15; the F20 independent
+verification gate remains pending; stable promotion of `v4.0.0` remains a project-owner decision
+after tester coverage/sign-off (D9/D14/OPEN-2) and does not change D10–D15.
 
 ## Resolved questions log
 
@@ -272,3 +273,10 @@ coverage/sign-off (D9/D14/OPEN-2) and does not change D10–D15.
   F18-corr removes `TriggerFlightGate`/`duplicateRejected`; the process-wide `ResetExecutor` lock and
   `WipeAttemptRegistry` remain for genuinely simultaneous orchestrations and overlapping same-backend
   attempts (D14).
+- **Review-3 / F20-fix status (2026-12-29):** the third independent verification review returned
+  NO-GO on `412b0dc` with residual findings R-1–R-5 (see `REVIEWS.md`); F20-fix fixes all five
+  without changing D10–D15 or the release policy. The F20 independent verification gate remains
+  pending; `v4.0.0` remains OUTDATED and no version bump/tag/release was performed. The owner
+  request (2026-12-29) for a future parallel wipe/cancellation feature release is recorded only as
+  a future enhancement in `ROADMAP.md` with design pending and a dedicated review/decision required;
+  it is not a decision and not part of v4.0.1.

@@ -264,6 +264,42 @@ class P2PResetCommandHandlerTest {
     }
 
     @Test
+    fun `partial after timed out full reset never claims full reset was not initiated`() {
+        val report = WipeReport(
+            listOf(
+                WipeAttemptResult(
+                    backendId = "device_owner",
+                    capability = WipeCapability.FULL_RESET,
+                    outcome = WipeOutcome.TIMED_OUT,
+                    message = "Backend timed out after 100 ms; result not accepted or confirmed",
+                ),
+            ),
+        )
+        val message = "Partial wipe attempt: one or more backends timed out and may have " +
+            "performed destructive work before Debug Mode turned ON; remaining backends " +
+            "were blocked and full factory reset was not confirmed."
+        val mapped = P2PResetCommandHandler.mapResult(
+            ResetResult.Partial(message = message, report = report),
+        )
+
+        assertTrue(mapped.success)
+        assertEquals("partial", mapped.ackStatus)
+        assertTrue(mapped.possiblyDestructiveAttempt)
+        val ackMessage = P2PResetCommandHandler.resetAckMessage(
+            status = mapped.ackStatus,
+            deviceName = "Phone B",
+            reason = mapped.ackReason,
+            attempts = mapped.attemptSummaries,
+            possiblyDestructiveAttempt = mapped.possiblyDestructiveAttempt,
+        )!!
+        assertFalse(ackMessage.contains("not initiated", ignoreCase = true))
+        assertFalse(ackMessage.contains("not executed", ignoreCase = true))
+        assertFalse(ackMessage.contains("no destructive work", ignoreCase = true))
+        assertTrue(ackMessage.contains("timed out", ignoreCase = true))
+        assertTrue(ackMessage.contains("not confirmed", ignoreCase = true))
+    }
+
+    @Test
     fun `debug blocked carrying timed out attempt never claims no destructive work`() {
         val report = WipeReport(
             listOf(

@@ -44,8 +44,11 @@ needed to continue the work without prior chat context is in this repository.
   (NEW-02 foreground-service trigger anchor, NEW-03 P2P local reset off-main), F18-corr (D15:
   duplicate local triggers accepted and queued sequentially; NEW-04 reclassified — not a defect) and
   F19 (NEW-06 timeout outcome honesty, NEW-05 outbox chain blocking, remaining NEW-08 tile
-  lifecycle/tests) are complete (2026-12-29, F20 verification pending). Only the F20 verification
-  gate remains pending. The `v4.0.0`
+  lifecycle/tests) are complete (2026-12-29). The third independent verification review (review-3)
+  returned **NO-GO** with residual findings R-1–R-5; **F20-fix** (Recast per-field debounce,
+  trigger-service start/submit/idle-stop serialization, P2P partial timeout ACK wording,
+  reconciliation warning wording, architecture wording) is complete (2026-12-29, F20 independent
+  re-verification pending). The `v4.0.0`
   pre-release is marked **OUTDATED** on GitHub and
   its APKs predate F1–F16; do not use them for testing. A refreshed `v4.0.1` pre-release will
   follow only after F20. Stable promotion remains gated by project-owner approval and tester

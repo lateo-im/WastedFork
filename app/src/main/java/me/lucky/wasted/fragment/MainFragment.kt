@@ -29,6 +29,7 @@ import java.util.*
 import me.lucky.wasted.Application as WastedApp
 import me.lucky.wasted.Preferences
 import me.lucky.wasted.R
+import me.lucky.wasted.UnlockReconciliationWarning
 import me.lucky.wasted.admin.DeviceAdminManager
 import me.lucky.wasted.admin.DeviceOwnerProvisioner
 import me.lucky.wasted.admin.ProvisioningResult
@@ -96,14 +97,12 @@ class MainFragment : Fragment() {
     private fun showUnlockReconciliationWarning() {
         val result = (ctx.applicationContext as? WastedApp)?.lastUnlockReconciliation ?: return
         if (result.success) return
-        val key = result.errors.joinToString("|")
+        val key = "${result.debugModeReconciled}|${result.debugMode}|" +
+            result.errors.joinToString("|")
         if (key == shownUnlockWarning) return
         shownUnlockWarning = key
-        Toast.makeText(
-            ctx,
-            "Storage warning: settings were not fully reconciled. Debug Mode stays ON.",
-            Toast.LENGTH_LONG,
-        ).show()
+        val message = UnlockReconciliationWarning.message(result) ?: return
+        Toast.makeText(ctx, message, Toast.LENGTH_LONG).show()
     }
 
     private fun refreshSecretColor() {

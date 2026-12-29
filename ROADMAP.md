@@ -37,9 +37,17 @@ unlocked storage robustness, NEW-08 storage/test hardening) and F18 (NEW-02 loca
 anchor, NEW-03 P2P local reset off-main) are complete (2026-12-29); NEW-04 was reclassified — not a
 defect — by owner D15, and F18-corr removes the dispatch rejection so duplicate local triggers are
 accepted and queued sequentially. F19 (timeout outcome honesty, outbox chain blocking, tile
-lifecycle/test closure) is complete (2026-12-29); only the F20 verification gate remains pending.
-Stable promotion still requires project-owner approval and tester coverage/sign-off
-(D9/D14/OPEN-2).
+lifecycle/test closure) is complete (2026-12-29).
+
+**Third review (review-3, 2026-12-29):** independent verification review of `204d345` → `412b0dc`
+(`evidence/review-3.md`, local gitignored) returned **NO-GO** with residual findings R-1–R-5:
+R-1 Recast per-field debounce regression (F17), R-2 trigger-service start/submit/idle-stop
+concurrency race (F18/D15), R-3 P2P partial ACK timeout wording residue (F19), R-4 reconciliation
+warning UI wording, R-5 architecture wording. All five are fixed in **F20-fix** (2026-12-29; see
+below). The **F20 verification gate** remains pending until independent re-verification of
+F17–F19 + F20-fix and closure of R-1–R-5; `v4.0.0` remains **OUTDATED**; no version bump, tag, or
+release was performed. Stable promotion still requires project-owner approval and tester
+coverage/sign-off (D9/D14/OPEN-2).
 
 ## Operating rules
 
@@ -970,15 +978,59 @@ OUTDATED.
   [wrapper validation run 52562203996](https://github.com/lateo-im/WastedFork/actions/runs/52562203996)
   succeeded.
 
-### F20 — Review-2 verification gate and v4.0.1 readiness (NEW-01–NEW-08)
+### F20-fix — Review-3 residual fixes (R-1–R-5)
 
-- [ ] Run an independent focused verification review of F17–F19 against `evidence/review-2.md`;
-      triage any residual/new finding; all blockers and regressions closed or explicitly accepted by
-      the owner and recorded in REVIEWS/DECISIONS.
+**Status:** Complete (2026-12-29); F20 independent re-verification pending. `v4.0.0` remains a
+pre-release marked OUTDATED; no version bump, tag, or release.
+
+- [x] **R-1 (Recast debounce):** replace the single pending text-write runnable with per-field
+      pending writes so editing one Recast field within 250 ms cannot cancel another field's
+      write; preserve flush on `onPause`/`onDestroyView` and synchronous DPS write-through; extract
+      a pure JVM-testable helper and test two fields edited <250 ms persisted in order, flush on
+      pause/destroy, and DPS write-through freshness.
+- [x] **R-2 (TriggerExecutionService race):** serialize start-id registration, `runner.submit`,
+      and idle `stopSelf` with one lock shared by the service lifecycle and runner so the service
+      cannot stop/remove foreground while a second queued trigger (D15) is starting or active;
+      handle `runner.submit` failure; preserve D15 (duplicates accepted/queued, no rejection/
+      coalescing, no `TriggerFlightGate`) and the foreground anchor. Add JVM lifecycle/boundary
+      tests and update the tester double-trigger gate for the first-finish/second-start boundary.
+- [x] **R-3 (P2P partial ACK wording):** when a full-reset attempt is `TIMED_OUT`, never claim
+      "full factory reset was not initiated"; use "not confirmed"/timeout-safe wording coherent
+      with `WipeOrchestrator` and remote outcomes. Add a `Partial` + full-reset `TIMED_OUT` ACK
+      mapping test asserting no "not initiated"/"not executed"/"no destructive work" and presence
+      of "timed out"/"not confirmed".
+- [x] **R-4 (reconciliation warning UI):** differentiate the `MainFragment` reconciliation warning
+      by result Debug Mode state/failure type (or neutral wording) so it never says "Debug Mode
+      stays ON" when that is not true; add a pure helper/test plus static wiring guard.
+- [x] **R-5 (architecture wording):** replace `ARCHITECTURE.md` "ignored/rejected" with "ignored
+      (disabled/bit off) or dispatch failed"; review related docs/tests for other residual D15/
+      F18-corr rejection wording.
+- Evidence (2026-12-29): `KeyedTextWriteDebouncer` + `RecastFragment` per-field wiring;
+  `TriggerServiceRunner` shared-lock idle callback + `TriggerServiceLifecycle` (service delegates,
+  submits failures handled under lock); `P2PResetCommandHandler` partial/best-effort timeout
+  wording; `UnlockReconciliationWarning` helper + `MainFragment` wiring; ARCHITECTURE wording
+  updated. New/extended tests: `RecastTextWriteDebounceTest` (5), `TriggerExecutionAnchorTest`
+  (+5 lifecycle/boundary/failure/unknown-start tests, static guard updated),
+  `P2PResetCommandHandlerTest` (+1 full-reset timeout partial ACK),
+  `UnlockReconciliationTest` (+2 warning helper/static guard); 499 JVM tests (54 suites), 0
+  failures/errors/skips, `assembleDebug`, unsigned `assembleRelease`, and 94 web tests passed
+  locally; generated assets inspected and restored. Non-destructive only; device/tester gates
+  remain per `TESTER_GUIDE.md` (D9/D14/OPEN-2). Commit/CI evidence is recorded in the follow-up
+  verification docs commit after push (see `REVIEWS.md`/`VERIFICATION.md`).
+
+### F20 — Review-2/review-3 verification gate and v4.0.1 readiness (NEW-01–NEW-08, R-1–R-5)
+
+**Status:** Pending independent re-verification (F17–F19 and F20-fix are complete). `v4.0.0`
+remains a pre-release marked OUTDATED; no version bump, tag, or release.
+
+- [ ] Run an independent focused verification review of F17–F19 + F20-fix against
+      `evidence/review-2.md` and `evidence/review-3.md`; triage any residual/new finding; all
+      blockers, regressions, and residual findings R-1–R-5 closed or explicitly accepted by the
+      owner and recorded in REVIEWS/DECISIONS.
 - [ ] Verify alignment with D15/F18-corr: duplicate local triggers are accepted and queued
       sequentially with no `TriggerFlightGate`/`duplicateRejected`, while the process-wide
       `ResetExecutor` lock and `WipeAttemptRegistry` remain for genuinely simultaneous or
-      overlapping orchestration.
+      overlapping orchestration; verify the R-2 serialized service lifecycle and FGS anchor.
 - [ ] Confirm full gates green (web, JVM, debug APK, unsigned release APK, CI + wrapper validation)
       and update REVIEWS/ROADMAP before version bump. Only after F20 prepare `v4.0.1` (versionCode 46),
       update CHANGELOG/README/RELEASE, sign with the local keystore, verify, tag, and publish a new
@@ -987,6 +1039,24 @@ OUTDATED.
 
 ## Future enhancements (not pre-stable gates)
 
+- **Parallel wipe/cancellation attempts (future feature release; owner request 2026-12-29, not
+  v4.0.1):** design and implement a future version (not `v4.0.1`; for example a later feature
+  release such as 4.1.0/5.0.0, version to be decided) that launches wipe/deletion attempts in
+  parallel to stay faithful to the "maximize erasure" mission. Design is pending and requires a
+  dedicated review/owner decision before implementation; do not implement now. Constraints to
+  preserve when designing:
+  - Debug Mode is the global gate and is re-read before every backend attempt (ON/corrupt/
+    unreadable blocks remaining backends with zero calls at that boundary).
+  - Outcome honesty: `Initiated` only when a full-reset backend returns `ACCEPTED`; timeouts are
+    never accepted/confirmed; an eventual late reset after a timeout is possible but must not be
+    declared.
+  - `ManualWipeBackend` (deleting the app's own data/cache) stays the last phase after a join/
+    barrier of all other workers, so the process is not killed while other backends still work.
+  - Bounded executor/worker pool and overall budget; no unbounded threads.
+  - Preserve the foreground-service process anchor, deterministic report ordered by backend, D15
+    duplicate local triggers accepted/queued, and D13 direct-boot behavior unchanged.
+  - Add JVM concurrency/failure-injection tests and a tester gate for contention across
+    DPM/Shizuku/root/storage backends.
 - **Guided/automated Device Owner setup prerequisites (D12):** optional explicit UI automation or
   guided handling of accounts/managed profiles using setup-only helpers; must remain explicit,
   confirmed, decoupled from triggers/wipe, and free of copied reference code. Déchaîner's audited

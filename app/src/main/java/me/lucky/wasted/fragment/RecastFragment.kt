@@ -12,13 +12,19 @@ import androidx.fragment.app.Fragment
 
 import me.lucky.wasted.Preferences
 import me.lucky.wasted.databinding.FragmentRecastBinding
+import me.lucky.wasted.settings.KeyedTextWriteDebouncer
 import me.lucky.wasted.settings.LocalSettingsApplier
 
 class RecastFragment : Fragment() {
     companion object {
-        // Coalesce rapid text edits; each flushed write is still a synchronous write-through to
-        // both stores so the DPS mirror stays fresh before returning (D10).
+        // Coalesce rapid text edits per field so editing one field cannot cancel another field's
+        // pending write; each flushed write is still a synchronous write-through to both stores so
+        // the DPS mirror stays fresh before returning (D10, R-1).
         private const val TEXT_WRITE_DEBOUNCE_MS = 250L
+        private const val KEY_ACTION = "action"
+        private const val KEY_RECEIVER = "receiver"
+        private const val KEY_EXTRA_KEY = "extraKey"
+        private const val KEY_EXTRA_VALUE = "extraValue"
     }
 
     private lateinit var binding: FragmentRecastBinding
@@ -26,7 +32,11 @@ class RecastFragment : Fragment() {
     private lateinit var prefs: Preferences
     private val applier by lazy { LocalSettingsApplier.create(ctx) }
     private val writeHandler = Handler(Looper.getMainLooper())
-    private var pendingTextWrite: Runnable? = null
+    private val textWriteDebouncer = KeyedTextWriteDebouncer(
+        debounceMs = TEXT_WRITE_DEBOUNCE_MS,
+        postDelayed = { runnable, delayMs -> writeHandler.postDelayed(runnable, delayMs) },
+        removeCallbacks = { runnable -> writeHandler.removeCallbacks(runnable) },
+    )
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -68,36 +78,24 @@ class RecastFragment : Fragment() {
         }
         action.editText?.doAfterTextChanged {
             val value = it?.toString() ?: return@doAfterTextChanged
-            scheduleTextWrite { applier.setRecastAction(value) }
+            scheduleTextWrite(KEY_ACTION) { applier.setRecastAction(value) }
         }
         receiver.editText?.doAfterTextChanged {
             val value = it?.toString() ?: return@doAfterTextChanged
-            scheduleTextWrite { applier.setRecastReceiver(value) }
+            scheduleTextWrite(KEY_RECEIVER) { applier.setRecastReceiver(value) }
         }
         extraKey.editText?.doAfterTextChanged {
             val value = it?.toString() ?: return@doAfterTextChanged
-            scheduleTextWrite { applier.setRecastExtraKey(value) }
+            scheduleTextWrite(KEY_EXTRA_KEY) { applier.setRecastExtraKey(value) }
         }
         extraValue.editText?.doAfterTextChanged {
             val value = it?.toString() ?: return@doAfterTextChanged
-            scheduleTextWrite { applier.setRecastExtraValue(value) }
+            scheduleTextWrite(KEY_EXTRA_VALUE) { applier.setRecastExtraValue(value) }
         }
     }
 
-    private fun scheduleTextWrite(action: () -> Unit) {
-        pendingTextWrite?.let(writeHandler::removeCallbacks)
-        val runnable = Runnable {
-            pendingTextWrite = null
-            action()
-        }
-        pendingTextWrite = runnable
-        writeHandler.postDelayed(runnable, TEXT_WRITE_DEBOUNCE_MS)
-    }
+    private fun scheduleTextWrite(key: String, action: () -> Unit) =
+        textWriteDebouncer.schedule(key, action)
 
-    private fun flushPendingTextWrite() {
-        val pending = pendingTextWrite ?: return
-        writeHandler.removeCallbacks(pending)
-        pendingTextWrite = null
-        pending.run()
-    }
+    private fun flushPendingTextWrite() = textWriteDebouncer.flushAll()
 }

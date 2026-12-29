@@ -5,6 +5,8 @@ import me.lucky.wasted.testing.InMemorySharedPreferences
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -223,6 +225,69 @@ class UnlockReconciliationTest {
         assertTrue(prefs.isDebugMode)
         assertEquals(true, DebugModePolicy.read(credential, marker).stored)
         assertEquals(true, DebugModePolicy.read(mirror, marker).stored)
+    }
+
+    @Test
+    fun `unlock reconciliation warning only claims debug mode stays on when fail closed`() {
+        val success = UnlockReconciliationResult(
+            debugModeReconciled = true,
+            debugMode = false,
+            directBootSnapshotApplied = true,
+            mirrorSynced = true,
+        )
+        assertNull(UnlockReconciliationWarning.message(success))
+
+        val syncFailureDebugOff = UnlockReconciliationResult(
+            debugModeReconciled = true,
+            debugMode = false,
+            directBootSnapshotApplied = true,
+            mirrorSynced = false,
+            errors = listOf("DPS mirror sync reported failure"),
+        )
+        val neutral = UnlockReconciliationWarning.message(syncFailureDebugOff)
+        assertNotNull(neutral)
+        assertTrue(neutral!!.contains("not fully reconciled", ignoreCase = true))
+        assertFalse(neutral.contains("Debug Mode stays ON", ignoreCase = true))
+        assertTrue(neutral.contains("Debug Mode", ignoreCase = true))
+
+        val syncFailureDebugOn = UnlockReconciliationResult(
+            debugModeReconciled = true,
+            debugMode = true,
+            directBootSnapshotApplied = true,
+            mirrorSynced = false,
+            errors = listOf("DPS mirror sync reported failure"),
+        )
+        val onMessage = UnlockReconciliationWarning.message(syncFailureDebugOn)
+        assertNotNull(onMessage)
+        assertFalse(onMessage!!.contains("stays ON", ignoreCase = true))
+        assertTrue(onMessage.contains("Debug Mode is ON", ignoreCase = true))
+
+        val failClosed = UnlockReconciliationResult(
+            debugModeReconciled = false,
+            debugMode = true,
+            directBootSnapshotApplied = true,
+            mirrorSynced = true,
+            errors = listOf("Debug Mode reconciliation failed"),
+        )
+        val failMessage = UnlockReconciliationWarning.message(failClosed)
+        assertNotNull(failMessage)
+        assertTrue(failMessage!!.contains("Debug Mode stays ON", ignoreCase = true))
+        assertTrue(failMessage.contains("fail-closed", ignoreCase = true))
+    }
+
+    @Test
+    fun `main fragment uses the differentiated reconciliation warning helper`() {
+        val repoRoot = generateSequence(java.io.File("").absoluteFile) { it.parentFile }
+            .firstOrNull {
+                java.io.File(it, "app/src/main/java/me/lucky/wasted").isDirectory
+            }
+            ?: error("Could not locate repository root from ${java.io.File("").absolutePath}")
+        val source = java.io.File(
+            repoRoot,
+            "app/src/main/java/me/lucky/wasted/fragment/MainFragment.kt",
+        ).readText()
+        assertTrue(source.contains("UnlockReconciliationWarning.message(result)"))
+        assertFalse(source.contains("Debug Mode stays ON"))
     }
 
     @Test

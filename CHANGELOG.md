@@ -1,15 +1,53 @@
 # Changelog
 
-## Unreleased — second review fixes pending (December 29, 2026)
+## Unreleased — second/third review fixes pending (December 29, 2026)
 
 No app version, package, dependency, build-stack, or release artifact change yet. The second
 independent delta review of `v4.0.0..204d345` (`evidence/review-2.md`, local) returned **NO-GO** for
 freezing v4.0.1: two High blockers (NEW-01 startup Debug Mode reconciliation, NEW-02 local trigger
 process anchoring) and regressions NEW-03–NEW-08 required fix batches **F17–F19** and the **F20**
-verification gate. F17–F19 (including F18-corr/D15) are complete; the **F20** verification gate
-remains pending. The published `v4.0.0` pre-release is marked **OUTDATED** (its binaries predate
-F1–F16) and must not be used for testing; a refreshed `v4.0.1` pre-release will follow after F20.
-Details: [`docs/orchestrator/REVIEWS.md`](docs/orchestrator/REVIEWS.md) and `ROADMAP.md`.
+verification gate. F17–F19 (including F18-corr/D15) are complete. The third independent verification
+review of `204d345..412b0dc` (`evidence/review-3.md`, local) returned **NO-GO** with residual
+findings R-1–R-5, all fixed in **F20-fix**. The **F20** independent verification gate remains
+pending. The published `v4.0.0` pre-release is marked **OUTDATED** (its binaries predate F1–F16) and
+must not be used for testing; a refreshed `v4.0.1` pre-release will follow after F20. Details:
+[`docs/orchestrator/REVIEWS.md`](docs/orchestrator/REVIEWS.md) and `ROADMAP.md`.
+
+## Unreleased — review-3 fix batch F20-fix (December 29, 2026)
+
+No app version, package, dependency, build-stack, or release artifact change; `v4.0.0` remains a
+pre-release marked **OUTDATED**. F20-fix addresses the residual findings R-1–R-5 from the third
+independent review (review-3) of the F17–F19 delta. F20 independent re-verification remains
+pending.
+
+- **R-1 (Recast debounce regression):** extracted pure `KeyedTextWriteDebouncer` with per-field
+  pending writes, ordered flush-all, and stale-callback guard. `RecastFragment` now uses distinct
+  keys for action/receiver/extraKey/extraValue so editing one field within 250 ms no longer cancels
+  another field's write; flush on `onPause`/`onDestroyView` persists every pending field in order,
+  and each actual write remains a synchronous DPS write-through.
+- **R-2 (trigger-service anchor race):** `TriggerServiceRunner` now accepts a shared state lock and
+  invokes its idle callback under that lock; new pure `TriggerServiceLifecycle` serializes start-id
+  registration, task submission, and idle `stopSelf` with the same lock. A second queued trigger
+  (D15) can no longer be left with the service stopped/removed from foreground while it is starting
+  or active; failed `runner.submit` reports the error and stops only when idle. The foreground
+  anchor and D15 accept/queue behavior are unchanged.
+- **R-3 (P2P ACK timeout wording):** `P2PResetCommandHandler.resetAckMessage` now uses "full factory
+  reset was not confirmed" (and names timed-out possibly-destructive attempts) for `partial` and
+  timeout `best_effort` ACKs instead of claiming "full factory reset was not initiated"; never
+  "not initiated"/"not executed"/"no destructive work" after a timeout.
+- **R-4 (reconciliation warning wording):** added pure `UnlockReconciliationWarning.message`;
+  `MainFragment` now shows fail-closed "Debug Mode stays ON" only when that is actually the
+  resulting state, and differentiated/neutral wording for other reconciliation failures.
+- **R-5 (architecture wording):** updated `ARCHITECTURE.md` from "ignored/rejected" to "ignored
+  (disabled/bit off) or dispatch failed" and aligned related D15/F18-corr/R-1–R-4 contract text.
+- **Tests/docs:** new `RecastTextWriteDebounceTest` (5), `TriggerExecutionAnchorTest` +5
+  lifecycle/boundary/submit-failure/unknown-start tests (static guard updated),
+  `P2PResetCommandHandlerTest` +1 full-reset timeout partial ACK, `UnlockReconciliationTest` +2
+  warning helper/static guard; 499 JVM tests total across 54 suites; `TESTER_GUIDE.md` adds the
+  first-finish/second-start duplicate-trigger boundary check. Local gates: `testDebugUnitTest`
+  499/499, `assembleDebug`, unsigned `assembleRelease`, web tests 94/94; generated assets inspected
+  and restored. Commit/CI evidence recorded after push. Non-destructive only; F20 independent
+  re-verification pending.
 
 ## Unreleased — review-2 fix batch F19 (December 29, 2026)
 

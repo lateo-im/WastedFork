@@ -27,8 +27,9 @@ Owner decisions D10–D15 in [`DECISIONS.md`](DECISIONS.md) define the current p
   authoritative store is a future hardening candidate only after tester validation. Non-Debug
   writes verify commit results and read-back on both stores; a mirror write failure is logged and
   surfaced through the `Preferences` failure hook instead of silently leaving stale direct-boot
-  values. High-frequency text edits (Recast fields) are coalesced with a short debounce and
-  flushed on pause/destroy while each actual write remains a synchronous write-through.
+  values. High-frequency text edits (Recast fields) are coalesced per field with a short debounce
+  (per-field pending writes, so editing one field cannot cancel another field's write) and flushed
+  on pause/destroy while each actual write remains a synchronous write-through (R-1).
 - **Debug Mode (D11):** upstream Wasted feature retained as the single global suppression gate.
   ON or corrupt/unreadable state means zero destructive calls, re-read at boundaries; unset defaults
   to debug builds ON and release builds OFF; explicit stored value wins; Remote Management enable
@@ -44,7 +45,9 @@ Owner decisions D10–D15 in [`DECISIONS.md`](DECISIONS.md) define the current p
   authoritative over a valid explicit credential value (so direct-boot `debug_mode_on` and
   `debug_mode_off` survive unlock), while corrupt, wrong-type, initialized-empty, or unreadable
   state in either store fails closed ON and is never overwritten with `false` from the other
-  store. Failed reconciliation outcomes are returned/logged by callers and exposed for UI warning.
+  store. Failed reconciliation outcomes are returned/logged by callers and exposed for a
+  differentiated UI warning (it never claims Debug Mode stays ON unless fail-closed ON is the
+  effective state; other partial failures use a neutral prompt, R-4).
   When the credential store throws on unlocked non-Debug reads, getters fall back to the fresh DPS
   mirror; Debug Mode stays fail-closed ON, trigger parameter read failures become controlled
   fail-closed parameters routed through the Debug Mode gate, and `Application.initializeAfterUnlock`
@@ -68,6 +71,10 @@ Owner decisions D10–D15 in [`DECISIONS.md`](DECISIONS.md) define the current p
   (D15): a second local trigger while one is active is accepted and queued on the foreground or
   fallback single-thread anchor, then runs its own complete lock/reset/recast sequence after the
   first (two sequential attempts; a double wipe is acceptable and preferable to a missed wipe).
+  Service start-id registration, task submission, and idle `stopSelf` are serialized under one
+  lock shared with the service runner, so the service cannot stop/remove foreground with the newest
+  start id while a queued second trigger is starting or active; a failed task submission is
+  reported and stops the service only when no task remains active (R-2).
   `WipeOrchestrator` enforces a per-backend timeout/watchdog and an overall best-effort budget,
   continues after a hung backend, reports timed-out attempts honestly as `TIMED_OUT` (never
   accepted/confirmed), and keeps the process-wide in-flight registry so a still-running timed-out
@@ -256,6 +263,8 @@ Additional requirements:
   foreground service keeps the process important for the whole budget. Activities start the anchor
   and then finish. If the platform refuses the foreground start, the task is removed from the
   registry and handed once to `BackgroundTriggerDispatcher` as a best-effort fallback.
+  Start-id registration, task submission, and idle `stopSelf` are serialized with one lock shared
+  with the runner, so the foreground anchor remains active for a second queued trigger (R-2).
   Recognized duplicate local triggers are accepted and queued, never rejected/coalesced at dispatch
   (D15/F18-corr): a second local trigger is handed off promptly and its task runs its own complete
   lock/reset/recast sequence on the single-thread anchor after the first finishes. Gates, lock
@@ -477,16 +486,19 @@ All local triggers converge on `Utils.fire(trigger, safe)`:
   calls `startForeground` at the start of `onStartCommand` before consuming the single registered
   task (`TriggerTaskRegistry`/`TriggerServiceRunner`), and contains no P2P/remote/UI dependency.
   Broadcast/USB receivers complete `goAsync()` and `LockJobService` completes `jobFinished` via the
-  `onHandoff` callback as soon as the service start/handoff is requested (or the trigger is
-  ignored/rejected), not after the multi-minute budget; Activity triggers start the anchor and then
-  `finishAndRemoveTask()`. If the platform refuses the foreground start, `AnchoredTriggerDispatcher`
-  removes the registry entry and hands the task once to `BackgroundTriggerDispatcher` as a
-  best-effort fallback. Recognized duplicate local triggers are accepted and queued sequentially
-  (D15/F18-corr): a second local trigger while one is active completes its handoff promptly and is
-  queued on the single-thread anchor to run its own complete lock/reset/recast sequence after the
-  first; it is never rejected or coalesced. Local triggers preserve gates, lock isolation, recast,
-  and no P2P/remote object construction. The synchronous `TriggerAction.execute` seam remains
-  available for pure tests.
+  `onHandoff` callback as soon as the service start/handoff is requested (or the trigger is ignored
+  (disabled/bit off) or dispatch failed), not after the multi-minute budget; Activity triggers start
+  the anchor and then `finishAndRemoveTask()`. If the platform refuses the foreground start,
+  `AnchoredTriggerDispatcher` removes the registry entry and hands the task once to
+  `BackgroundTriggerDispatcher` as a best-effort fallback. Recognized duplicate local triggers are
+  accepted and queued sequentially (D15/F18-corr): a second local trigger while one is active
+  completes its handoff promptly and is queued on the single-thread anchor to run its own complete
+  lock/reset/recast sequence after the first; it is never rejected or coalesced. Service start-id
+  registration, task submission, and idle `stopSelf` are serialized under one lock shared with the
+  runner, so a second queued trigger keeps the foreground anchor until its task finishes and a
+  failed submission is handled without leaking the foreground service (R-2). Local triggers preserve
+  gates, lock isolation, recast, and no P2P/remote object construction. The synchronous
+  `TriggerAction.execute` seam remains available for pure tests.
 - `TileService`: tile availability reflects `prefs.isEnabled` and available wipe capability (any
   backend ready), not only `admin.isActive()`. The availability snapshot is loaded off the main
   thread through the shared `WipeStatusRefresh`/`WipeStatusProvider` path; its lifecycle is driven
@@ -520,9 +532,11 @@ All local triggers converge on `Utils.fire(trigger, safe)`:
   (F19), so a `debug_blocked` ACK with earlier timed-out/possibly destructive attempts never claims
   "no destructive work was executed"/"not executed". A defensive `DebugBlocked` result whose report
   contains a timed-out/completed attempt maps to an honest `partial` ACK instead of
-  `debug_blocked`. The ACK receiver maps every status (`confirmed`, `best_effort`, `partial`,
-  `debug_blocked`, `declined`, `failed`) to visible UI feedback, including `debug_blocked`
-  (LOW-05).
+  `debug_blocked`. The `partial` ACK wording says the full factory reset was not confirmed (never
+  "not initiated") when a full-reset attempt timed out and may have been initiated late, matching
+  the orchestrator/remote timeout wording (R-3). The ACK receiver maps every status (`confirmed`,
+  `best_effort`, `partial`, `debug_blocked`, `declined`, `failed`) to visible UI feedback, including
+  `debug_blocked` (LOW-05).
 - Send `RESET_ACK` after the local attempt as best-effort; a failed/slow/absent ACK must not change
   the local result or delay the next trigger. Extract a pure/testable handler seam (e.g.
   `P2PResetCommandHandler`) taking execute + ack callbacks so JVM tests can assert single execution

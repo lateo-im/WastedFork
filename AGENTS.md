@@ -36,7 +36,11 @@ privilege path.
   complete (2026-12-29); NEW-04 was reclassified — not a defect — by owner D15, and F18-corr
   removes the dispatch rejection (duplicate local triggers are accepted and queued sequentially).
   F19 (timeout outcome honesty, outbox chain blocking, tile lifecycle/test closure) is complete
-  (2026-12-29); the F20 verification gate remains pending. The GitHub
+  (2026-12-29). The third independent verification review (review-3) returned **NO-GO** with
+  residual findings R-1–R-5; **F20-fix** (Recast per-field debounce, trigger-service
+  start/submit/idle-stop serialization, P2P partial timeout ACK wording, reconciliation warning
+  wording, architecture wording) is complete (2026-12-29), and the F20 verification gate remains
+  pending independent re-verification of F17–F19 + F20-fix and closure of R-1–R-5. The GitHub
   `v4.0.0` pre-release is marked **OUTDATED** (binaries predate F1–F16); do not use it for testing
   or installation. Do not bump/sign/publish v4.0.1 or promote stable until F20 and owner/tester
   sign-off (D9/D14/OPEN-2).

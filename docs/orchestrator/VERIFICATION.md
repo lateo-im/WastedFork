@@ -225,6 +225,22 @@ device, emulator, ADB, or destructive operation used. Commands were run from the
 | GitHub Actions wrapper validation on commit `0d89bc4` ([run `52562203996`](https://github.com/lateo-im/WastedFork/actions/runs/52562203996)) | **PASS** | Gradle wrapper validation succeeded. |
 | On-device checks | **NOT RUN** | Prohibited during implementation; device/tester checks remain approved gates (`TESTER_GUIDE.md`, D9/D14/OPEN-2). |
 
+## 3.11 Post-review F20-fix local verification (2026-12-29)
+
+Equipped local environment: portable JDK 17, Android SDK platform 36, Node 24, pnpm 12.18.0; no
+device, emulator, ADB, or destructive operation used. Commands were run from the repository root
+(web tests from `web/`).
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| `.\gradlew.bat testDebugUnitTest --no-daemon --console=plain` | **PASS** | 499 tests, 0 failures/errors/skips (54 suites), including review-3 residual fixes: `RecastTextWriteDebounceTest` (5: two-field order, same-field coalescing, pause/destroy flush, locked DPS write-through, static wiring guard), `TriggerExecutionAnchorTest` (+5 lifecycle/boundary/submit-failure/unknown-start tests; static guard updated), `P2PResetCommandHandlerTest` (+1 full-reset `TIMED_OUT` partial ACK wording), `UnlockReconciliationTest` (+2 warning helper/static guard); existing F1–F19/F18-corr and all orchestration/trigger/P2P/remote/provisioning/manual-wipe tests remained green. |
+| `.\gradlew.bat assembleDebug --no-daemon --console=plain` | **PASS** | Debug APK assembled; generated assets inspected and restored because they were incidental line-ending/hash churn only. |
+| `.\gradlew.bat assembleRelease --no-daemon --console=plain` | **PASS** | Unsigned release APK assembled for verification only (not published). |
+| `node --test tests/*.test.js` (`web/`) | **PASS** | 94 tests, 94 passed, 0 failed, 0 skipped. |
+| GitHub Actions Android CI | **RECORDED AFTER PUSH** | Run ID/URL recorded in the follow-up verification docs commit after push. |
+| GitHub Actions wrapper validation | **RECORDED AFTER PUSH** | Run ID/URL recorded in the follow-up verification docs commit after push. |
+| On-device checks | **NOT RUN** | Prohibited during implementation; device/tester gates remain approved gates (`TESTER_GUIDE.md`, D9/D14/OPEN-2). |
+
 ## 4. Required test coverage by milestone
 
 Use pure JVM JUnit tests with fakes; existing helpers (`InMemorySharedPreferences`,
@@ -394,6 +410,16 @@ dispositions. Required non-destructive JVM coverage includes:
   `DirectBootCommandDao` per-command delete); NEW-08 tile lifecycle (`TileStatusRefreshCoordinator`
   stop/restart/destroy cancellation and late-result suppression, tile null guard, static guards).
   D15/F18-corr duplicate-trigger tests remain green.
+- F20-fix (review-3 R-1–R-5): Recast per-field debounce seam/tests (two fields edited <250 ms
+  persisted in order, same-field coalescing, flush on pause/destroy without duplicates, locked
+  DPS write-through, static Recast wiring); trigger-service lifecycle seam/tests (serialized
+  start/submit/idle-stop, queued second task, deterministic first-finish/second-start boundary
+  without premature stop, submission failure idle/active, unknown start, static anchor guard);
+  P2P partial/timeout ACK wording test (full-reset `TIMED_OUT` -> no "not initiated"/"not
+  executed"/"no destructive work"; contains "timed out"/"not confirmed"); reconciliation warning
+  helper tests (fail-closed ON vs neutral/differentiated non-Debug failure, static MainFragment
+  guard); ARCHITECTURE wording update and residual D15/F18-corr wording search. Tester guide adds
+  the duplicate-trigger first-finish/second-start boundary gate.
 
 ## 5. Milestone completion checklist
 
@@ -427,6 +453,7 @@ program is defined in [`TESTER_GUIDE.md`](TESTER_GUIDE.md) and
   manual), including normal-mode idempotence and the accepted direct-boot at-least-once limitation
   (D13). Reports use the template and redact secrets/personal data.
 - Until approved tester results are recorded, all device-specific confidence comes from fakes/unit
-  tests plus `assembleDebug` compilation in CI. Automated post-review fix batches F1–F16 are
-  complete; stable promotion remains gated by the project owner's approval and owner-approved tester
+  tests plus `assembleDebug` compilation in CI. Automated post-review fix batches F1–F16, review-2
+  F17–F19/F18-corr, and review-3 F20-fix are complete; the F20 independent verification gate remains
+  pending. Stable promotion remains gated by the project owner's approval and owner-approved tester
   coverage/sign-off (D9/D14/OPEN-2). `v4.0.0` remains a pre-release until then.

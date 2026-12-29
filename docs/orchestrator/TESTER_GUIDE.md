@@ -9,8 +9,10 @@ Use [`TESTER_REPORT_TEMPLATE.md`](TESTER_REPORT_TEMPLATE.md) for every report.
 
 > **v4.0.0 is OUTDATED (2026-12-29): do not use its APKs for testing.** Those binaries predate the
 > F1–F16 fixes, and the second independent review (review-2) returned NO-GO for freezing v4.0.1.
-> F17–F19 (including F18-corr/D15) are complete; wait for the refreshed `v4.0.1` pre-release after
-> the F20 verification gate; the tester instructions below apply to that refreshed build.
+> F17–F19 (including F18-corr/D15) are complete; the third independent review (review-3) also
+> returned NO-GO with residual findings R-1–R-5, which are fixed in F20-fix. The F20 independent
+> verification gate remains pending; wait for the refreshed `v4.0.1` pre-release after F20, and
+> the tester instructions below apply to that refreshed build.
 
 ## Safety rules (mandatory)
 
@@ -64,10 +66,13 @@ Run only checks that cannot destroy user data. Helpful coverage:
   accepted and queued sequentially on the foreground anchor (no rejection/coalescing), so with
   Debug Mode ON each runs its own lock/reset-blocked/recast sequence one after the other and the
   second completes after the first; both handoffs are prompt and the anchor notification is not
-  stacked. Leave/rotate or navigate away from the P2P tab during the explicit local Reset flow
-  (Debug Mode ON) and confirm the UI does not freeze and no message is shown after the fragment is
-  gone. Record notification visibility, UI responsiveness, both sequence timings, and any
-  ANR/process restart in the report.
+  stacked. Also test the boundary where the second trigger arrives just as the first is finishing
+  (R-2): the anchor notification must remain while the second runs, the second trigger must still
+  run its own full sequence, and the foreground service must not stop between the two. Leave/rotate
+  or navigate away from the P2P tab during the explicit local Reset flow (Debug Mode ON) and
+  confirm the UI does not freeze and no message is shown after the fragment is gone. Record
+  notification visibility, UI responsiveness, both sequence timings, and any ANR/process restart in
+  the report.
 - **Direct boot/locked state:** configure a trigger, reboot the phone, and exercise a trigger before
   first unlock (where the trigger is available). Confirm it is blocked by Debug Mode and that no
   destructive work occurs; record whether the trigger was delivered before/after unlock. This is
@@ -135,7 +140,10 @@ Record every wipe/reboot and stop if the device behaves unexpectedly.
   Fire duplicate local triggers while one slow/blocked action is active: both must be accepted and
   queued sequentially on the anchor; the second handoff completes promptly and its own complete
   lock/reset/recast sequence runs after the first finishes (two sequential attempts; a double wipe
-  is acceptable and preferable to a missed wipe per D15). Confirm the P2P screen's explicit
+  is acceptable and preferable to a missed wipe per D15). Test both mid-first timing and the
+  boundary where the second trigger arrives as the first finishes (R-2): the foreground anchor
+  must stay active for the second trigger's complete sequence and must not stop between the two.
+  Confirm the P2P screen's explicit
   local Reset runs off the main thread (UI remains responsive during a long/blocked attempt) and
   shows its result message only while the screen is still visible. Record duration, backend
   attempt outcomes, notification behavior, and any process death/ANR.
@@ -162,12 +170,15 @@ instead of a public issue with exploit steps.
 
 ## Stable promotion
 
-**Pre-stable gate (2026-12-29, updated after review-2 F19):** the second independent delta review
-returned **NO-GO** for freezing v4.0.1; F17 (Debug Mode startup reconciliation and unlocked storage
-robustness), F18 (local trigger foreground-service anchor, P2P local reset off-main), F18-corr
-(NEW-04 reclassified — not a defect — under owner D15: duplicate local triggers are accepted and
-queued sequentially), and F19 (timeout outcome honesty, outbox chain blocking, tile lifecycle/test
-closure) are complete; only the F20 verification gate is pending. The `v4.0.0`
+**Pre-stable gate (2026-12-29, updated after review-3 F20-fix):** the second independent delta
+review and the third verification review (review-3) returned **NO-GO** for freezing v4.0.1; F17
+(Debug Mode startup reconciliation and unlocked storage robustness), F18 (local trigger
+foreground-service anchor, P2P local reset off-main), F18-corr (NEW-04 reclassified — not a defect —
+under owner D15: duplicate local triggers are accepted and queued sequentially), F19 (timeout
+outcome honesty, outbox chain blocking, tile lifecycle/test closure), and F20-fix (review-3
+residuals R-1–R-5: Recast per-field debounce, trigger-service start/submit/idle-stop serialization,
+P2P partial timeout ACK wording, reconciliation warning wording, architecture wording) are
+complete; the F20 independent verification gate is pending. The `v4.0.0`
 pre-release is **OUTDATED** - do not use its APKs for testing. Wait for the refreshed `v4.0.1`
 pre-release after F20, then use it for the staged tester program.
 

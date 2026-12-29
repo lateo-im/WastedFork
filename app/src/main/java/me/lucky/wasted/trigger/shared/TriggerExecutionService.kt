@@ -62,10 +62,14 @@ class TriggerExecutionService : Service() {
     private val executor = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "wasted-trigger-anchor")
     }
-    private val runner = TriggerServiceRunner(registry, executor) { stopSelf(lastStartId) }
-
-    @Volatile
-    private var lastStartId = 0
+    private val lifecycle = TriggerServiceLifecycle(
+        registry = registry,
+        executor = executor,
+        stopSelf = { startId -> stopSelf(startId) },
+        onError = { exc ->
+            Log.e(TAG, "Trigger submit failed: ${exc.javaClass.simpleName}", exc)
+        },
+    )
 
     override fun onCreate() {
         super.onCreate()
@@ -74,21 +78,16 @@ class TriggerExecutionService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
-        lastStartId = startId
         if (intent?.action != ACTION_EXECUTE) {
-            stopSelf(startId)
+            lifecycle.onUnknownStart(startId)
             return START_NOT_STICKY
         }
         // Promote to foreground immediately, before touching the task or any other work.
         promoteToForeground()
         val token = intent.getLongExtra(EXTRA_TOKEN, -1L)
-        val submitted = token >= 0L && runCatching { runner.submit(token) }.getOrElse { exc ->
-            Log.e(TAG, "Trigger submit failed: ${exc.javaClass.simpleName}", exc)
-            false
-        }
+        val submitted = lifecycle.onStart(startId, token)
         if (!submitted) {
             Log.w(TAG, "Trigger start without a pending handoff")
-            if (!runner.hasActiveTasks()) stopSelf(startId)
         }
         return START_NOT_STICKY
     }
