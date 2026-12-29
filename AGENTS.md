@@ -32,10 +32,11 @@ privilege path.
   The fifth independent review (review-5, 2026-12-29) returned **GO** on `72c4c87`: N-1–N-3
   verified/closed, R-1–R-5 and NEW-01–NEW-08/D15 closed, no Critical/High/Medium/Low findings, only
   non-blocking Info-1/Info-2/Info-3 (received in the v4.0.1 preparation). **F20 is closed.**
-  **Release 4.0.1 is prepared — awaiting local-keystore signing, tag, and publication**
-  (`versionCode 46`, `versionName 4.0.1`; see `RELEASE.md`). Do not sign/tag/publish v4.0.1 or
-  promote stable without the release owner's signing step and owner/tester sign-off
-  (D9/D14/OPEN-2). `v4.0.0` remains historical/OUTDATED.
+  **Release 4.0.1 is published as a pre-release** (`versionCode 46`, `versionName 4.0.1`, tag
+  `v4.0.1` at `57f8e11`; signed release + debug APKs and checksums attached): see
+  `docs/orchestrator/RELEASE.md` and <https://github.com/lateo-im/WastedFork/releases/tag/v4.0.1>.
+  Do not promote stable without owner approval and tester coverage/sign-off (D9/D14/OPEN-2).
+  `v4.0.0` remains historical/OUTDATED and is superseded on its release page.
 
 ## Threat model and priority
 
@@ -180,11 +181,14 @@ Rules (details and contracts in `ARCHITECTURE.md`):
   were blocked by missing JDK 17+ / Android SDK; GitHub Actions Android CI on the published
   baseline (`f48ac9a`, no source changes) passed web tests, `testDebugUnitTest`, and
   `assembleDebug` (run 52305465119). Wrapper validation passed (run 52305465168).
-- Current v4.0.1 preparation local verification (2026-12-29): 507 JVM tests / 54 suites (0
+- Current v4.0.1 local/published verification (2026-12-29): 507 JVM tests / 54 suites (0
   failures/errors/skipped), 94 web tests, `assembleDebug`, and unsigned `assembleRelease` passed;
-  generated assets inspected and restored; review-5 GO closed F20. Release preparation commit
-  `b058487` passed [Android CI run 52585823880](https://github.com/lateo-im/WastedFork/actions/runs/52585823880)
-  and [wrapper validation run 52585823832](https://github.com/lateo-im/WastedFork/actions/runs/52585823832).
+  generated assets inspected and restored; review-5 GO closed F20; signed release APK verified with
+  the expected release certificate. Release preparation commit `b058487` passed
+  [Android CI run 52585823880](https://github.com/lateo-im/WastedFork/actions/runs/52585823880) and
+  wrapper `52585823832`; tag commit `57f8e11` passed
+  [Android CI run 52587512879](https://github.com/lateo-im/WastedFork/actions/runs/52587512879) and
+  wrapper `52587512901`. Tag `v4.0.1` and GitHub pre-release published with all four assets.
 - CI (`.github/workflows/android.yml`) runs web tests, JVM unit tests, `assembleDebug`, and unsigned
   `assembleRelease` on push/PR to `mod`; use a green CI run as evidence when local SDK is
   unavailable. Signing/tag/publication are release-owner steps, not CI actions.
@@ -204,7 +208,7 @@ Rules (details and contracts in `ARCHITECTURE.md`):
 | `docs/orchestrator/TESTER_GUIDE.md` | Staged tester program: safe debug-build checks and sacrificial destructive matrix. |
 | `docs/orchestrator/TESTER_REPORT_TEMPLATE.md` | Required fields and redaction checklist for tester reports. |
 | `docs/orchestrator/VERIFICATION.md` | Commands, environment, test matrix, definition of done. |
-| `docs/orchestrator/RELEASE.md` | Release 4.0.1 runbook (prepared — awaiting signing/tag/publication): signing, artifact naming, publication checklist, tester builds. |
+| `docs/orchestrator/RELEASE.md` | Release 4.0.1 runbook (pre-release published): signing, artifact naming, publication checklist, tester builds. |
 | `README.md` | User-facing upstream Wasted guide plus fork-status banner. |
 
 Legacy files (`plan.md`, `HANDOFF.md`, `docs/README.md`, `docs/architecture.md`, `docs/backend/*`,

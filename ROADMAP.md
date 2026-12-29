@@ -61,11 +61,14 @@ review-2/review-3/review-4 (`204d345`, `412b0dc`, `950c6d4`) → `72c4c87`
 (`evidence/review-5.md`, local gitignored) returned **GO** to freeze `72c4c87` and prepare `v4.0.1`.
 N-1–N-3 verified/closed; R-1–R-5, NEW-01–NEW-08 and D15 closed; no Critical/High/Medium/Low finding
 remains, only non-blocking Info-1/Info-2/Info-3 (received in the v4.0.1 preparation). The **F20
-verification gate is closed**. **Release 4.0.1 is prepared — awaiting local-keystore signing, tag,
-and publication** (`versionCode 46`, `versionName 4.0.1`; see the Release 4.0.1 preparation
-section below and `docs/orchestrator/RELEASE.md`). `v4.0.0` remains historical/**OUTDATED**
-(binaries predate F1–F16). Stable promotion still requires project-owner approval and tester
-coverage/sign-off (D9/D14/OPEN-2); no stable promotion was performed.
+verification gate is closed**. **Release 4.0.1 is published as a pre-release** (`versionCode 46`,
+`versionName 4.0.1`, tag `v4.0.1` at `57f8e11`; signed release `Wasted-v4.0.1.apk` SHA-256
+`205ca6c07594957a98c83ab2a19e21ca6b59cea86058104b35d1ae3bd32bdf3a`, debug `Wasted-v4.0.1-debug.apk`
+SHA-256 `7734a7d84f2c91765417068665b586172e90ef2a9dff430b24a4c90657f6fed7`, and `.sha256` files
+attached): <https://github.com/lateo-im/WastedFork/releases/tag/v4.0.1>. `v4.0.0` remains
+historical/**OUTDATED/SUPERSEDED** (binaries predate F1–F16 and are not for testing/installation).
+Stable promotion still requires project-owner approval and tester coverage/sign-off
+(D9/D14/OPEN-2); no stable promotion was performed.
 
 ## Operating rules
 
@@ -1080,8 +1083,8 @@ OUTDATED; no version bump, tag, or release by F20-fix2.
 ### F20 — Review-2/review-3/review-4 verification gate and v4.0.1 readiness (NEW-01–NEW-08, R-1–R-5, N-1–N-3)
 
 **Status:** Complete (2026-12-29; review-5 **GO** on `72c4c87`). F17–F19, F18-corr, F20-fix and
-F20-fix2 are complete and verified. `v4.0.0` remains historical marked OUTDATED; v4.0.1 preparation
-is recorded below (prepared — awaiting signing/tag/publication).
+F20-fix2 are complete and verified. `v4.0.0` remains historical marked OUTDATED/SUPERSEDED; v4.0.1
+is published as a pre-release (see the Release 4.0.1 section below).
 
 - [x] Run an independent focused verification review of F17–F19 + F18-corr + F20-fix + F20-fix2
       against `evidence/review-2.md`, `evidence/review-3.md` and `evidence/review-4.md`; triage any
@@ -1109,11 +1112,13 @@ is recorded below (prepared — awaiting signing/tag/publication).
   `assembleDebug`, unsigned `assembleRelease`; release preparation commit `b058487` passed Android CI
   run `52585823880` and wrapper validation run `52585823832`.
 
-## Release 4.0.1 preparation (2026-12-29)
+## Release 4.0.1 publication (2026-12-29)
 
-**Status:** **Prepared — awaiting local-keystore signing, tag, and publication.** `v4.0.0` remains
-historical/**OUTDATED**; stable promotion remains gated by project-owner approval and tester
-coverage/sign-off (D9/D14/OPEN-2). Review-5 GO closed F20 on `72c4c87`.
+**Status:** **Pre-release published.** Tag `v4.0.1` at `57f8e1188f13c9407282864df2dbe1f3e99bdd15`;
+[GitHub pre-release WastedFork v4.0.1](https://github.com/lateo-im/WastedFork/releases/tag/v4.0.1)
+with signed release APK, debug tester APK, and checksum files. `v4.0.0` is
+historical/**OUTDATED/SUPERSEDED**; stable promotion remains gated by project-owner approval and
+tester coverage/sign-off (D9/D14/OPEN-2). Review-5 GO closed F20 on `72c4c87`.
 
 - [x] Record review-5/F20 closure (GO) in REVIEWS/ROADMAP/AGENTS/VERIFICATION/TESTER_GUIDE/
       docs index/DECISIONS; update NEW/R/N rows to Closed/Verified (F20, review-5 GO).
@@ -1135,19 +1140,28 @@ coverage/sign-off (D9/D14/OPEN-2). Review-5 GO closed F20 on `72c4c87`.
       [Android CI run 52585823880](https://github.com/lateo-im/WastedFork/actions/runs/52585823880)
       (web tests, JVM tests, debug APK, unsigned release APK) and
       [wrapper validation run 52585823832](https://github.com/lateo-im/WastedFork/actions/runs/52585823832).
-- [ ] Local-keystore signing (`assembleSignedRelease`), `apksigner`/`aapt2` verification, SHA-256
+- [x] Local-keystore signing (`assembleSignedRelease`), `apksigner`/`aapt2` verification, SHA-256
       checksums, tag `v4.0.1`, GitHub pre-release publication with signed release APK + debug tester
-      APK and checksums (release-owner action; not performed in this preparation). Do not publish
-      the unsigned APK.
+      APK and checksums. Signed release `Wasted-v4.0.1.apk` (20,814,592 bytes; SHA-256
+      `205ca6c07594957a98c83ab2a19e21ca6b59cea86058104b35d1ae3bd32bdf3a`; signer certificate SHA-256
+      `ed9953edf912c616b4acdc4d12ee873522cc0aa202b6c6da250aa50d2e3caca5`, same key as v4.0.0;
+      `apksigner` v2 verified; `aapt2` versionCode 46/versionName 4.0.1) and debug
+      `Wasted-v4.0.1-debug.apk` (25,055,485 bytes; SHA-256
+      `7734a7d84f2c91765417068665b586172e90ef2a9dff430b24a4c90657f6fed7`; Android debug certificate)
+      uploaded with `.sha256` files; downloaded assets re-hashed and matched. Keystore properties and
+      keystore remained gitignored and were never committed or uploaded. `v4.0.0` release page marked
+      SUPERSEDED/OUTDATED. Unsigned APK was not published.
 - [ ] Tester coverage/sign-off and project-owner stable-promotion approval (D9/D14/OPEN-2);
-      `v4.0.1` remains a pre-release and `v4.0.0` historical/OUTDATED until signed, published, and
-      approved.
+      `v4.0.1` remains a published pre-release until then.
 
 **Evidence (2026-12-29):** review-5 GO (`evidence/review-5.md`, local gitignored) closed F20;
-release preparation commit `b058487` (`release: prepare v4.0.1 post-review hardening`) pushed to
-`origin/mod` with Android CI run `52585823880` and wrapper validation run `52585823832` green.
-Local gates: 507 JVM tests / 54 suites, 94 web tests, `assembleDebug`, unsigned `assembleRelease`;
-generated assets inspected and restored. No signing, tag, or GitHub release was performed.
+release preparation commit `b058487` (`release: prepare v4.0.1 post-review hardening`) and docs
+commit `57f8e11` (tagged `v4.0.1`) pushed to `origin/mod`. CI: Android CI `52585823880` / wrapper
+`52585823832` on `b058487`; Android CI `52587512879` / wrapper `52587512901` on `57f8e11`, all
+green. Local gates: 507 JVM tests / 54 suites, 94 web tests, `assembleDebug`, unsigned
+`assembleRelease`; generated assets inspected and restored; `assembleSignedRelease`, certificate and
+version verification, tag, pre-release and asset re-hash checks passed as recorded in `RELEASE.md`.
+`v4.0.0` was marked SUPERSEDED/OUTDATED on its release page; no stable promotion occurred.
 
 ## Future enhancements (not pre-stable gates)
 

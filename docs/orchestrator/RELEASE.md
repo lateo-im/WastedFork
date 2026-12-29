@@ -10,37 +10,40 @@
 | Database / SQL release | `3.0.0`, schema version `1`; no migrations, no update bundle, no dashboard redeploy |
 | Package / SDK | `me.lucky.wasted`; minSdk 24, compile/target SDK 36 |
 | License | GPL-3.0 |
-| Status | **Prepared — awaiting signing/tag/publication (2026-12-29).** Review-5 returned **GO** on `72c4c87` closing F20; no signed APK, tag, or GitHub release exists for v4.0.1 yet. `v4.0.0` is historical/OUTDATED. |
-| Tag / commit | none yet for `v4.0.1` (create only at publication time; release preparation commit `b058487` = `b0584879ec76da09cdcfefdb6e19ff6bce0103fd`) |
-| Signed APK SHA-256 | pending signing (expected artifact: `Wasted-v4.0.1.apk`) |
-| Signer certificate SHA-256 | expected same release key as v4.0.0: `ed9953edf912c616b4acdc4d12ee873522cc0aa202b6c6da250aa50d2e3caca5` (verify with `apksigner`; record the confirmed value at signing time) |
-| Debug APK SHA-256 | pending build/checksum (expected artifact: `Wasted-v4.0.1-debug.apk`) |
-| Debug certificate | Android debug certificate (`CN=Android Debug`), not the release key |
+| Status | **Pre-release published 2026-12-29.** Review-5 returned **GO** on `72c4c87` closing F20; signed release + debug APKs and checksums attached to the v4.0.1 pre-release; awaiting owner approval and tester coverage/sign-off for stable promotion (D9/D14/OPEN-2). `v4.0.0` is historical/OUTDATED/SUPERSEDED. |
+| Tag / commit | `v4.0.1` → `57f8e1188f13c9407282864df2dbe1f3e99bdd15` (release preparation commit `b058487` = `b0584879ec76da09cdcfefdb6e19ff6bce0103fd`) |
+| Signed APK SHA-256 | `205ca6c07594957a98c83ab2a19e21ca6b59cea86058104b35d1ae3bd32bdf3a` (20,814,592 bytes; `Wasted-v4.0.1.apk`) |
+| Signer certificate SHA-256 | `ed9953edf912c616b4acdc4d12ee873522cc0aa202b6c6da250aa50d2e3caca5` (confirmed same release key as v4.0.0; RSA 4096; APK Signature Scheme v2) |
+| Debug APK SHA-256 | `7734a7d84f2c91765417068665b586172e90ef2a9dff430b24a4c90657f6fed7` (25,055,485 bytes; `Wasted-v4.0.1-debug.apk`) |
+| Debug certificate | Android debug certificate (`CN=Android Debug`, SHA-256 `0e52cc24e025cefc841285457ebc78b41e55a73e79937aaab992aef10328941a`), not the release key |
 
-> **PREPARED — AWAITING SIGNING/TAG/PUBLICATION (2026-12-29):** the repository is prepared for
-> **v4.0.1** (`versionCode 46`, `versionName 4.0.1`): version metadata, CHANGELOG, README, this
-> runbook, and status documentation. The final F20 verification review (review-5,
-> `evidence/review-5.md`, local and gitignored) returned **GO** on `72c4c87` — N-1–N-3 verified,
-> R-1–R-5 and NEW-01–NEW-08/D15 closed, no Critical/High/Medium/Low finding, only non-blocking
-> Info-1–Info-3 which are received in this preparation (Info-1: current test count below; Info-2:
-> `Utils.logResetResult` partial prefix; Info-3: non-timeout `BestEffort` wording test). Signing with
-> the local keystore, tag creation, and GitHub pre-release publication are release-owner steps still
-> pending; this preparation commit does not sign, tag, or publish anything. The historical **v4.0.0**
-> pre-release is **OUTDATED** (its binaries predate F1–F16) — do not use its APKs for testing or
+> **PRE-RELEASE PUBLISHED (2026-12-29):** [`WastedFork v4.0.1`](https://github.com/lateo-im/WastedFork/releases/tag/v4.0.1)
+> (`versionCode 46`, `versionName 4.0.1`, tag `v4.0.1` at `57f8e11`) is published as a pre-release
+> with `Wasted-v4.0.1.apk` (signed release, SHA-256 `205ca6af...`, signer certificate SHA-256
+> `ed9953ed...`), `Wasted-v4.0.1-debug.apk` (SHA-256 `7734a7d8...`), and both `.sha256` files. The
+> final F20 verification review (review-5) returned **GO** on `72c4c87` — N-1–N-3 verified,
+> R-1–R-5 and NEW-01–NEW-08/D15 closed, no Critical/High/Medium/Low finding, Info-1–Info-3 received.
+> `assembleSignedRelease` succeeded; `apksigner` verified the APK with the same release certificate
+> as v4.0.0; `aapt2` confirmed package `me.lucky.wasted`, `versionCode=46`, `versionName=4.0.1`; both
+> downloaded release assets matched their SHA-256 values. The historical **v4.0.0** pre-release is
+> **OUTDATED/SUPERSEDED** (its binaries predate F1–F16) — do not use its APKs for testing or
 > installation. Stable promotion remains gated by project-owner approval and tester coverage/sign-off
-> (D9/D14/OPEN-2).
+> (D9/D14/OPEN-2). The signing keystore and `keystore.properties` remain gitignored and were not
+> committed or attached to the release.
 
 ## What ships
 
-- **Signed release APK (after local-keystore signing):** `Wasted-v4.0.1.apk` (Debug Mode defaults
-  **OFF**, i.e. wipe paths armed on a fresh install — **this is the build that can really wipe**).
-  This is the APK to publish after signing verification; it must never be uploaded unsigned.
-- **Debug APK for tester checks:** `Wasted-v4.0.1-debug.apk` (Debug Mode defaults **ON**, so wipe
-  paths are blocked unless explicitly disabled). Attached alongside the signed APK in the release
-  for testers who want to exercise triggers, UI, provisioning, pairing, and remote flows without
-  destructive wipes. Debug Mode remains a runtime switch and can be disabled with a danger
-  confirmation; keep it ON for non-destructive testing.
-- Source for the release (tag `v4.0.1`, created only at publish time).
+- **Signed release APK (published):** [`Wasted-v4.0.1.apk`](https://github.com/lateo-im/WastedFork/releases/download/v4.0.1/Wasted-v4.0.1.apk),
+  with [`Wasted-v4.0.1.apk.sha256`](https://github.com/lateo-im/WastedFork/releases/download/v4.0.1/Wasted-v4.0.1.apk.sha256).
+  Debug Mode defaults **OFF**, i.e. wipe paths armed on a fresh install — **this is the build that
+  can really wipe**.
+- **Debug APK for tester checks (published):** [`Wasted-v4.0.1-debug.apk`](https://github.com/lateo-im/WastedFork/releases/download/v4.0.1/Wasted-v4.0.1-debug.apk),
+  with [`Wasted-v4.0.1-debug.apk.sha256`](https://github.com/lateo-im/WastedFork/releases/download/v4.0.1/Wasted-v4.0.1-debug.apk.sha256).
+  Debug Mode defaults **ON**, so wipe paths are blocked unless explicitly disabled; attached
+  alongside the signed APK for testers who want to exercise triggers, UI, provisioning, pairing,
+  and remote flows without destructive wipes. Debug Mode remains a runtime switch and can be
+  disabled with a danger confirmation; keep it ON for non-destructive testing.
+- Source for the release: tag `v4.0.1` at `57f8e1188f13c9407282864df2dbe1f3e99bdd15`.
 - **No database update and no dashboard redeploy:** SQL remains release 3.0.0 / schema 1. Existing
   self-hosted Supabase projects stay compatible without running SQL. `web/package.json` and
   `web/env-config.mjs` only advance the dashboard version metadata to 4.0.1.
@@ -196,31 +199,47 @@ Prepared in the repository (2026-12-29):
       Info notes, accepted limitations, tester gate, upgrade notes).
 - [x] This release runbook (rewritten for v4.0.1/versionCode 46; Info-1 current test count 507/54)
       and tester guidance.
-- [x] User-facing README updated with v4.0.1 prepared status, hardening summary, and app-only SQL
-      note; historical v4.0.0 marked OUTDATED.
+- [x] User-facing README updated with v4.0.1 pre-release status, hardening summary, and app-only SQL
+      note; historical v4.0.0 marked OUTDATED/SUPERSEDED.
 - [x] Local non-destructive verification: JVM 507/507 tests (54 suites), web 94/94, `assembleDebug`
       (`Wasted-v4.0.1-debug.apk`), unsigned `assembleRelease` (`Wasted-v4.0.1-unsigned.apk`);
       generated assets inspected and restored. Release preparation commit `b058487` passed Android CI
       run `52585823880` and wrapper validation run `52585823832` (see evidence below).
-- [ ] Signed APK built and verified: `Wasted-v4.0.1.apk`, `apksigner`/`aapt2` checks, certificate
-      SHA-256, and debug APK `Wasted-v4.0.1-debug.apk` checksum; signing files moved out before
-      publication.
-- [ ] Tag `v4.0.1` and GitHub Release published as pre-release with signed APK + checksum and the
-      debug APK + checksum; historical `v4.0.0` marked OUTDATED.
+- [x] Signed APK built and verified: `Wasted-v4.0.1.apk` (SHA-256 `205ca6c0...`), `apksigner`/`aapt2`
+      checks passed, certificate SHA-256 `ed9953ed...` confirmed; debug APK `Wasted-v4.0.1-debug.apk`
+      (SHA-256 `7734a7d8...`) verified; signing files stayed gitignored and were never committed.
+- [x] Tag `v4.0.1` pushed at `57f8e11` and [GitHub pre-release](https://github.com/lateo-im/WastedFork/releases/tag/v4.0.1)
+      published with signed APK + `.sha256`, debug APK + `.sha256`; historical `v4.0.0` marked
+      OUTDATED/SUPERSEDED on its release page; downloaded assets matched their SHA-256 values.
 - [ ] Tester coverage/sign-off recorded per `TESTER_GUIDE.md` and project owner approves stable
       promotion (D9/D14/OPEN-2); `v4.0.1` remains a pre-release until then.
 
-### Release preparation evidence
+### Release evidence
 
 - Review-5 GO (`evidence/review-5.md`, local gitignored) on `72c4c87`; previous batch evidence in
   [`REVIEWS.md`](REVIEWS.md) and `ROADMAP.md`.
 - Release preparation commit `b058487` (`b0584879ec76da09cdcfefdb6e19ff6bce0103fd`,
-  "release: prepare v4.0.1 post-review hardening") pushed to `origin/mod`; no signing, tag, or
-  GitHub release was performed.
-- [Android CI run 52585823880](https://github.com/lateo-im/WastedFork/actions/runs/52585823880):
-  **PASS** (web tests, JVM tests 507/507, `assembleDebug`, unsigned `assembleRelease`).
-- [Wrapper validation run 52585823832](https://github.com/lateo-im/WastedFork/actions/runs/52585823832):
-  **PASS** (Validate Gradle Wrapper).
+  "release: prepare v4.0.1 post-review hardening") and docs evidence commit `57f8e11`
+  (`57f8e1188f13c9407282864df2dbe1f3e99bdd15`, tagged `v4.0.1`) pushed to `origin/mod`.
+- [Android CI run 52585823880](https://github.com/lateo-im/WastedFork/actions/runs/52585823880) on
+  `b058487`: **PASS** (web tests, JVM tests 507/507, `assembleDebug`, unsigned `assembleRelease`).
+- [Wrapper validation run 52585823832](https://github.com/lateo-im/WastedFork/actions/runs/52585823832)
+  on `b058487`: **PASS** (Validate Gradle Wrapper).
+- Tag commit `57f8e11`: [Android CI run 52587512879](https://github.com/lateo-im/WastedFork/actions/runs/52587512879)
+  and [wrapper validation run 52587512901](https://github.com/lateo-im/WastedFork/actions/runs/52587512901)
+  **PASS**.
+- `assembleSignedRelease` **PASS** with the local keystore (gitignored, never committed/uploaded);
+  `apksigner verify --verbose --print-certs` **Verifies** on `Wasted-v4.0.1.apk` (APK Signature
+  Scheme v2, RSA 4096, certificate DN `CN=Lateo Software, OU=Lateo, O=Lateo, L=Unknown, ST=Unknown,
+  C=Unknown`, SHA-256 `ed9953ed...`); `aapt2` confirmed `me.lucky.wasted`, `versionCode=46`,
+  `versionName=4.0.1`. Debug APK `Wasted-v4.0.1-debug.apk` verified with `CN=Android Debug` and
+  `application-debuggable`.
+- GitHub pre-release [`WastedFork v4.0.1`](https://github.com/lateo-im/WastedFork/releases/tag/v4.0.1)
+  (`prerelease=true`, `draft=false`, release id `502859755`) published with four assets:
+  `Wasted-v4.0.1.apk` (20,814,592 bytes; SHA-256 `205ca6af...`), `Wasted-v4.0.1-debug.apk`
+  (25,055,485 bytes; SHA-256 `7734a7d8...`), and both `.sha256` files. Downloaded assets were
+  re-hashed and matched. Historical `v4.0.0` release page was updated with a SUPERSEDED pointer to
+  `v4.0.1` and remains OUTDATED; no stable promotion occurred.
 
 ### Historical v4.0.0 artifacts (OUTDATED — do not use)
 

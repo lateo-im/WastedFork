@@ -4,19 +4,22 @@ Public-safe tracking register for code review findings. It records confirmed tri
 severity, area, owner dispositions, and the fix batch owned by [`ROADMAP.md`](../../ROADMAP.md).
 Owner decisions are canonical in [`DECISIONS.md`](DECISIONS.md) (D10–D15, 2026-12-29).
 
-**Pre-stable gate (2026-12-29, updated after review-5/F20):** **GO to prepare v4.0.1.** The fifth
-independent verification review (review-5, `evidence/review-5.md`, local and gitignored) of
-`72c4c87` returned **GO**: N-1, N-2 and N-3 are verified/closed, R-1–R-5 remain closed, NEW-01–NEW-08
-and D15 remain closed, and no Critical/High/Medium/Low finding remains (only three non-blocking Info
-notes, Info-1–Info-3, received in the v4.0.1 preparation). Batches F1–F16 from review-1 are complete
-and verified; F17–F19/F18-corr from review-2, F20-fix from review-3 and F20-fix2 from review-4 are
-complete. The **F20 verification gate is closed (review-5 GO)**. Version/documentation preparation
-for `v4.0.1` (`versionCode 46`, `versionName 4.0.1`) is recorded in `ROADMAP.md` and `RELEASE.md`;
-the release is **prepared — awaiting local-keystore signing, tag, and publication** (no signed APK,
-tag, or GitHub release was created in this preparation). The GitHub `v4.0.0` pre-release is
-historical/**OUTDATED** (its binaries predate F1–F16). Stable promotion remains gated by
-project-owner approval and tester coverage/sign-off (D9/D14/OPEN-2); device/tester gates remain per
-`TESTER_GUIDE.md`.
+**Pre-stable gate (2026-12-29, updated after v4.0.1 publication):** **F20 closed with GO;
+v4.0.1 pre-release published.** The fifth independent verification review (review-5,
+`evidence/review-5.md`, local and gitignored) of `72c4c87` returned **GO**: N-1, N-2 and N-3 are
+verified/closed, R-1–R-5 remain closed, NEW-01–NEW-08 and D15 remain closed, and no
+Critical/High/Medium/Low finding remains (only three non-blocking Info notes, Info-1–Info-3,
+received in the v4.0.1 preparation). Batches F1–F16 from review-1 are complete and verified;
+F17–F19/F18-corr from review-2, F20-fix from review-3 and F20-fix2 from review-4 are complete.
+Release `v4.0.1` (`versionCode 46`, `versionName 4.0.1`, tag `v4.0.1` at `57f8e11`) is **published
+as a pre-release** with signed release `Wasted-v4.0.1.apk` (SHA-256
+`205ca6c07594957a98c83ab2a19e21ca6b59cea86058104b35d1ae3bd32bdf3a`, signer certificate SHA-256
+`ed9953edf912c616b4acdc4d12ee873522cc0aa202b6c6da250aa50d2e3caca5`), debug tester
+`Wasted-v4.0.1-debug.apk` (SHA-256 `7734a7d84f2c91765417068665b586172e90ef2a9dff430b24a4c90657f6fed7`),
+and `.sha256` files: <https://github.com/lateo-im/WastedFork/releases/tag/v4.0.1>. The GitHub
+`v4.0.0` pre-release is historical/**OUTDATED/SUPERSEDED** (its binaries predate F1–F16). Stable
+promotion remains gated by project-owner approval and tester coverage/sign-off (D9/D14/OPEN-2);
+device/tester gates remain per `TESTER_GUIDE.md`.
 
 ## Scope and method
 
@@ -51,7 +54,7 @@ project-owner approval and tester coverage/sign-off (D9/D14/OPEN-2); device/test
 | Review-3 residual findings | 5 (`R-1`–`R-5`); all Closed/Verified (F20, review-5 GO) |
 | Review-4 residual findings | 3 (`N-1`–`N-3`), fixed in F20-fix2 (N-3 docs-only); all Closed/Verified (F20, review-5 GO) |
 | Review-5 findings | 0 Critical/High/Medium/Low; 3 non-blocking Info notes (Info-1–Info-3) received in the v4.0.1 preparation |
-| Pre-stable gate | Automated batches complete through F20-fix2; F20 closed by review-5 GO; v4.0.1 prepared — awaiting signing/tag/publication; project-owner approval and tester coverage/sign-off pending (D9/D14/OPEN-2) |
+| Pre-stable gate | Automated batches complete through F20-fix2; F20 closed by review-5 GO; v4.0.1 pre-release published (tag `v4.0.1`, signed release + debug APKs/checksums); project-owner approval and tester coverage/sign-off pending (D9/D14/OPEN-2) |
 | Rejected as false positive | 0 |
 | Unresolved security-sensitive findings with details withheld | 0 |
 
@@ -79,9 +82,8 @@ project-owner approval and tester coverage/sign-off (D9/D14/OPEN-2); device/test
 **Review-2 fix gate:** F17–F19, F18-corr, F20-fix and F20-fix2 are complete; the F20 independent
 verification review (review-5, **GO** on `72c4c87`) confirmed NEW-01–NEW-08 closed (NEW-04
 reclassified — not a defect — by owner D15), R-1–R-5 closed, and D15 alignment (queued duplicate
-local triggers, no dispatch rejection). The gate is closed; `v4.0.1` preparation is recorded in
-`ROADMAP.md` and `RELEASE.md` — prepared, awaiting signing/tag/publication. Tester/device gates
-remain per `TESTER_GUIDE.md`.
+local triggers, no dispatch rejection). The gate is closed; `v4.0.1` is published as a pre-release
+(see `ROADMAP.md` and `RELEASE.md`). Tester/device gates remain per `TESTER_GUIDE.md`.
 
 ## Third independent review (review-3, 2026-12-29)
 
@@ -107,8 +109,8 @@ remain per `TESTER_GUIDE.md`.
 **Review-3 fix gate:** R-1–R-5 were fixed in F20-fix (2026-12-29); review-4 verified R-1, R-2,
 R-4 and R-5 and confirmed the R-3 mixed-path residual N-1, fixed in F20-fix2. The F20 re-verification
 (review-5, **GO** on `72c4c87`) verified the fixes and the unchanged D15/FGS/timeout-honesty
-contracts; all five are Closed/Verified (F20, review-5 GO). `v4.0.1` preparation is recorded in
-`ROADMAP.md`/`RELEASE.md` (prepared, awaiting signing/tag/publication).
+contracts; all five are Closed/Verified (F20, review-5 GO). `v4.0.1` is published as a pre-release
+(see `ROADMAP.md`/`RELEASE.md`).
 
 ## Fourth independent review (review-4, 2026-12-29)
 
@@ -132,8 +134,7 @@ contracts; all five are Closed/Verified (F20, review-5 GO). `v4.0.1` preparation
 **Review-4 fix gate:** N-1–N-3 were fixed in F20-fix2 (2026-12-29); the F20 independent
 verification review (review-5, **GO** on `72c4c87`) re-verified F17–F19 + F18-corr + F20-fix +
 F20-fix2, confirmed R-1–R-5 and N-1–N-3 closed and NEW-01–NEW-08 closed (NEW-04 reclassified by
-D15). The gate is closed; `v4.0.1` preparation is recorded in `ROADMAP.md`/`RELEASE.md` (prepared,
-awaiting signing/tag/publication).
+D15). The gate is closed; `v4.0.1` is published as a pre-release (see `ROADMAP.md`/`RELEASE.md`).
 
 ## Fifth independent review (review-5, 2026-12-29)
 
@@ -172,8 +173,9 @@ awaiting signing/tag/publication).
   assets inspected and restored. Release preparation commit `b058487` passed
   [Android CI run 52585823880](https://github.com/lateo-im/WastedFork/actions/runs/52585823880) and
   [wrapper validation run 52585823832](https://github.com/lateo-im/WastedFork/actions/runs/52585823832).
-- **Release state:** `v4.0.1` prepared — awaiting local-keystore signing, tag, and publication;
-  `v4.0.0` remains historical/OUTDATED. Stable promotion is not approved (D9/D14/OPEN-2).
+- **Release state:** `v4.0.1` is published as a pre-release (tag `v4.0.1` at `57f8e11`; signed
+  release + debug APKs/checksums attached); `v4.0.0` remains historical/OUTDATED/SUPERSEDED. Stable
+  promotion is not approved (D9/D14/OPEN-2).
 
 ## Findings
 
@@ -695,6 +697,13 @@ release asset changed.
   unsigned `assembleRelease`, web tests 94/94; generated assets inspected and restored. Release
   preparation commit `b058487` passed
   [Android CI run 52585823880](https://github.com/lateo-im/WastedFork/actions/runs/52585823880) and
-  [wrapper validation run 52585823832](https://github.com/lateo-im/WastedFork/actions/runs/52585823832);
-  no signing, tag, or GitHub release was performed in the preparation (awaiting local-keystore
-  signing/publication).
+  [wrapper validation run 52585823832](https://github.com/lateo-im/WastedFork/actions/runs/52585823832).
+- **v4.0.1 publication:** `assembleSignedRelease` built and verified `Wasted-v4.0.1.apk` (20,814,592
+  bytes; SHA-256 `205ca6c07594957a98c83ab2a19e21ca6b59cea86058104b35d1ae3bd32bdf3a`; signer
+  certificate SHA-256 `ed9953edf912c616b4acdc4d12ee873522cc0aa202b6c6da250aa50d2e3caca5`; APK
+  Signature Scheme v2; `aapt2` versionCode 46/versionName 4.0.1) and debug `Wasted-v4.0.1-debug.apk`
+  (25,055,485 bytes; SHA-256 `7734a7d84f2c91765417068665b586172e90ef2a9dff430b24a4c90657f6fed7`;
+  Android debug certificate). Tag `v4.0.1` pushed at `57f8e11`; GitHub pre-release
+  <https://github.com/lateo-im/WastedFork/releases/tag/v4.0.1> published with both APKs and `.sha256`
+  files; downloaded assets matched their SHA-256 values; `v4.0.0` marked
+  SUPERSEDED/OUTDATED. No stable promotion occurred (D9/D14/OPEN-2).

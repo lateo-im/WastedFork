@@ -8,7 +8,7 @@ review-5). Database schema and SQL release are unchanged (release 3.0.0, schema 
 database update bundle and no dashboard redeploy are required. `web/package.json` and
 `web/env-config.mjs` only advance dashboard version metadata to 4.0.1.
 
-**Release state:** prepared — awaiting local-keystore signing, tag, and publication. `v4.0.0` is
+**Release state:** **pre-release published on 2026-12-29** — tag `v4.0.1` at `57f8e11`, signed release APK `Wasted-v4.0.1.apk` (SHA-256 `205ca6c07594957a98c83ab2a19e21ca6b59cea86058104b35d1ae3bd32bdf3a`, signer certificate SHA-256 `ed9953edf912c616b4acdc4d12ee873522cc0aa202b6c6da250aa50d2e3caca5`) and debug tester APK `Wasted-v4.0.1-debug.apk` (SHA-256 `7734a7d84f2c91765417068665b586172e90ef2a9dff430b24a4c90657f6fed7`) attached with `.sha256` files: <https://github.com/lateo-im/WastedFork/releases/tag/v4.0.1>. `v4.0.0` is
 historical/**OUTDATED** (its pre-release binaries predate F1–F16; do not use them for testing or
 installation). The final F20 verification review (review-5) returned **GO** on `72c4c87`:
 N-1–N-3 verified/closed, R-1–R-5 and NEW-01–NEW-08/D15 closed, no Critical/High/Medium/Low
@@ -166,8 +166,8 @@ wipe scheduling is implemented in v4.0.1 (future enhancement).
   applicable). The unsigned APK is build verification only and must never be distributed. The debug
   APK is signed with the Android debug certificate and cannot update a release install.
 - **`v4.0.0` is historical/OUTDATED:** its pre-release binaries predate F1–F16; do not use them for
-  testing or installation. `v4.0.1` is prepared awaiting local-keystore signing, tag, and
-  publication; it is not signed or published by the preparation commit.
+  testing or installation. `v4.0.1` is published as a **pre-release** (signed release + debug APKs
+  and checksums); stable promotion still requires owner approval and tester sign-off.
 - **Debug Mode defaults:** release builds start OFF (armed); debug builds start ON (blocked);
   explicit saved values win; corrupt/unreadable state fails closed ON; enabling Remote Management
   locally still forces Debug Mode ON.
@@ -176,8 +176,8 @@ wipe scheduling is implemented in v4.0.1 (future enhancement).
   server marks it terminal/expired (normal mode remains exactly-once).
 - **Tester gate:** on-device destructive validation remains deferred to the staged tester program
   (`TESTER_GUIDE.md` / `TESTER_REPORT_TEMPLATE.md`; D9/D14/OPEN-2). Stable promotion requires
-  project-owner approval and tester coverage/sign-off; v4.0.1 remains a pre-release until signed and
-  published.
+  project-owner approval and tester coverage/sign-off; v4.0.1 remains a published pre-release until
+  then.
 - **Not in v4.0.1:** parallel wipe scheduling/cancellation is a recorded future enhancement only
   (design pending, dedicated review/owner decision required).
 

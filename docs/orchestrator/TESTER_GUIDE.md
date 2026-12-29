@@ -7,15 +7,15 @@ on sacrificial hardware**. It complements the non-destructive JVM/CI gates in
 
 Use [`TESTER_REPORT_TEMPLATE.md`](TESTER_REPORT_TEMPLATE.md) for every report.
 
-> **v4.0.1 is prepared — awaiting signing/tag/publication (2026-12-29).** The final F20
-> verification review (review-5) returned **GO** on `72c4c87`: N-1–N-3 verified/closed, R-1–R-5 and
-> NEW-01–NEW-08/D15 closed, no Critical/High/Medium/Low findings (only non-blocking Info-1–Info-3,
-> received in preparation). Fix batches F1–F16, F17–F19/F18-corr, F20-fix, and F20-fix2 are
-> complete. The **v4.0.0 pre-release is historical/OUTDATED — do not use its APKs for testing**
-> (those binaries predate F1–F16). Wait for the signed `v4.0.1` pre-release
-> (`Wasted-v4.0.1.apk` and `Wasted-v4.0.1-debug.apk`); the tester instructions below apply to that
-> refreshed build. Stable promotion remains gated by owner approval and tester coverage/sign-off
-> (D9/D14/OPEN-2).
+> **v4.0.1 pre-release is published (2026-12-29):** use the [`v4.0.1` GitHub Release](https://github.com/lateo-im/WastedFork/releases/tag/v4.0.1)
+> (`Wasted-v4.0.1.apk` signed release, `Wasted-v4.0.1-debug.apk` debug tester build, and `.sha256`
+> files). The final F20 verification review (review-5) returned **GO** on `72c4c87`: N-1–N-3
+> verified/closed, R-1–R-5 and NEW-01–NEW-08/D15 closed, no Critical/High/Medium/Low findings (only
+> non-blocking Info-1–Info-3, received in preparation). Fix batches F1–F16, F17–F19/F18-corr,
+> F20-fix, and F20-fix2 are complete. The **v4.0.0 pre-release is historical/OUTDATED — do not use
+> its APKs for testing** (those binaries predate F1–F16). The tester instructions below apply to the
+> published `v4.0.1` pre-release. Stable promotion remains gated by owner approval and tester
+> coverage/sign-off (D9/D14/OPEN-2).
 
 ## Safety rules (mandatory)
 
@@ -187,10 +187,11 @@ a defect — under owner D15: duplicate local triggers accepted and queued seque
 (timeout outcome honesty, outbox chain blocking, tile lifecycle), F20-fix (R-1–R-5: Recast
 per-field debounce, trigger-service serialization, P2P partial timeout ACK wording, reconciliation
 warning wording, architecture wording), and F20-fix2 (N-1–N-3: mixed timeout partial wording,
-remote BestEffort timeout event, release docs). **`v4.0.1` is prepared — awaiting local-keystore
-signing, tag, and publication** (`versionCode 46`, `versionName 4.0.1`). The historical `v4.0.0`
-pre-release is **OUTDATED — do not use its APKs for testing**. Wait for the signed `v4.0.1`
-pre-release, then use it for the staged tester program.
+remote BestEffort timeout event, release docs). **`v4.0.1` is published as a pre-release**
+(`versionCode 46`, `versionName 4.0.1`, tag `v4.0.1`; signed release + debug APKs and checksums
+attached): <https://github.com/lateo-im/WastedFork/releases/tag/v4.0.1>. The historical `v4.0.0`
+pre-release is **OUTDATED — do not use its APKs for testing**. Use `v4.0.1` for the staged tester
+program.
 
 The call for testers is active; stable promotion is not automatic. The owner decides when tester
 coverage/sign-off is sufficient, or explicitly records risk acceptance. Until then `v4.0.1` remains

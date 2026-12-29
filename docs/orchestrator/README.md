@@ -12,7 +12,7 @@ needed to continue the work without prior chat context is in this repository.
 5. [`DECISIONS.md`](DECISIONS.md) — settled decisions and open product questions.
 6. [`REVIEWS.md`](REVIEWS.md) — public-safe review register, owner dispositions, fix-batch mapping.
 7. [`VERIFICATION.md`](VERIFICATION.md) — commands, environment, non-destructive test matrix.
-8. [`RELEASE.md`](RELEASE.md) — release 4.0.1 runbook (prepared — awaiting signing/tag/publication), signing/publish checklist, tester builds.
+8. [`RELEASE.md`](RELEASE.md) — release 4.0.1 runbook (pre-release published), signing/publish checklist, tester builds.
 9. [`TESTER_GUIDE.md`](TESTER_GUIDE.md) and [`TESTER_REPORT_TEMPLATE.md`](TESTER_REPORT_TEMPLATE.md)
    — staged tester program and required report format.
 
@@ -34,11 +34,13 @@ needed to continue the work without prior chat context is in this repository.
   (`aa8b45f70610dcd393b8c6b4ed5e9ddb934bc2bc`) and OwnDroid
   (`5f945cc78ca7ce3aaa355a4429429d71c649541f`). Details in [`BASELINE.md`](BASELINE.md).
 - Current status: **Milestones A–D complete and CI green**; OPEN-1 resolved (debug builds default
-  Debug Mode ON, release builds OFF; unreadable state fails closed). **Release 4.0.1 is prepared —
-  awaiting local-keystore signing, tag, and publication** (`versionCode 46`, `versionName 4.0.1`,
-  app-only: SQL/schema unchanged at 3.0.0/schema 1); release evidence and next steps are in
-  [`RELEASE.md`](RELEASE.md). The historical `v4.0.0` pre-release (`versionCode 45`, tag `v4.0.0`)
-  is marked **OUTDATED** on GitHub (binaries predate F1–F16; do not use them for testing).
+  Debug Mode ON, release builds OFF; unreadable state fails closed). **Release 4.0.1 is published as
+  a pre-release** (`versionCode 46`, `versionName 4.0.1`, tag `v4.0.1`, app-only: SQL/schema
+  unchanged at 3.0.0/schema 1; signed release + debug APKs and checksums in the
+  [`v4.0.1` GitHub Release](https://github.com/lateo-im/WastedFork/releases/tag/v4.0.1)); release
+  evidence is in [`RELEASE.md`](RELEASE.md). The historical `v4.0.0` pre-release (`versionCode 45`,
+  tag `v4.0.0`) is marked **OUTDATED/SUPERSEDED** on GitHub (binaries predate F1–F16; do not use them
+  for testing).
   Post-review triage and owner decisions D10–D15 are recorded in [`REVIEWS.md`](REVIEWS.md) and
   [`DECISIONS.md`](DECISIONS.md); automated post-review fix batches F1–F16 are complete (2026-12-29),
   and review-2 F17–F19/F18-corr, review-3 F20-fix (R-1–R-5) and review-4 F20-fix2 (N-1–N-3) are

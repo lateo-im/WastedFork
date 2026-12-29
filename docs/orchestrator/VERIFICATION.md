@@ -258,7 +258,7 @@ device, emulator, ADB, or destructive operation used. Commands were run from the
 | GitHub Actions wrapper validation on commit `d02d7d4` ([run `52579111132`](https://github.com/lateo-im/WastedFork/actions/runs/52579111132)) | **PASS** | Gradle wrapper validation succeeded. |
 | On-device checks | **NOT RUN** | Prohibited during implementation; device/tester gates remain approved gates (`TESTER_GUIDE.md`, D9/D14/OPEN-2). |
 
-## 3.13 Review-5/F20 closure and v4.0.1 preparation local verification (2026-12-29)
+## 3.13 Review-5/F20 closure, v4.0.1 preparation and publication verification (2026-12-29)
 
 Equipped local environment: portable JDK 17, Android SDK platform 36, Node 24, pnpm 12.18.0; no
 device, emulator, ADB, or destructive operation used. Commands were run from the repository root
@@ -274,7 +274,11 @@ non-blocking and received in this preparation).
 | `node --test tests/*.test.js` (`web/`) | **PASS** | 94 tests, 94 passed, 0 failed, 0 skipped. |
 | GitHub Actions Android CI on release preparation commit `b058487` ([run `52585823880`](https://github.com/lateo-im/WastedFork/actions/runs/52585823880)) | **PASS** | Web tests, JVM unit tests (507), `assembleDebug`, and unsigned `assembleRelease` succeeded. |
 | GitHub Actions wrapper validation on release preparation commit `b058487` ([run `52585823832`](https://github.com/lateo-im/WastedFork/actions/runs/52585823832)) | **PASS** | Gradle wrapper validation succeeded. |
-| On-device checks | **NOT RUN** | Prohibited during implementation; device/tester gates remain approved gates (`TESTER_GUIDE.md`, D9/D14/OPEN-2); v4.0.1 signing/tag/publication not performed in preparation. |
+| GitHub Actions Android CI on tag commit `57f8e11` ([run `52587512879`](https://github.com/lateo-im/WastedFork/actions/runs/52587512879)) | **PASS** | Web tests, JVM unit tests, `assembleDebug`, and unsigned `assembleRelease` succeeded. |
+| GitHub Actions wrapper validation on tag commit `57f8e11` ([run `52587512901`](https://github.com/lateo-im/WastedFork/actions/runs/52587512901)) | **PASS** | Gradle wrapper validation succeeded. |
+| `.\gradlew.bat assembleSignedRelease --no-daemon --console=plain` (local gitignored keystore) | **PASS** | Signed `Wasted-v4.0.1.apk` built (20,814,592 bytes); `apksigner` **Verifies** (v2, RSA 4096, `CN=Lateo Software...`, cert SHA-256 `ed9953ed...` matching v4.0.0 key); `aapt2` confirms `me.lucky.wasted`, `versionCode=46`, `versionName=4.0.1`; SHA-256 `205ca6af...`; debug `Wasted-v4.0.1-debug.apk` (25,055,485 bytes; SHA-256 `7734a7d8...`) built and verified with debug certificate. Generated assets inspected and restored; signing files stayed ignored. |
+| Tag `v4.0.1` + GitHub pre-release publication | **PASS** | Tag pushed at `57f8e11`; pre-release <https://github.com/lateo-im/WastedFork/releases/tag/v4.0.1> (`prerelease=true`, `draft=false`) with signed release APK + `.sha256` and debug APK + `.sha256`; downloaded release and debug APKs re-hashed and matched (see `RELEASE.md`). `v4.0.0` marked SUPERSEDED/OUTDATED. |
+| On-device checks | **NOT RUN** | Prohibited during implementation; device/tester gates remain approved gates (`TESTER_GUIDE.md`, D9/D14/OPEN-2). `v4.0.1` remains a pre-release pending owner approval/tester sign-off. |
 
 ## 4. Required test coverage by milestone
 
@@ -502,7 +506,8 @@ program is defined in [`TESTER_GUIDE.md`](TESTER_GUIDE.md) and
 - Until approved tester results are recorded, all device-specific confidence comes from fakes/unit
   tests plus `assembleDebug` compilation in CI. Automated post-review fix batches F1–F16, review-2
   F17–F19/F18-corr, review-3 F20-fix, and review-4 F20-fix2 are complete; the F20 independent
-  verification gate is closed by review-5 **GO** (2026-12-29). `v4.0.1` is prepared — awaiting
-  local-keystore signing, tag, and publication; `v4.0.0` remains historical/OUTDATED. Stable
-  promotion remains gated by the project owner's approval and owner-approved tester
-  coverage/sign-off (D9/D14/OPEN-2); no stable promotion was performed.
+  verification gate is closed by review-5 **GO** (2026-12-29). `v4.0.1` is published as a
+  pre-release (tag `v4.0.1` at `57f8e11`; signed release + debug APKs/checksums attached, verified);
+  `v4.0.0` remains historical/OUTDATED/SUPERSEDED. Stable promotion remains gated by the project
+  owner's approval and owner-approved tester coverage/sign-off (D9/D14/OPEN-2); no stable promotion
+  was performed.
