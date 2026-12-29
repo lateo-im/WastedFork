@@ -916,7 +916,10 @@ pending. F19 and F20 remain pending; `v4.0.0` remains a pre-release marked OUTDA
   `testDebugUnitTest` 470/470 (52 suites, 0 failures/errors/skips), `assembleDebug`, unsigned
   `assembleRelease`, web tests 94/94; generated assets inspected and restored. Non-destructive only;
   sequential duplicate-trigger checks remain tester gates (`TESTER_GUIDE.md`, D9/D14/OPEN-2).
-  Commit/CI evidence recorded in the follow-up docs commit.
+  Commit `d9617ca`;
+  [Android CI run 52557284568](https://github.com/lateo-im/WastedFork/actions/runs/52557284568) and
+  [wrapper validation run 52557284375](https://github.com/lateo-im/WastedFork/actions/runs/52557284375)
+  succeeded.
 
 ### F19 — Timeout outcome honesty, outbox chain blocking, remaining UI/test closure (NEW-05, NEW-06, NEW-08 remaining)
 

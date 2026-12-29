@@ -33,7 +33,8 @@ verification gate remain pending.
   part of D14, and aligned AGENTS/ARCHITECTURE/README/TESTER_GUIDE/VERIFICATION/REVIEWS/ROADMAP.
 - **Verification:** 470 non-destructive JVM unit tests (52 suites; 0 failures/errors/skips), 94 web
   tests, `assembleDebug`, and unsigned `assembleRelease` passed locally; generated assets
-  inspected and restored. Commit/CI evidence recorded in the follow-up docs commit.
+  inspected and restored. Commit `d9617ca` passed Android CI (run `52557284568`) and Gradle wrapper
+  validation (run `52557284375`).
 
 ## Unreleased — review-2 fix batch F18 (December 29, 2026)
 

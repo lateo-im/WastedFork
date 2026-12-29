@@ -452,6 +452,8 @@ release asset changed.
   (D14 updated only for the superseded dispatch-rejection part); AGENTS/ARCHITECTURE/README/
   TESTER_GUIDE/CHANGELOG/VERIFICATION/ROADMAP aligned.
 - **Gates:** local `testDebugUnitTest` 470/470 (52 suites), `assembleDebug`, unsigned
-  `assembleRelease`, web tests 94/94; generated assets inspected and restored. Commit/CI evidence
-  recorded in the follow-up docs commit. Non-destructive only; sequential duplicate-trigger
-  lifecycle checks remain tester gates (`TESTER_GUIDE.md`, D9/D14/OPEN-2).
+  `assembleRelease`, web tests 94/94; generated assets inspected and restored. Commit `d9617ca`;
+  [Android CI run 52557284568](https://github.com/lateo-im/WastedFork/actions/runs/52557284568) and
+  [wrapper validation run 52557284375](https://github.com/lateo-im/WastedFork/actions/runs/52557284375)
+  succeeded. Non-destructive only; sequential duplicate-trigger lifecycle checks remain tester
+  gates (`TESTER_GUIDE.md`, D9/D14/OPEN-2).
