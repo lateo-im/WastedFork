@@ -369,6 +369,13 @@ that the provisioner and trigger/P2P-reset/remote/wipe paths never call
   raw `dumpsys account list`/`dumpsys user` output, account names/emails, and profile names are
   never written to logcat. Legacy setup helper return values/commands are unchanged (D12). A static
   grep test guards against reintroducing raw account diagnostic logging.
+- Shizuku readiness (F16): `ShizukuManager.readiness()` delegates to the Android-free
+  `ShizukuReadiness.resolve(isRunning, hasPermission, isConnected)` resolver (not running →
+  permission missing → shell not connected → ready; any exception → `UNAVAILABLE`). Readiness only
+  inspects those checks and never requests permission, binds the user service, or executes a
+  command; `ShizukuReadinessTest` covers all states/exceptions and a source guard keeps
+  `readiness()` non-prompting, while `ShizukuWipeBackendTest` covers every `ShellReadiness` state
+  with zero commands. Physical Shizuku service/binder behavior remains device-validation scope.
 - `admin/privilege/RootShellService.kt`: libsu `RootService` running in root context; rejects/returns
   failure unless `Process.myUid() == 0`; command set matches the bounded best-effort wipe operations
   (app data/cache, external storage, awaited TRIM) with per-operation results and timeouts. Root is
@@ -422,7 +429,14 @@ All local triggers converge on `Utils.fire(trigger, safe)`:
 
 - Ingress gate stays in `P2PController`: only a paired peer (`pairedAt > 0`, paired/revoked checks)
   after existing transport authentication reaches `RemoteControlManager.handleResetCommandMessage`.
-  Do not weaken pairing/authentication/revocation.
+  Do not weaken pairing/authentication/revocation. The gate is expressed by the pure
+  `P2PIngressGate` shared by `MessageServer` (TLS client certificate presence, handshake identity
+  and certificate-hash match, paired-peer pinned-certificate check, message sender/recipient bound
+  to the authenticated peer) and `P2PController` (revoked senders dropped; `RESET_COMMAND` admitted
+  only for non-revoked paired peers). `P2PIngressGateTest` covers revoked, unpaired/missing, and
+  unauthenticated-transport cases (missing client cert, timeout, malformed handshake, certificate
+  mismatch, invalid identity, paired pin change, message identity mismatch) plus a static guard
+  that both production paths use the gate (F16).
 - After that gate, execute immediately. Remove the mandatory local confirmation path from
   `handleResetCommandMessage` (`_pendingReset` queue / `confirmRemoteReset` / `declineRemoteReset`).
   If `remoteResetConfirmationEnabled` remains in wire/settings models for backward compatibility, it
@@ -473,10 +487,11 @@ Target `RemoteCommandProcessor.executeForceReset` behavior:
    after destructive work already completed). The row must never return to `queued`/`received`/
    `executing` for another destructive attempt. Force-reset server transitions are queued in the
    encrypted outbox via `queueTransition` only after the local terminal state is persisted and are
-   drained separately by `drainOutbox` with bounded attempts and a per-call timeout; queue
-   timeout/error and later drain failures never block, retry, or alter the local result. Local
-   events are emitted from the persisted local state. Server transition failure must not mark the
-   local command failed or pending.
+   drained separately by `drainOutbox` with bounded attempts and a per-call timeout. Outbox retries
+   re-deliver server transition notifications only and never invoke `reset()` again or cause a
+   destructive retry; queue timeout/error and later drain failures never block, retry, or alter
+   the local result. Local events are emitted from the persisted local state. Server transition
+   failure must not mark the local command failed or pending.
 6. **No auto-resume.** On startup/processPending, any `force_reset` row left in `executing` was
    possibly already attempted: mark it terminal locally (`failed` / `interrupted_before_reset`) and
    enqueue its best-effort server notification chain in the outbox; never call `reset()` for it.
@@ -499,7 +514,7 @@ Target `RemoteCommandProcessor.executeForceReset` behavior:
    `debug_mode_on/off` additionally require verified commit+read-back persistence before reporting
    `applied` (F2, `debug_mode_write_failed` otherwise).
 
-`RemoteCommandProcessorTest` updates: force reset executes once with all server transitions failing;
+`RemoteCommandProcessorTest` covers: force reset executes once with all server transitions failing;
 a suspending/non-returning server transition never delays reset and transitions are queued only
 after terminal local state; outbox queue timeout/error never blocks or alters the local result;
 debug ON blocks with zero calls; interrupted `executing` is never executed; redelivered/terminal

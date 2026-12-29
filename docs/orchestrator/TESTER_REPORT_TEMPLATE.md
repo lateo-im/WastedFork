@@ -43,7 +43,7 @@ secrets or personal data (see redaction list in [`TESTER_GUIDE.md`](TESTER_GUIDE
 
 ## 5. Evidence and observations
 
-- Observed UI messages / result (`Initiated`, `BestEffort`, `Failed`, `DebugBlocked`):
+- Observed UI messages / result (`Initiated`, `BestEffort`, `Partial`, `Failed`, `DebugBlocked`, `NotSupported`):
 - P2P ACK / remote command state (if applicable):
 - Relevant sanitized logcat excerpt (redacted):
 - Screenshots/attachments (redacted):

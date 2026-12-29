@@ -145,6 +145,22 @@ destructive operation used. Commands were run from the repository root (web test
 | GitHub Actions wrapper validation on commit `c8eb1b5` ([run `52476206472`](https://github.com/lateo-im/WastedFork/actions/runs/52476206472)) | **PASS** | Gradle wrapper validation succeeded. |
 | On-device checks | **NOT RUN** | Prohibited during implementation; real libsu bind behavior remains device/tester scope (D9/D14). |
 
+## 3.6 Post-review F16 local verification (2026-12-29)
+
+Equipped local environment: portable JDK 17, Android SDK platform 36, Node 24, pnpm 12.18.0; no
+device, emulator, ADB, or destructive operation used. Commands were run from the repository root
+(web tests from `web/`).
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| `.\gradlew.bat testDebugUnitTest --no-daemon --console=plain` | **PASS** | 442 tests, 0 failures/errors/skips (48 suites), including new `P2PIngressGateTest` (10), `ShizukuReadinessTest` (6), and `ShizukuWipeBackendTest` (+1 = 15); F1–F15 gap tests re-verified. |
+| `.\gradlew.bat assembleDebug --no-daemon --console=plain` | **PASS** | Debug APK assembled; generated assets inspected and restored because they were incidental line-ending/hash churn only. |
+| `.\gradlew.bat assembleRelease --no-daemon --console=plain` | **PASS** | Unsigned release APK assembled for verification only (not published). |
+| `node --test tests/*.test.js` (`web/`) | **PASS** | 94 tests, 94 passed, 0 failed, 0 skipped. |
+| GitHub Actions Android CI on final F16 code commit | **RECORDED IN FOLLOW-UP** | Web tests, JVM unit tests, `assembleDebug`, and unsigned `assembleRelease`; run link/ID recorded in `ROADMAP.md`/`REVIEWS.md` F16 evidence after the push. |
+| GitHub Actions wrapper validation on final F16 code commit | **RECORDED IN FOLLOW-UP** | Gradle wrapper validation; run link/ID recorded in `ROADMAP.md`/`REVIEWS.md` F16 evidence after the push. |
+| On-device checks | **NOT RUN** | Prohibited during implementation; device/binder checks remain approved tester gates (D9/D14/OPEN-2). |
+
 ## 4. Required test coverage by milestone
 
 Use pure JVM JUnit tests with fakes; existing helpers (`InMemorySharedPreferences`,
@@ -272,8 +288,14 @@ dispositions. Required non-destructive JVM coverage includes:
 - F15: single off-main support+tier snapshot seam/threading test proving UI/tile readiness is not
   invoked on the main thread, single `WipeBackends`/readiness pass, shared Home/tile behavior,
   and lifecycle-cancellation-safe result delivery.
-- F16: full P2P ingress-gate cases (revoked/unpaired/unauthenticated transport), remaining test
-  gaps, documentation alignment, and equipped/CI gates.
+- F16: audited F1–F15 verification gaps; full P2P ingress-gate seam/tests (revoked, unpaired/
+  missing, unauthenticated transport: no client cert, timeout, malformed handshake, certificate
+  mismatch, invalid identity, paired pin change, message identity mismatch, static production
+  guard); Shizuku non-prompting readiness resolver/tests + every backend readiness state; normal-
+  mode idempotence/redelivery confirmation and no direct-boot exactly-once doc promise; docs
+  alignment (outbox retries are server-notification-only, manual port tests pure/local seam with
+  device checks in tester matrix) and equipped/CI gates; `v4.0.0` remains pre-release pending
+  owner/tester sign-off.
 
 ## 5. Milestone completion checklist
 
@@ -307,5 +329,6 @@ program is defined in [`TESTER_GUIDE.md`](TESTER_GUIDE.md) and
   manual), including normal-mode idempotence and the accepted direct-boot at-least-once limitation
   (D13). Reports use the template and redact secrets/personal data.
 - Until approved tester results are recorded, all device-specific confidence comes from fakes/unit
-  tests plus `assembleDebug` compilation in CI. Stable promotion requires the remaining review fix
-  batches and owner-approved tester coverage/sign-off.
+  tests plus `assembleDebug` compilation in CI. Automated post-review fix batches F1–F16 are
+  complete; stable promotion remains gated by the project owner's approval and owner-approved tester
+  coverage/sign-off (D9/D14/OPEN-2). `v4.0.0` remains a pre-release until then.

@@ -25,8 +25,9 @@ privilege path.
   best-effort erasure priority, direct-boot configuration freshness without a protected-storage
   dependency, unchanged Debug Mode policy, legacy Device Owner setup helpers documented as an
   optional setup-only exception, accepted direct-boot remote journal at-least-once limitation,
-  background/timeout policy, and the tester program. Release 4.0.0 stays pre-release until the
-  remaining review fix batches in `ROADMAP.md` close.
+  background/timeout policy, and the tester program. Automated post-review fix batches F1–F16 are
+  complete (2026-12-29); Release 4.0.0 remains a pre-release pending project-owner promotion
+  approval and tester coverage/sign-off (D9/D14/OPEN-2).
 
 ## Threat model and priority
 

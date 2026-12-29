@@ -89,7 +89,8 @@ instructions; resolve them explicitly with the project owner.
   Then reset runs once without requiring any server transition.
 - Server transitions/events (including `reset_initiated`) and ACK-like notifications are
   best-effort; their failure never blocks the wipe, marks the local command failed/pending, or
-  causes retry.
+  causes a destructive retry (bounded outbox retries only re-deliver server transition
+  notifications and never re-invoke reset).
 - A terminal non-retryable local state is persisted after the attempt. In normal mode, startup
   recovery treats any interrupted `executing` force-reset row as consumed/failed and never
   re-executes it. Redelivered command IDs are ignored; no automatic resume.
@@ -203,7 +204,9 @@ instructions; resolve them explicitly with the project owner.
 No open product questions remain after the post-review owner decisions (2026-12-29). See
 `Resolved questions log` for the Debug Mode defaults, on-device testing program, and review-1
 dispositions (D10–D14). On-device destructive validation remains restricted to approved tester
-hardware per D9/D14.
+hardware per D9/D14. Automated post-review fix batches F1–F16 are complete (2026-12-29); stable
+promotion of `v4.0.0` remains a project-owner decision after tester coverage/sign-off
+(D9/D14/OPEN-2) and does not change D10–D14.
 
 ## Resolved questions log
 
@@ -233,3 +236,8 @@ hardware per D9/D14.
   unchanged; future guided automation candidate); D13 direct-boot remote journal at-least-once
   limitation accepted and documented; D14 background/timeout policy (option A) and structured
   tester program. Public-safe register: `REVIEWS.md`.
+- **Post-review F16 verification closure (2026-12-29):** automated fix batches F1–F16 complete;
+  F1–F15 verification gaps audited, P2P ingress gate and Shizuku readiness covered with JVM tests,
+  normal-mode idempotence/redelivery confirmed, and canonical docs aligned with D10–D14. `v4.0.0`
+  remains a pre-release pending project-owner promotion approval and tester coverage/sign-off
+  (D9/D14/OPEN-2); D10–D14 unchanged.

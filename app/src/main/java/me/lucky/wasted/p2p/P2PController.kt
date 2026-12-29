@@ -30,6 +30,7 @@ import me.lucky.wasted.p2p.models.Peer
 import me.lucky.wasted.p2p.network.P2PNetwork
 import me.lucky.wasted.p2p.pairing.PairingManager
 import me.lucky.wasted.p2p.protocol.P2PResetCommandHandler
+import me.lucky.wasted.p2p.protocol.P2PIngressGate
 import me.lucky.wasted.p2p.protocol.RemoteControlManager
 import me.lucky.wasted.p2p.protocol.SettingsSyncManager
 
@@ -416,7 +417,7 @@ class P2PController private constructor(context: Context) {
     suspend fun getAllKnownPeers(): List<Peer> = peerDao.getAllPeers()
 
     private suspend fun handleIncomingMessage(message: Message) {
-        if (revokedPeers.contains(message.fromDeviceId)) return
+        if (P2PIngressGate.isRevokedSender(message.fromDeviceId, revokedPeers)) return
         val peer = peerDao.getPeerById(message.fromDeviceId)
         val isPairedPeer = P2PResetCommandHandler.isPairedPeer(peer?.pairedAt)
 
@@ -426,7 +427,14 @@ class P2PController private constructor(context: Context) {
             MessageType.SETTINGS_RESPONSE -> if (isPairedPeer) settingsSyncManager.handleSettingsResponseMessage(message)
             MessageType.SETTINGS_CHANGE -> if (isPairedPeer) handleIncomingSettingsChange(message)
             MessageType.RESET_ACK -> if (isPairedPeer) handleIncomingResetAck(message)
-            MessageType.RESET_COMMAND -> if (isPairedPeer) remoteControlManager.handleResetCommandMessage(message)
+            MessageType.RESET_COMMAND -> if (P2PIngressGate.admitPairedCommandMessage(
+                    message.fromDeviceId,
+                    revokedPeers,
+                    peer?.pairedAt,
+                )
+            ) {
+                remoteControlManager.handleResetCommandMessage(message)
+            }
             MessageType.PAIRING_REQUEST -> handleIncomingPairingRequest(message)
             MessageType.PAIRING_RESPONSE -> handleIncomingPairingResponse(message)
             else -> Unit

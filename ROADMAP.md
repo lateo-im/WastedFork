@@ -4,14 +4,14 @@ Canonical execution plan for WastedFork. Read [`AGENTS.md`](AGENTS.md) first, th
 [`docs/orchestrator/ARCHITECTURE.md`](docs/orchestrator/ARCHITECTURE.md) before implementing a
 milestone.
 
-**Current status (2026-12-28):** baseline published on `lateo-im/WastedFork` (`mod`).
-**Milestone A complete and CI green**; **OPEN-1 resolved** (debug builds default Debug Mode ON /
-wipe blocked, release builds default OFF; unreadable state still fails closed). **Milestone B
-complete and CI green** (typed Device Owner provisioning, structured shell result; JVM tests,
-debug build, and web tests verified). **Milestone C complete and CI green** (root + Dhizuku
-backends, structured Shizuku backend; JVM tests, debug build, and web tests verified).
-**Milestone D complete and CI green** (local trigger integration + isolated lock, tile backend
-readiness, immediate paired P2P reset with best-effort ACK, journal-authoritative remote
+**Current status (2026-12-28; post-review closure updated 2026-12-29):** baseline published on
+`lateo-im/WastedFork` (`mod`). **Milestone A complete and CI green**; **OPEN-1 resolved** (debug
+builds default Debug Mode ON / wipe blocked, release builds default OFF; unreadable state still
+fails closed). **Milestone B complete and CI green** (typed Device Owner provisioning, structured
+shell result; JVM tests, debug build, and web tests verified). **Milestone C complete and CI green**
+(root + Dhizuku backends, structured Shizuku backend; JVM tests, debug build, and web tests
+verified). **Milestone D complete and CI green** (local trigger integration + isolated lock, tile
+backend readiness, immediate paired P2P reset with best-effort ACK, journal-authoritative remote
 `force_reset`; JVM tests, debug build, and web tests verified). All planned milestones A–D are
 complete; on-device destructive validation remains deferred per `DECISIONS.md` (D9/OPEN-2).
 
@@ -19,9 +19,13 @@ complete; on-device destructive validation remains deferred per `DECISIONS.md` (
 delta from code tag `v4.0.0` / `61c8f51`): 17 findings confirmed (16 from review-1 plus LOW-05),
 0 false positives. Owner decisions D10–D14 recorded in `DECISIONS.md`; public-safe register in
 [`docs/orchestrator/REVIEWS.md`](docs/orchestrator/REVIEWS.md). Two findings are accepted
-risk/limitations (`LOW-01`, `HIGH-02`); the remaining fix batches are tracked below. **Release
-4.0.0 remains a pre-release**; stable promotion is gated by the remaining batches and tester
-coverage/sign-off.
+risk/limitations (`LOW-01`, `HIGH-02`); fix batches F1–F16 are tracked below and complete.
+**Release 4.0.0 remains a pre-release**; stable promotion is gated by project-owner promotion
+approval and tester coverage/sign-off (D9/D14/OPEN-2).
+
+**Pre-stable gate (2026-12-29):** automated post-review batches F1–F16 are complete; project
+owner/tester sign-off is pending. `v4.0.0` stays a pre-release and no tag, release, or release
+asset was changed by F16.
 
 ## Operating rules
 
@@ -402,8 +406,8 @@ App-only release; runbook, artifact checksums, and full checklist: [`docs/orches
 - [x] Debug tester APK attached alongside the signed release APK:
       `Wasted-v4.0.0-debug.apk` (Debug Mode ON by default, wipe paths blocked; debuggable), SHA-256
       `bdfe6d502d58f79cff83d25791f72c6a4b12a312f577f20386fded49e5ae928c`, plus `.sha256`.
-- [ ] Optional tester on-device validation (deferred per OPEN-2; promote from pre-release when
-      feedback is available).
+- [ ] Tester coverage/sign-off and project-owner stable-promotion approval (deferred per
+      D9/D14/OPEN-2; `v4.0.0` remains a pre-release until then; not an F16 promotion).
 
 ---
 
@@ -413,8 +417,9 @@ Source: [`docs/orchestrator/REVIEWS.md`](docs/orchestrator/REVIEWS.md) and revie
 was static and non-destructive; no source changes were made during triage. Owner decisions are in
 `DECISIONS.md` (D10–D14). Fix batches are small, independently verifiable slices. **Keep `v4.0.0`
 as pre-release until the pre-stable gate closes.** Suggested order: F1–F3 (gate/storage), F4–F6
-(remote), F7–F8 (runtime/bridges), F9–F12, F13–F15, then F16 verification/tester closure. Recommended
-pre-stable gate: F1–F4, F6–F11, F12–F16 (F5 documentation limitation completed 2026-12-29).
+(remote), F7–F8 (runtime/bridges), F9–F12, F13–F15, then F16 verification/tester closure.
+Pre-stable automated gate: F1–F16 complete. The remaining pre-stable gate is project-owner
+approval and tester coverage/sign-off (D9/D14/OPEN-2).
 F1–F3 (gate/storage) are complete (2026-12-29, commit `8adf437`, CI green).
 F4–F6 (remote) are complete (2026-12-29, commit `e813bab`, CI green).
 F7–F8 (runtime/bridges) are complete (2026-12-29, commit `2fb8ec1`, CI green).
@@ -422,6 +427,10 @@ F9–F12 (outcome honesty, provisioning recovery, setup helper guard, manual wip
 (2026-12-29, commit `e064d02`, CI green).
 F13–F15 (root readiness, account diagnostics redaction, async support/tier status) are complete
 (2026-12-29, commit `c8eb1b5`, CI green).
+F16 (verification closure, tester program, pre-stable gate) is complete (2026-12-29; local gates
+green; CI evidence recorded below). All automated post-review fix batches F1–F16 are complete;
+`v4.0.0` remains a pre-release pending project-owner promotion approval and tester coverage/sign-off
+(D9/D14/OPEN-2).
 
 ### F1 — Direct-boot configuration freshness and threat-model documentation (CRIT-01, LOW-01; D10/D11)
 
@@ -511,10 +520,10 @@ F13–F15 (root readiness, account diagnostics redaction, async support/tier sta
   re-execution; normal credential-protected mode remains exactly-once.
 - [x] Update D7/DECISIONS, README, ARCHITECTURE, VERIFICATION, and release/tester docs to state the
       direct-boot limitation and remove exactly-once claims for direct boot (2026-12-29).
-- [ ] Confirm in F16 verification review that normal-mode idempotence/redelivery tests remain green
-      and no doc promises direct-boot exactly-once.
+- [x] Confirmed in F16 verification review (2026-12-29): normal-mode idempotence/redelivery tests
+      remain green and no canonical doc promises direct-boot exactly-once.
 - F4–F6 verification note (2026-12-29): D13/D7 unchanged; no direct-boot exactly-once promise was
-  introduced in the updated remote documentation; final confirmation remains F16.
+  introduced in the updated remote documentation; final confirmation completed in F16.
 
 ### F6 — Conditional journal updates and reconcile/processor serialization (MED-03)
 
@@ -737,19 +746,39 @@ F13–F15 (root readiness, account diagnostics redaction, async support/tier sta
 
 ### F16 — Verification closure, tester program, and pre-stable gate (all remaining findings)
 
+**Status:** Complete (2026-12-29). **Pre-stable gate: automated batches F1–F16 complete; project
+owner/tester sign-off pending.** `v4.0.0` remains a pre-release; F16 does not promote, tag, or
+change release assets.
+
 - [x] Create tester guidance and report template (`docs/orchestrator/TESTER_GUIDE.md`,
       `docs/orchestrator/TESTER_REPORT_TEMPLATE.md`): non-destructive debug-build checks on
       non-sacrificial hardware (Debug Mode ON only), destructive sacrificial-hardware matrix,
       required report fields, and redaction rules (D14; 2026-12-29).
-- [ ] Close remaining test gaps from `REVIEWS.md`: direct-boot freshness/no protected-storage
-      dependency, hanging backend, hidden-API bridge, Debug Mode store failure/corruption, partial
-      outcome, provisioning interruption, journal race/multi-engine, Android manual port, full
-      P2P ingress gate (revoked/unpaired/unauthenticated transport), root/Shizuku bind/readiness.
-- [ ] Align remaining documentation inconsistencies (outbox retry, manual test claims, README/
-      DECISIONS after owner decisions); update `REVIEWS.md` status/evidence.
-- [ ] Run equipped/CI gates: web tests, `testDebugUnitTest`, `assembleDebug`, unsigned
-      `assembleRelease`; record evidence. Keep `v4.0.0` pre-release until the owner approves stable
-      promotion and tester coverage/sign-off (D9/D14/OPEN-2).
+- [x] Close remaining test gaps from `REVIEWS.md`: audit each F1–F15 gap; add full P2P ingress-gate
+      coverage (revoked/unpaired/unauthenticated transport, message identity, paired pin checks)
+      and Shizuku readiness coverage (pure non-prompting resolver/state/exception tests plus
+      explicit `UNAVAILABLE` backend readiness); confirm normal-mode idempotence/redelivery tests
+      and no direct-boot exactly-once documentation promise (F5/F16). Remaining device/binder
+      checks stay in the approved tester matrix.
+- [x] Align remaining documentation inconsistencies (outbox bounded retries only re-deliver server
+      notifications and never retry the local wipe; manual port tests described as pure/local
+      filesystem seam with device checks in the tester matrix; README/DECISIONS/ARCHITECTURE/
+      RELEASE/AGENTS aligned with owner decisions D10–D14 and pre-stable status); update
+      `REVIEWS.md` status/evidence.
+- [x] Run equipped/CI gates: web tests, `testDebugUnitTest`, `assembleDebug`, unsigned
+      `assembleRelease`; record evidence. Keep `v4.0.0` pre-release until the project owner
+      approves stable promotion and tester coverage/sign-off (D9/D14/OPEN-2).
+- Evidence (2026-12-29): non-destructive local gates — `testDebugUnitTest` 442/442 (48 suites; new
+  `P2PIngressGateTest` 10, `ShizukuReadinessTest` 6, `ShizukuWipeBackendTest` +1), `assembleDebug`,
+  unsigned `assembleRelease`, web tests 94/94; generated assets inspected and restored. F1–F15 gaps
+  re-verified one by one (`PreferenceMirrorFreshnessTest`, `DebugModeStateModelTest`/
+  `RemoteBootPolicyTest`, `WipeOrchestratorTest`/`TriggerActionTest`, hidden-API/bridge tests,
+  `DeviceOwnerProvisionerTest`, `RemoteCommandProcessorTest`/`RemoteSyncCoordinatorTest`/
+  `DirectBootCommandDaoTest`, `ManualWipeLocalPortTest`, `RootShellClientTest`, new
+  `P2PIngressGateTest`/`ShizukuReadinessTest`); detailed evidence in `REVIEWS.md` F16 section.
+  Docs aligned in README/DECISIONS/ARCHITECTURE/RELEASE/CHANGELOG/AGENTS/TESTER_GUIDE/
+  VERIFICATION; `v4.0.0` remains pre-release with owner/tester sign-off pending. Full evidence:
+  commit/CI recorded in the follow-up docs commit below.
 
 ## Future enhancements (not pre-stable gates)
 

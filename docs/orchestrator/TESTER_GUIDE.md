@@ -57,9 +57,10 @@ Run only checks that cannot destroy user data. Helpful coverage:
   root/Shizuku/Dhizuku status displays without prompting; Debug Mode ON/OFF confirmation dialog can
   be opened and cancelled without toggling OFF.
 - **P2P pairing (no real reset):** pair/unpair two test phones if available; send settings; verify
-  pairing/revocation gates; send a reset command between paired devices while the receiving device
-  has Debug Mode **ON** and verify the blocked result/ACK path. Never use a release build or turn
-  Debug Mode OFF for this check.
+  pairing/revocation gates (a revoked, unpaired, or unauthenticated/uncertified peer reset command
+  is rejected); send a reset command between paired devices while the receiving device has Debug
+  Mode **ON** and verify the blocked result/ACK path. Never use a release build or turn Debug Mode
+  OFF for this check.
 - **Remote Management (if configured):** enrollment/sync/status and a remote `force_reset` to a
   device with Debug Mode ON should return blocked with zero destructive work. Do not issue
   `debug_mode_off` to a non-sacrificial device.
@@ -128,6 +129,9 @@ instead of a public issue with exploit steps.
 
 ## Stable promotion
 
-The call for testers is active; stable promotion is not automatic. The owner decides when the
-review fix batches and tester coverage are sufficient, or explicitly records risk acceptance. Until
-then the release remains a pre-release (D14/OPEN-2).
+**Pre-stable gate (2026-12-29):** automated review fix batches F1–F16 are complete; project-owner
+approval and tester coverage/sign-off are pending.
+
+The call for testers is active; stable promotion is not automatic. The owner decides when tester
+coverage/sign-off is sufficient, or explicitly records risk acceptance. Until then the release
+remains a pre-release (D9/D14/OPEN-2).

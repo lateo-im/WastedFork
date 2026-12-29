@@ -1,9 +1,46 @@
 # Changelog
 
+## Unreleased — post-review closure F16 (December 29, 2026)
+
+No app version, package, dependency, build-stack, or release artifact change; `v4.0.0` remains a
+**pre-release** pending project-owner promotion approval and tester coverage/sign-off
+(D9/D14/OPEN-2). F16 does not promote, tag, or change release assets. **Pre-stable gate: automated
+batches F1–F16 complete; owner/tester sign-off pending.**
+
+- **P2P ingress gate (verification gap 10):** added the Android-free `P2PIngressGate` shared by
+  `MessageServer` and `P2PController`. Transport authentication checks client-certificate presence,
+  handshake timeout/format, certificate-hash match, identity validity, paired-peer pinned
+  certificate, and message sender/recipient binding; controller admission drops revoked senders and
+  requires a paired peer for `RESET_COMMAND`. `P2PIngressGateTest` (10 tests) covers revoked,
+  unpaired/missing/blank, and unauthenticated-transport cases plus a static production-path guard;
+  pairing/authentication/revocation behavior is unchanged.
+- **Shizuku readiness (verification gap 11 follow-up):** `ShizukuManager.readiness()` now delegates
+  to the pure non-prompting `ShizukuReadiness.resolve(isRunning, hasPermission, isConnected)`
+  resolver (not running → permission missing → shell not connected → ready; any exception →
+  `UNAVAILABLE`). `ShizukuReadinessTest` (6 tests) covers all states/exceptions and a source guard
+  against prompting/binding/executing in readiness; `ShizukuWipeBackendTest` now covers the generic
+  `UNAVAILABLE` state too (15 tests).
+- **F1–F15 gap audit / F5–F16 confirmation:** re-verified direct-boot freshness/no protected
+  storage, hanging backend/off-main triggers, hidden-API bridges, Debug Mode failure/corruption,
+  partial outcomes, provisioning interruption, journal races/multi-engine, manual port tests, and
+  root readiness; confirmed normal-mode idempotence/redelivery tests remain green and canonical
+  docs contain no direct-boot exactly-once promise (D13/F5). All verification gaps are closed;
+  device/binder matrices remain approved tester gates.
+- **Documentation alignment:** outbox retries are documented as bounded server-notification
+  retries only (never re-invoking/retrying the local wipe); manual port tests are described as the
+  pure/local filesystem seam with device storage checks in the tester matrix; README/DECISIONS/
+  ARCHITECTURE/RELEASE/AGENTS/TESTER_GUIDE/TESTER_REPORT_TEMPLATE/VERIFICATION/ROADMAP/REVIEWS
+  aligned with owner decisions D10–D14 and the pre-stable gate status (no D10–D14 changes).
+- **Verification:** 442 non-destructive JVM unit tests (48 suites; 0 failures/errors/skips), 94 web
+  tests, `assembleDebug`, and unsigned `assembleRelease` passed locally; generated assets
+  inspected and restored. Commit/CI evidence is recorded in the F16 evidence follow-up in
+  `ROADMAP.md`/`REVIEWS.md`/`VERIFICATION.md`.
+
 ## Unreleased — post-review fixes F13–F15 (December 29, 2026)
 
 No app version, package, dependency, build-stack, or release artifact change; `v4.0.0` remains a
-pre-release until the remaining review fix batch and tester coverage close.
+pre-release pending project-owner promotion approval and tester coverage/sign-off (F1–F16 automated
+batches complete 2026-12-29).
 
 - **F13 — root readiness reflects connection errors (LOW-02):** `RootShellClient` now uses an
   injectable bind/connection seam (libsu production binder preserved) and tracks connection error
@@ -29,7 +66,8 @@ pre-release until the remaining review fix batch and tester coverage close.
 ## Unreleased — post-review fixes F9–F12 (December 29, 2026)
 
 No app version, package, dependency, build-stack, or release artifact change; `v4.0.0` remains a
-pre-release until the remaining review fix batches and tester coverage close.
+pre-release pending project-owner promotion approval and tester coverage/sign-off (F1–F16 automated
+batches complete 2026-12-29).
 
 - **F9 — partial outcome honesty and P2P ACK mapping (MED-01, LOW-05):** `ResetResult.Partial`
   preserves completed best-effort attempts/report and blocked backend IDs when Debug Mode turns ON
@@ -67,7 +105,8 @@ pre-release until the remaining review fix batches and tester coverage close.
 ## Unreleased — post-review fixes F7–F8 (December 29, 2026)
 
 No app version, package, dependency, build-stack, or release artifact change; `v4.0.0` remains a
-pre-release until the remaining review fix batches and tester coverage close.
+pre-release pending project-owner promotion approval and tester coverage/sign-off (F1–F16 automated
+batches complete 2026-12-29).
 
 - **F7 — off-main trigger execution and backend timeout/isolation (HIGH-03; D14 option A):** local
   triggers now dispatch `TriggerAction.executeAsync` through the background
@@ -98,7 +137,8 @@ pre-release until the remaining review fix batches and tester coverage close.
 ## Unreleased — post-review fixes F4–F6 (December 29, 2026)
 
 No app version, package, dependency, build-stack, or release artifact change; `v4.0.0` remains a
-pre-release until the remaining review fix batches and tester coverage close.
+pre-release pending project-owner promotion approval and tester coverage/sign-off (F1–F16 automated
+batches complete 2026-12-29).
 
 - **F4 — non-blocking remote `force_reset` notifications (HIGH-01):** after the durable conditional
   `executing` marker, `RemoteCommandProcessor` calls reset immediately; terminal local state is
@@ -108,8 +148,8 @@ pre-release until the remaining review fix batches and tester coverage close.
   drain failures/timeouts never block or alter the local wipe result. Awaited force-reset
   transitions (`notifyExecutingBestEffort`) were removed; docs now describe the outbox behavior.
 - **F5 — direct-boot journal limitation (HIGH-02, D13):** unchanged; no direct-boot exactly-once
-  promise was added. Normal credential-protected mode remains exactly-once; final verification
-  remains F16.
+  promise was added. Normal credential-protected mode remains exactly-once; final confirmation
+  completed in F16 (2026-12-29).
 - **F6 — conditional journal updates and shared journal lock (MED-03):** journal state updates are
   conditional on expected states with affected-row checks; force reset re-reads the row before its
   marker; reconcile and processor share a process-wide journal lock across engines; outbox chains
@@ -122,7 +162,8 @@ pre-release until the remaining review fix batches and tester coverage close.
 ## Unreleased — post-review fixes F1–F3 (December 29, 2026)
 
 No app version, package, dependency, build-stack, or release artifact change; `v4.0.0` remains a
-pre-release until the remaining review fix batches and tester coverage close.
+pre-release pending project-owner promotion approval and tester coverage/sign-off (F1–F16 automated
+batches complete 2026-12-29).
 
 - **F1 — pre-unlock configuration freshness:** replaced the UI one-time `copyTo` and per-instance
   mirror listeners with synchronous write-through from `Preferences` to the shared device-protected
@@ -145,7 +186,8 @@ pre-release until the remaining review fix batches and tester coverage close.
 ## Unreleased — post-review documentation (December 29, 2026)
 
 Documentation-only update; no app version, code, or release artifact change. `v4.0.0` remains a
-pre-release until the remaining review fix batches and tester coverage close.
+pre-release pending project-owner promotion approval and tester coverage/sign-off (F1–F16 automated
+batches complete 2026-12-29).
 
 - Added the public-safe review register (`docs/orchestrator/REVIEWS.md`) with triage dispositions,
   accepted risks/limitations, verification gaps, and owner resolutions D10–D14.

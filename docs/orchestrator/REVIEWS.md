@@ -4,6 +4,10 @@ Public-safe tracking register for code review findings. It records confirmed tri
 severity, area, owner dispositions, and the fix batch owned by [`ROADMAP.md`](../../ROADMAP.md).
 Owner decisions are canonical in [`DECISIONS.md`](DECISIONS.md) (D10–D14, 2026-12-29).
 
+**Pre-stable gate (2026-12-29):** automated post-review batches F1–F16 are complete and locally
+verified; `v4.0.0` remains a pre-release pending project-owner promotion approval and tester
+coverage/sign-off (D9/D14/OPEN-2). F16 does not promote the release or change tags/assets.
+
 ## Scope and method
 
 - Triage date: 2026-12-29 (owner dispositions recorded 2026-12-29).
@@ -11,8 +15,10 @@ Owner decisions are canonical in [`DECISIONS.md`](DECISIONS.md) (D10–D14, 2026
 - Code reference: code tag `v4.0.0` = `61c8f51cd7abbd38fcbf0a30e4b1c8f086080f89`; triage HEAD
   `fe78663` (docs-only delta since `v4.0.0`). Every finding was re-checked against the current
   code at HEAD.
-- Method: static, non-destructive inspection only. No source changes, no devices/emulators/ADB, no
-  destructive operations, no Gradle/build/test execution, no CI or artifact/checksum verification.
+- Method: static, non-destructive inspection only at triage time. No source changes, devices,
+  emulators, ADB, destructive operations, or Gradle/build/test execution were used for triage.
+  Subsequent F1–F16 fix-batch verification (JVM tests/builds, web tests, CI) is recorded below and
+  remained non-destructive.
 - **Public-safe policy:** for unresolved security-sensitive findings, this register intentionally
   omits reproduction and exploit details. Only ID, severity, area, impact class, triage/disposition
   status, and fix batch are recorded until the fix is verified.
@@ -29,6 +35,9 @@ Owner decisions are canonical in [`DECISIONS.md`](DECISIONS.md) (D10–D14, 2026
 | Policy resolved, docs/UI and guard aligned | 1 (`MED-05`) |
 | Fixed in post-review fix batches | 14 (`CRIT-01`, `HIGH-01`, `HIGH-03`, `HIGH-04`, `HIGH-05`, `MED-01`, `MED-02`, `MED-03`, `MED-04`, `MED-06`, `LOW-02`, `LOW-03`, `LOW-04`, `LOW-05`; F1–F4, F6–F15) |
 | Findings with fix batches remaining | 0 |
+| Confirmed verification gaps open | 0 (all closed by F1–F15 + F16; device/binder gates tracked in `TESTER_GUIDE.md`) |
+| Automated post-review batches complete | F1–F16 (2026-12-29) |
+| Pre-stable gate | Automated batches complete; project-owner approval and tester coverage/sign-off pending (D9/D14/OPEN-2) |
 | Rejected as false positive | 0 |
 | Unresolved security-sensitive findings with details withheld | 0 |
 
@@ -46,7 +55,7 @@ Owner decisions are canonical in [`DECISIONS.md`](DECISIONS.md) (D10–D14, 2026
 | MED-02 | Medium | Device Owner provisioning | Fixed (F10; verified) | Confirmed; fixed with a durable pending-snapshot marker persisted before setup-state writes, recovered and read-back verified by the next provisioner flow (before idempotency), and cleared only after verified restore; restore/verification failures surface and keep the marker. | F10 |
 | MED-03 | Medium | Remote `force_reset` / journal concurrency | Fixed (F6; verified) | Confirmed; fixed with expected-state conditional journal updates and row-count checks, row re-read before the marker, and a shared process-wide journal lock serializing reconcile and processor across engines; expired/superseded rows are not resurrected. | F6 |
 | MED-04 | Medium | Debug Mode / fail-closed / persistence | Fixed (F3; verified) | Confirmed; fixed with an explicit initialization/version marker (plus separate plaintext marker store): wrong type, decode/read failure, and initialized-but-missing/lost state fail closed ON in every build type; explicit stored values win; fresh release install remains OFF. Platform XML behavior remains device-validation scope. | F3 |
-| MED-05 | Medium | P2P setup UI / documentation | Policy resolved: option B (D12); UI copy aligned and static guard added (F11) | P2P Device Owner setup retains legacy optional Shizuku-assisted profile/package helpers; documented and labeled in UI as an explicit setup-only exception with manual Android Settings instructions/warnings. `DeviceOwnerProvisioner` and trigger/P2P-reset/remote/wipe paths never call them (static guard). | F11 |
+| MED-05 | Medium | P2P setup UI / documentation | Policy resolved: option B (D12); UI copy aligned and static guard added (F11; verified) | P2P Device Owner setup retains legacy optional Shizuku-assisted profile/package helpers; documented and labeled in UI as an explicit setup-only exception with manual Android Settings instructions/warnings. `DeviceOwnerProvisioner` and trigger/P2P-reset/remote/wipe paths never call them (static guard). | F11 |
 | MED-06 | Medium | Manual wipe backend / compatibility / tests | Fixed (F12; JVM verified; device matrix pending tester gate) | Confirmed (one sub-claim corrected); fixed by clearing app data/cache contents while preserving roots, truthful per-item outcomes, API 29 `requestLegacyExternalStorage` + permission strategy, loose external-root files and documented directory coverage, injectable filesystem seam and temp/fake JVM tests. | F12 |
 | LOW-01 | Low | Security / local secret storage | Accepted risk (D10); documented and covered by F1 write-through tests | The local trigger secret is replicated into an unencrypted device-protected preference mirror. Under the owner threat model this configuration/secret confidentiality is not a security goal; documented, no protected-storage dependency. | F1 (docs/tests) |
 | LOW-02 | Low | Root backend / status UI | Fixed (F13; verified) | Confirmed; fixed with an injectable root bind/connection seam and tracked connection error state: non-prompting readiness returns `UNAVAILABLE` after bind failure, timeout, disconnect, binding death, or UID/IPC failure, and `close()`/`retry()` reset the error state. | F13 |
@@ -85,24 +94,26 @@ No finding was discarded as a false positive. The following scope corrections we
   `queueTransition` from production wiring and are drained separately by `drainOutbox` with bounded
   attempts/timeouts; queue or drain failures never gate or alter the local wipe result.
 - **Review §5 item 7 (ACK):** confirmed as a real code gap and registered as LOW-05.
-- **Review §5 item 6 (CI/APK claims):** not contradicted, but not verified in this static triage
-  (no build/test/CI/artifact execution). It is a verification limitation, not a code finding.
+- **Review §5 item 6 (CI/APK claims):** not contradicted during static triage (no build/test/CI/
+  artifact execution at triage time). F16 verification closure ran the local JVM/build/web gates and
+  recorded green Android CI and wrapper-validation runs for the final F16 commit below; historical
+  release artifact/checksum evidence remains in `RELEASE.md`.
 
 ## Confirmed verification gaps
 
 | # | Gap at triage HEAD | Covered by |
 | --- | --- | --- |
 | 1 | No direct-boot/unlocked→locked/local gate/storage-mirror freshness tests. | Closed by F1–F3 (2026-12-29) |
-| 2 | Direct-boot journal tests missing; limitation accepted by D13. Normal-mode persistent journal/redelivery remains exactly-once and tested. | D13/F5 docs |
+| 2 | Direct-boot journal tests missing; limitation accepted by D13. Normal-mode persistent journal/redelivery remains exactly-once and tested. | Closed by D13/F5 docs and F16 verification (2026-12-29): normal-mode interrupted/redelivered/concurrent/multi-engine tests remain green; `DirectBootCommandDaoTest` covers conditional updates/deferral; F16 documents check confirms no direct-boot exactly-once promise. |
 | 3 | No hanging-backend timeout/isolation test and no check that local triggers execute reset off the main thread. | Closed by F7 (2026-12-29; hung/late/budget/overlap fake tests + off-caller async dispatch test) |
 | 4 | `DeviceOwnerBinderBridge` has no JVM tests; Dhizuku tests use a fake API; no hidden-API binder matrix tests. | Closed by F8 for JVM/prefix/bridge tests (2026-12-29); API 28–36 device binder matrix remains a tester gate in `TESTER_GUIDE.md` |
 | 5 | Debug Mode tests cover pure `resolve` and happy-path boot policy only; no commit-failure, wrong-type, corrupt-store, or real `Preferences`/Tink tests. | Closed by F1–F3 (2026-12-29; fake storage/editor/Tink commit seam tests) |
 | 6 | No "best-effort `COMPLETED` then Debug Mode ON" outcome/mapping test. | Closed by F9 (2026-12-29; orchestrator partial outcome + P2P/remote mapping + ACK receiver all statuses) |
 | 7 | No provisioning test for process death between setup-state write and restore. | Closed by F10 (2026-12-29; durable pending marker recovery on new instance, failure/mismatch tests) |
 | 8 | No `expireMissingPending` vs `executing` marker race test or multi-engine test. | Closed by F6 (2026-12-29) |
-| 9 | `ManualWipeBackendTest` uses only `FakePort`; no `AndroidManualWipePort` filesystem tests. | Closed by F12 for pure/local filesystem tests (2026-12-29; temp/fake dirs, partial failures, API branches); device checks remain in the approved tester matrix |
-| 10 | P2P tests cover the handler and `isPairedPeer` helper only; no full `P2PController` ingress-gate test with revoked/unpaired/unauthenticated transport cases. | F16 |
-| 11 | Root/Shizuku tests cover the dispatcher/structured shell, not real libsu bind/readiness, bind timeout/disconnect, or non-prompting readiness behavior. | Closed by F13 for the injectable bind/connection seam and non-prompting readiness (2026-12-29; bind failure, timeout, disconnect/died, retry, close tests); physical libsu/binder behavior remains device-validation scope per D9/D14 |
+| 9 | `ManualWipeBackendTest` uses only `FakePort`; no filesystem port tests (triage mentioned Android manual port). | Closed by F12 for pure/local filesystem tests via `ManualWipeLocalPort`/`ManualWipeFileSystem` (2026-12-29; temp/fake dirs, partial failures, empty/missing dirs, API 24/28/29/30/36 and manifest branches); `ManualWipeBackendTest` remains fake-port orchestration coverage; real Android storage/device checks remain in the approved tester matrix. |
+| 10 | P2P tests cover the handler and `isPairedPeer` helper only; no full `P2PController` ingress-gate test with revoked/unpaired/unauthenticated transport cases. | Closed by F16 (2026-12-29): pure `P2PIngressGate` shared by `MessageServer`/`P2PController` with `P2PIngressGateTest` (10 tests) covering missing client certificate, timeout/malformed handshake, certificate mismatch, invalid identity, paired-peer pin change, message identity mismatch, revoked paired peer, unpaired/missing/blank peer, full accepted path, and a static production-path guard; `P2PResetCommandHandlerTest` retains handler/ACK coverage. |
+| 11 | Root/Shizuku tests cover the dispatcher/structured shell, not real libsu bind/readiness, bind timeout/disconnect, or non-prompting readiness behavior. | Closed by F13 for the injectable root bind/connection seam and non-prompting readiness (2026-12-29; bind failure, timeout, disconnect/died, retry, close tests) and by F16 for Shizuku readiness (`ShizukuReadiness` pure non-prompting resolver used by `ShizukuManager`; `ShizukuReadinessTest` 6 tests for not running/missing permission/disconnected/ready/exception + source guard; `ShizukuWipeBackendTest` 15 tests covering every `ShellReadiness` state with zero commands). Physical libsu/binder and live Shizuku service behavior remain device-validation scope per D9/D14. |
 
 ## Owner decisions resolved (2026-12-29)
 
@@ -163,7 +174,7 @@ No finding was discarded as a false positive. The following scope corrections we
   cover a suspending transition fake (reset called once without waiting), terminal-state ordering,
   outbox queue error/timeout isolation, bounded drain timeout, and ordered retry chains.
 - **F5:** D13/D7 unchanged; no direct-boot exactly-once promise was added in updated docs; final
-  confirmation remains F16.
+  confirmation completed in F16 verification closure below.
 - **F6:** expected-state conditional journal updates with row-count checks in
   `RemoteCommandDao`/`DirectBootCommandDao`/`FakeRemoteCommandDao`; row re-read before the marker;
   shared `RemoteJournalLock` serializes reconcile and processor across engines; query-only local
@@ -265,3 +276,59 @@ No finding was discarded as a false positive. The following scope corrections we
   [Android CI run 52476206626](https://github.com/lateo-im/WastedFork/actions/runs/52476206626) and
   [wrapper validation run 52476206472](https://github.com/lateo-im/WastedFork/actions/runs/52476206472)
   succeeded.
+
+### F16 (2026-12-29)
+
+**Pre-stable gate:** automated post-review batches F1–F16 complete; project-owner promotion
+approval and tester coverage/sign-off pending. `v4.0.0` remains a pre-release; no tag, release, or
+release asset changed.
+
+- **Gap-by-gap verification of F1–F15 closures (all green):**
+  1. Direct-boot freshness/no protected-storage dependency — `PreferenceMirrorFreshnessTest`
+     (write-through from Preferences/LocalSettingsApplier/P2P snapshot/boot policy/remote writer;
+     locked reads; DebugBlocked zero calls; locked path never opens protected storage).
+  2. Journal/direct-boot limitation (D13/F5) — normal-mode idempotence/redelivery tests in
+     `RemoteCommandProcessorTest` remain green (interrupted `executing` never re-executed; terminal
+     redelivery ignored; concurrent terminal/redelivery; multi-engine single execution;
+     `expireMissingPending` vs marker race); `DirectBootCommandDaoTest` covers conditional
+     updates/deferral; canonical docs contain no direct-boot exactly-once promise.
+  3. Hanging backend/off-main triggers — `WipeOrchestratorTest` (timeout, late completion never
+     accepted, overall budget, duplicate overlap skip) and `TriggerActionTest` (off-caller async
+     dispatch, prompt return, lock failure isolation).
+  4. Hidden-API bridge — `HiddenApiExemptionsTest`, `DpmBinderReflectionTest`,
+     `DeviceOwnerBinderBridgeTest`, `DhizukuWipeBackendTest`/`DeviceOwnerProvisionerTest` (API 28–36
+     device binder matrix remains in `TESTER_GUIDE.md`).
+  5. Debug Mode store failure/corruption — `DebugModeStateModelTest`, `RemoteBootPolicyTest`,
+     `RemoteCommandProcessorTest` (commit false/throw/read-back, wrong type/marker, initialized
+     empty/lost store, decode/read exception, fresh defaults).
+  6. Partial outcome honesty — `WipeOrchestratorTest`/`ResetExecutorTest` partial completion,
+     `P2PResetCommandHandlerTest` ACK mapping/receiver, `RemoteCommandProcessorTest` honest partial
+     terminal state/event.
+  7. Provisioning interruption — `DeviceOwnerProvisionerTest` (process death recovered by new
+     instance, marker retained on restore/verification failure, snapshot-null, no cleanup calls).
+  8. Journal race/multi-engine — `RemoteCommandProcessorTest` + `RemoteSyncCoordinatorTest` +
+     `DirectBootCommandDaoTest` (conditional updates, row re-read, shared journal lock,
+     expire/marker race, multi-engine, bounded/ordered outbox retry/timeout).
+  9. Manual port — `ManualWipeLocalPortTest` temp/fake dirs, partial failures, API/manifest branches;
+     `ManualWipeBackendTest` fake-port orchestration; device storage checks remain tester matrix.
+  10. Full P2P ingress gate — new pure `P2PIngressGate` used by `MessageServer` and `P2PController`;
+      `P2PIngressGateTest` (10 tests) covers revoked peer, unpaired/missing/blank peer,
+      unauthenticated transport (no client cert, handshake timeout/malformed/certificate mismatch/
+      invalid identity, paired certificate pin change, message identity mismatch) and a static
+      production-path guard.
+  11. Root/Shizuku readiness — `RootShellClientTest` (13 tests) for F13; new `ShizukuReadiness` pure
+      non-prompting resolver wired into `ShizukuManager.readiness()` with `ShizukuReadinessTest`
+      (6 tests: not running, missing permission, disconnected, ready, each check throwing, source
+      guard against prompt/bind/execute); `ShizukuWipeBackendTest` (15 tests) covers every
+      `ShellReadiness` state with zero commands. Physical libsu/binder/live Shizuku behavior remains
+      device-validation scope per D9/D14.
+- **Docs alignment:** outbox retries clarified as bounded server-notification retries only (never
+  re-invoking the local wipe) in README/ARCHITECTURE/DECISIONS/CHANGELOG; manual port tests
+  described as pure/local filesystem seam with device checks in the tester matrix; README/
+  DECISIONS/ARCHITECTURE/RELEASE/AGENTS/ROADMAP/docs index aligned with D10–D14 and pre-stable
+  status; `TESTER_GUIDE.md`/`TESTER_REPORT_TEMPLATE.md` updated (revoked/unpaired P2P check,
+  pre-stable status, `Partial`/`NotSupported` outcome field). `REVIEWS.md` and `ROADMAP.md`
+  status/evidence aligned.
+- **Gates:** local `testDebugUnitTest` 442/442 (48 suites), `assembleDebug`, unsigned
+  `assembleRelease`, web tests 94/94; generated assets inspected and restored. Commit/CI evidence
+  recorded in the follow-up docs commit.

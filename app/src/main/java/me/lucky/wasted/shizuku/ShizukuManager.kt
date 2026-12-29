@@ -202,16 +202,11 @@ class ShizukuManager(private val ctx: Context) : PrivilegedShell {
 
     // ─── Structured shell execution ──────────────────────────────────────────
 
-    override fun readiness(): ShellReadiness = try {
-        when {
-            !isRunning() -> ShellReadiness.SHIZUKU_NOT_RUNNING
-            !hasPermission() -> ShellReadiness.SHIZUKU_PERMISSION_MISSING
-            !isConnected() -> ShellReadiness.SHELL_NOT_CONNECTED
-            else -> ShellReadiness.READY
-        }
-    } catch (_: Throwable) {
-        ShellReadiness.UNAVAILABLE
-    }
+    override fun readiness(): ShellReadiness = ShizukuReadiness.resolve(
+        isRunning = ::isRunning,
+        hasPermission = ::hasPermission,
+        isConnected = ::isConnected,
+    )
 
     override fun execute(argv: List<String>, timeoutMs: Long): ShellResult {
         val s = shell ?: return ShellResult(

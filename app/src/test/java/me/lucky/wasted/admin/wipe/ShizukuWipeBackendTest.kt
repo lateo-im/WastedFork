@@ -113,6 +113,18 @@ class ShizukuWipeBackendTest {
     }
 
     @Test
+    fun `generic unavailable shell readiness is not applicable with zero shell calls`() {
+        val shell = FakeShell(readiness = ShellReadiness.UNAVAILABLE)
+        val backend = backend(shell)
+
+        assertEquals(WipeAvailability.UNAVAILABLE, backend.readiness())
+        val result = backend.attempt()
+
+        assertEquals(WipeOutcome.NOT_APPLICABLE, result.outcome)
+        assertTrue(shell.commands.isEmpty())
+    }
+
+    @Test
     fun `readiness exception is not applicable with zero shell calls`() {
         val shell = FakeShell().apply {
             readinessFailure = IllegalStateException("binder died")

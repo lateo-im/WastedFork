@@ -10,7 +10,7 @@
 | Database / SQL release | `3.0.0`, schema version `1`; no migrations, no update bundle, no dashboard redeploy |
 | Package / SDK | `me.lucky.wasted`; minSdk 24, compile/target SDK 36 |
 | License | GPL-3.0 |
-| Status | **Pre-release published 2026-12-28; post-review triage 2026-12-29 — remains pre-release** |
+| Status | **Pre-release published 2026-12-28; post-review automated fix batches F1–F16 complete 2026-12-29 — remains pre-release pending project-owner promotion approval and tester coverage/sign-off (D9/D14/OPEN-2)** |
 | Tag / commit | `v4.0.0` → `61c8f51cd7abbd38fcbf0a30e4b1c8f086080f89` |
 | Signed APK SHA-256 | `73b026afdef31827fc45403a18cd022b025d0b218a369d3e39af9ac03270f777` (20,748,416 bytes) |
 | Signer certificate SHA-256 | `ed9953edf912c616b4acdc4d12ee873522cc0aa202b6c6da250aa50d2e3caca5` |
@@ -44,15 +44,19 @@ comparison table and `CHANGELOG.md`. It remains an app-only release with no data
   from the release assets; the release owner moved them out before publication.
 - On-device destructive validation is deferred to testers when available (see
   [`DECISIONS.md`](DECISIONS.md), OPEN-2/D14) and is not performed by CI; the release remains a
-  pre-release until tester feedback is available.
+  pre-release until the project owner approves stable promotion and tester coverage/sign-off
+  (D9/D14/OPEN-2).
 
-> **Post-review triage (2026-12-29):** review findings, dispositions, and remaining fix batches are
+> **Post-review closure (2026-12-29):** review findings, dispositions, and fix batches F1–F16 are
 > tracked in [`REVIEWS.md`](REVIEWS.md), [`DECISIONS.md`](DECISIONS.md) (D10–D14), and `ROADMAP.md`
-> (F1–F16). Stable promotion is gated by the remaining fix batches and owner-approved tester
-> coverage/sign-off. The staged tester program is in [`TESTER_GUIDE.md`](TESTER_GUIDE.md) with
-> reports in [`TESTER_REPORT_TEMPLATE.md`](TESTER_REPORT_TEMPLATE.md). Accepted limitations under
-> D13: direct-boot `force_reset` may re-execute until the server marks it terminal/expired; normal
-> mode remains exactly-once.
+> (F1–F16). Automated fix batches F1–F16 are complete; local JVM/build/web gates pass and CI
+> evidence is recorded in `ROADMAP.md`/`REVIEWS.md` after the push. Stable promotion remains gated
+> by project-owner approval and owner-approved tester coverage/sign-off (D9/D14/OPEN-2). `v4.0.0`
+> remains a pre-release; no release tag or asset was changed by F16. The staged tester program is
+> in [`TESTER_GUIDE.md`](TESTER_GUIDE.md) with reports in
+> [`TESTER_REPORT_TEMPLATE.md`](TESTER_REPORT_TEMPLATE.md). Accepted limitations under D13:
+> direct-boot `force_reset` may re-execute until the server marks it terminal/expired; normal mode
+> remains exactly-once.
 
 ## What ships
 
@@ -100,7 +104,7 @@ cd web && pnpm test && cd ..
 
 Expected:
 
-- JVM suite: 288 tests, 0 failures/errors/skipped. Web suite: 94 tests, 0 failures.
+- JVM suite: 442 tests, 0 failures/errors/skipped (48 suites). Web suite: 94 tests, 0 failures.
 - Debug APK: `app/build/outputs/apk/debug/Wasted-v4.0.0-debug.apk`.
 - Unsigned release APK (no `keystore.properties`): `app/build/outputs/apk/release/Wasted-v4.0.0-unsigned.apk`.
   This exists only for build verification and **must not be published**.
@@ -147,7 +151,8 @@ Only after the signed APK is verified and the owner approves publication:
      best-effort; remote `force_reset` is journal-authoritative as described in the CHANGELOG;
    - on-device destructive validation was not performed in CI and is deferred to testers.
 5. Mark the Release **pre-release** if tester validation is still pending; promote only when the
-   owner is satisfied with tester feedback.
+   project owner approves stable promotion and tester coverage/sign-off (D9/D14/OPEN-2). The
+   published `v4.0.0` release remains a pre-release under this gate.
 
 ## 4. Tester builds and device testing
 
@@ -191,12 +196,15 @@ Prepared in the repository:
 - [x] `CHANGELOG.md` entry for `WastedFork v4.0.0` (features, behavior changes, upgrade notes).
 - [x] This release runbook and tester guidance.
 - [x] User-facing README updated with release status and app-only SQL note.
-- [x] Local non-destructive verification prepared (JVM 288, web 94, debug and unsigned release APK).
+- [x] Local non-destructive verification prepared (JVM 442, web 94, debug and unsigned release APK;
+      F16 re-verified 2026-12-29 with generated assets inspected and restored).
 - [x] Signed APK built and verified: `Wasted-v4.0.0.apk`, SHA-256 `73b026af...`, certificate SHA-256
       `ed9953ed...`; signing files moved out before publication.
 - [x] Tag `v4.0.0` and GitHub Release published as pre-release with signed APK + checksum, plus the
       debug APK + checksum for non-destructive tester checks.
 - [x] Post-review triage register, owner decisions D10–D14, fix batches, and staged tester
       guide/report template documented (2026-12-29); `v4.0.0` remains pre-release.
-- [ ] Tester feedback / on-device validation recorded per `TESTER_GUIDE.md` and remaining review
-      fix batches closed before stable promotion (OPEN-2/D14).
+- [x] Automated post-review fix batches F1–F16 complete and verified in local gates (2026-12-29;
+      CI links in `ROADMAP.md`/`REVIEWS.md`); no tag, release, or release asset changed by F16.
+- [ ] Tester coverage/sign-off recorded per `TESTER_GUIDE.md` and project owner approves stable
+      promotion (D9/D14/OPEN-2); `v4.0.0` remains pre-release until then.

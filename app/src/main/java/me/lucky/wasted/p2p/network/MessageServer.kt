@@ -8,6 +8,7 @@ import me.lucky.wasted.p2p.messaging.MessageQueue
 import me.lucky.wasted.p2p.models.Message
 import me.lucky.wasted.p2p.models.MessageType
 import me.lucky.wasted.p2p.models.Peer
+import me.lucky.wasted.p2p.protocol.P2PIngressGate
 import me.lucky.wasted.p2p.security.SecurityManager
 import javax.net.ssl.SSLServerSocket
 import javax.net.ssl.SSLServerSocketFactory
@@ -124,42 +125,46 @@ class MessageServer(
                         return@use
                     }
                 val actualCertHash = securityManager.certificateHash(peerCertificate)
-
                 val handshakeData = withTimeoutOrNull(HANDSHAKE_TIMEOUT_MS) {
                     socket.inputStream.bufferedReader().readLine()
                 }
 
-                if (handshakeData == null) {
-                    Log.w(TAG, "Handshake failed: timeout")
-                    return@use
+                val handshake = when (
+                    val decision = P2PIngressGate.verifyHandshakeLine(
+                        handshakeData,
+                        actualCertHash,
+                    )
+                ) {
+                    is P2PIngressGate.HandshakeResult.Accepted -> decision
+                    is P2PIngressGate.HandshakeResult.Rejected -> {
+                        when (decision.reason) {
+                            P2PIngressGate.Reason.NO_CERTIFICATE ->
+                                Log.w(TAG, "Handshake rejected: no client certificate")
+                            P2PIngressGate.Reason.TIMEOUT ->
+                                Log.w(TAG, "Handshake failed: timeout")
+                            P2PIngressGate.Reason.INVALID_FORMAT ->
+                                Log.e(TAG, "Handshake failed: invalid format")
+                            P2PIngressGate.Reason.CERTIFICATE_MISMATCH ->
+                                Log.w(TAG, "Handshake rejected: certificate hash mismatch")
+                            P2PIngressGate.Reason.INVALID_IDENTITY ->
+                                Log.w(TAG, "Handshake rejected: invalid peer identity")
+                        }
+                        return@use
+                    }
                 }
-
-                val parts = handshakeData.split("|")
-                if (parts.size != 3) {
-                    Log.e(TAG, "Handshake failed: invalid format")
-                    return@use
-                }
-
-                val remotePeerId = parts[0]
-                val remotePeerName = parts[1]
-                val claimedCertHash = parts[2]
-                if (!claimedCertHash.equals(actualCertHash, ignoreCase = true)) {
-                    Log.w(TAG, "Handshake rejected: certificate hash mismatch")
-                    return@use
-                }
-                if (remotePeerId.isBlank() || remotePeerName.length !in 1..80) {
-                    Log.w(TAG, "Handshake rejected: invalid peer identity")
-                    return@use
-                }
+                val remotePeerId = handshake.peerId
+                val remotePeerName = handshake.peerName
                 val remoteIpAddress = socket.inetAddress.hostAddress ?: return@use
 
                 val existingPeer = withContext(Dispatchers.IO) {
                     peerDao.getPeerById(remotePeerId)
                 }
 
-                if (existingPeer != null &&
-                    existingPeer.pairedAt > 0L &&
-                    !existingPeer.certificateHash.equals(actualCertHash, ignoreCase = true)
+                if (!P2PIngressGate.matchesPairedCertificatePin(
+                        peerPaired = (existingPeer?.pairedAt ?: 0L) > 0L,
+                        pinnedCertificateHash = existingPeer?.certificateHash,
+                        actualCertificateHash = actualCertHash,
+                    )
                 ) {
                     Log.w(TAG, "Handshake rejected: paired peer certificate changed")
                     return@use
@@ -212,8 +217,12 @@ class MessageServer(
                         }
 
                         val message = gson.fromJson(messageLine, Message::class.java)
-                        if (message.fromDeviceId != remotePeerId ||
-                            message.toDeviceId != deviceId
+                        if (!P2PIngressGate.isMessageIdentityValid(
+                                message.fromDeviceId,
+                                message.toDeviceId,
+                                remotePeerId,
+                                deviceId,
+                            )
                         ) {
                             Log.w(TAG, "Message rejected: identity does not match the TLS peer")
                             break
