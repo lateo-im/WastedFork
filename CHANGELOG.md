@@ -22,8 +22,9 @@ pre-release until the remaining review fix batch and tester coverage close.
   proves off-main evaluation, single snapshot reuse, cancellation suppression, and unchanged
   behavior.
 - **Verification:** 425 non-destructive JVM unit tests, 94 web tests, `assembleDebug`, and unsigned
-  `assembleRelease` passed locally; generated assets inspected and restored. CI evidence is
-  recorded in `ROADMAP.md`/`REVIEWS.md`.
+  `assembleRelease` passed locally; generated assets inspected and restored; commit `c8eb1b5`
+  passed Android CI (run `52476206626`) and Gradle wrapper validation (run `52476206472`); evidence
+  is recorded in `ROADMAP.md`/`REVIEWS.md`.
 
 ## Unreleased — post-review fixes F9–F12 (December 29, 2026)
 

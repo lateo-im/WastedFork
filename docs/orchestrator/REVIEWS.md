@@ -261,4 +261,7 @@ No finding was discarded as a false positive. The following scope corrections we
   off-main evaluation, single snapshot reuse, callback threading, cancellation suppression,
   failure fallback, and the shared-path source guard.
 - **Gates:** local `testDebugUnitTest` 425/425, `assembleDebug`, unsigned `assembleRelease`, web
-  tests 94/94; generated assets inspected and restored. CI evidence is recorded in `ROADMAP.md`.
+  tests 94/94; generated assets inspected and restored. Commit `c8eb1b5`;
+  [Android CI run 52476206626](https://github.com/lateo-im/WastedFork/actions/runs/52476206626) and
+  [wrapper validation run 52476206472](https://github.com/lateo-im/WastedFork/actions/runs/52476206472)
+  succeeded.

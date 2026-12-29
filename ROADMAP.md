@@ -421,7 +421,7 @@ F7–F8 (runtime/bridges) are complete (2026-12-29, commit `2fb8ec1`, CI green).
 F9–F12 (outcome honesty, provisioning recovery, setup helper guard, manual wipe port) are complete
 (2026-12-29, commit `e064d02`, CI green).
 F13–F15 (root readiness, account diagnostics redaction, async support/tier status) are complete
-(2026-12-29; local gates green, CI evidence recorded below).
+(2026-12-29, commit `c8eb1b5`, CI green).
 
 ### F1 — Direct-boot configuration freshness and threat-model documentation (CRIT-01, LOW-01; D10/D11)
 
@@ -694,7 +694,10 @@ F13–F15 (root readiness, account diagnostics redaction, async support/tier sta
   bind failure, async bind failure, timeout with late connect ignored, disconnect, binding death,
   close, retry, non-root rejection, UID/IPC failure, and non-prompting readiness. 425 JVM tests,
   `assembleDebug`, unsigned `assembleRelease`, and 94 web tests passed locally; generated assets
-  inspected and restored.
+  inspected and restored. Commit `c8eb1b5`;
+  [Android CI run 52476206626](https://github.com/lateo-im/WastedFork/actions/runs/52476206626) and
+  [wrapper validation run 52476206472](https://github.com/lateo-im/WastedFork/actions/runs/52476206472)
+  succeeded.
 
 ### F14 — Redact account diagnostics logging (LOW-03)
 
@@ -707,7 +710,10 @@ F13–F15 (root readiness, account diagnostics redaction, async support/tier sta
   values/commands are unchanged (D12). `AccountDiagnosticsFormatterTest` covers counts, empty and
   malformed input, identifier/profile redaction, and a static grep guard over main sources
   rejecting raw account diagnostic logging. 425 JVM tests, builds, and 94 web tests passed
-  locally; generated assets inspected and restored.
+  locally; generated assets inspected and restored. Commit `c8eb1b5`;
+  [Android CI run 52476206626](https://github.com/lateo-im/WastedFork/actions/runs/52476206626) and
+  [wrapper validation run 52476206472](https://github.com/lateo-im/WastedFork/actions/runs/52476206472)
+  succeeded.
 
 ### F15 — Async support/tier status refresh (LOW-04)
 
@@ -724,7 +730,10 @@ F13–F15 (root readiness, account diagnostics redaction, async support/tier sta
   `onDestroy`). `WipeStatusRefreshTest` covers off-main evaluation, single snapshot reuse,
   callback threading, cancellation suppression, failure fallback, and a source guard for the
   shared async path. 425 JVM tests, builds, and 94 web tests passed locally; generated assets
-  inspected and restored.
+  inspected and restored. Commit `c8eb1b5`;
+  [Android CI run 52476206626](https://github.com/lateo-im/WastedFork/actions/runs/52476206626) and
+  [wrapper validation run 52476206472](https://github.com/lateo-im/WastedFork/actions/runs/52476206472)
+  succeeded.
 
 ### F16 — Verification closure, tester program, and pre-stable gate (all remaining findings)
 
