@@ -965,7 +965,10 @@ OUTDATED.
   `WipeStatusRefreshTest` static guard extended for tile lifecycle/null checks. 486 JVM tests total
   (53 suites), `assembleDebug`, unsigned `assembleRelease`, web tests 94/94 passed locally;
   generated assets inspected and restored. Non-destructive only; device/tester gates remain per
-  `TESTER_GUIDE.md` (D9/D14/OPEN-2). Commit/CI evidence recorded in the follow-up docs commit.
+  `TESTER_GUIDE.md` (D9/D14/OPEN-2). Commit `0d89bc4`;
+  [Android CI run 52562204046](https://github.com/lateo-im/WastedFork/actions/runs/52562204046) and
+  [wrapper validation run 52562203996](https://github.com/lateo-im/WastedFork/actions/runs/52562203996)
+  succeeded.
 
 ### F20 — Review-2 verification gate and v4.0.1 readiness (NEW-01–NEW-08)
 

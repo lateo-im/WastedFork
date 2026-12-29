@@ -43,7 +43,8 @@ pending.
   unchanged (no `TriggerFlightGate`/`duplicateRejected`).
 - **Verification:** 486 non-destructive JVM unit tests (53 suites; 0 failures/errors/skips), 94 web
   tests, `assembleDebug`, and unsigned `assembleRelease` passed locally; generated assets inspected
-  and restored. Commit/CI evidence recorded in the follow-up docs commit.
+  and restored. Commit `0d89bc4` passed Android CI (run `52562204046`) and Gradle wrapper validation
+  (run `52562203996`).
 
 ## Unreleased — review-2 fix batch F18-corr (December 29, 2026)
 

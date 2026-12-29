@@ -467,9 +467,12 @@ release asset changed.
   wiring. Leftover review-2 gap tests for NEW-05/NEW-06/NEW-08 are closed; F17/F18/F18-corr coverage
   remains intact and D15 duplicate-trigger behavior is unchanged.
 - **Gates:** local `testDebugUnitTest` 486/486 (53 suites, 0 failures/errors/skips), `assembleDebug`,
-  unsigned `assembleRelease`, web tests 94/94; generated assets inspected and restored. Commit/CI
-  evidence recorded in the follow-up docs commit. Non-destructive only; device/tester gates remain
-  per `TESTER_GUIDE.md` (D9/D14/OPEN-2).
+  unsigned `assembleRelease`, web tests 94/94; generated assets inspected and restored. Commit
+  `0d89bc4`;
+  [Android CI run 52562204046](https://github.com/lateo-im/WastedFork/actions/runs/52562204046) and
+  [wrapper validation run 52562203996](https://github.com/lateo-im/WastedFork/actions/runs/52562203996)
+  succeeded. Non-destructive only; device/tester gates remain per `TESTER_GUIDE.md`
+  (D9/D14/OPEN-2).
 
 ### F18-corr (2026-12-29)
 
