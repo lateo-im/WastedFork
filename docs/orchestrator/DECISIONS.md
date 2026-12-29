@@ -231,9 +231,10 @@ No open product questions remain after the post-review owner decisions (2026-12-
 dispositions (D10–D15). On-device destructive validation remains restricted to approved tester
 hardware per D9/D14. Automated post-review fix batches F1–F16, review-2 F17–F19/F18-corr,
 review-3 F20-fix, and review-4 F20-fix2 are complete (2026-12-29); F18-corr implements D15; the
-F20 independent verification gate remains pending; stable promotion of `v4.0.0` remains a
-project-owner decision after tester coverage/sign-off (D9/D14/OPEN-2) and does not change
-D10–D15.
+F20 independent verification gate is closed by review-5 GO (2026-12-29). `v4.0.1` is prepared —
+awaiting local-keystore signing, tag, and publication; `v4.0.0` remains historical/OUTDATED; stable
+promotion remains a project-owner decision after tester coverage/sign-off (D9/D14/OPEN-2) and does
+not change D10–D15.
 
 ## Resolved questions log
 
@@ -274,13 +275,16 @@ D10–D15.
   F18-corr removes `TriggerFlightGate`/`duplicateRejected`; the process-wide `ResetExecutor` lock and
   `WipeAttemptRegistry` remain for genuinely simultaneous orchestrations and overlapping same-backend
   attempts (D14).
-- **Review-3 / F20-fix and review-4 / F20-fix2 status (2026-12-29):** the third independent
-  verification review returned NO-GO on `412b0dc` with residual findings R-1–R-5 (see
-  `REVIEWS.md`); F20-fix fixes all five without changing D10–D15 or the release policy. The fourth
+- **Review-3 / F20-fix, review-4 / F20-fix2 and review-5 / F20 closure (2026-12-29):** the third
+  independent verification review returned NO-GO on `412b0dc` with residual findings R-1–R-5 (see
+  `REVIEWS.md`); F20-fix fixed all five without changing D10–D15 or the release policy. The fourth
   independent verification review returned NO-GO on `950c6d4`: R-1/R-2/R-4/R-5 verified, with
   residual outcome-honesty findings N-1/N-2 and docs note N-3 fixed in F20-fix2 without changing
-  D10–D15 or the release policy. The F20 independent verification gate remains pending;
-  `v4.0.0` remains OUTDATED and no version bump/tag/release was performed. The owner
-  request (2026-12-29) for a future parallel wipe/cancellation feature release is recorded only as
-  a future enhancement in `ROADMAP.md` with design pending and a dedicated review/decision required;
-  it is not a decision and not part of v4.0.1.
+  D10–D15 or the release policy. The fifth independent verification review (review-5) returned
+  **GO** on `72c4c87`: N-1–N-3 verified/closed, R-1–R-5 and NEW-01–NEW-08/D15 closed, no
+  Critical/High/Medium/Low findings, only non-blocking Info-1–Info-3 (received in the v4.0.1
+  preparation). F20 is closed; `v4.0.1` is prepared — awaiting local-keystore signing, tag, and
+  publication; `v4.0.0` remains historical/OUTDATED and no stable promotion was performed. The
+  owner request (2026-12-29) for a future parallel wipe/cancellation feature release is recorded
+  only as a future enhancement in `ROADMAP.md` with design pending and a dedicated review/decision
+  required; it is not a decision and not part of v4.0.1.

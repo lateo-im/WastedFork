@@ -15,9 +15,9 @@ privilege path.
 - Baseline code is upstream Wasted v3.0.0 at commit `6a9df0cf35d2c253700b00395205e8908ff21602`
   (`anonfaded/Wasted`, branch `mod`, tag `v3.0.0`).
 - Implementation status: **Milestones A–D complete and CI green** (commits and evidence in
-  [`ROADMAP.md`](ROADMAP.md)). **Release 4.0.0 is published as a pre-release** (`versionCode 45`,
-  tag `v4.0.0`, signed APK and checksums attached) — see
-  [`docs/orchestrator/RELEASE.md`](docs/orchestrator/RELEASE.md).
+  [`ROADMAP.md`](ROADMAP.md)). **Release 4.0.0 is historical and marked OUTDATED** (`versionCode 45`,
+  tag `v4.0.0`, published as a pre-release; its binaries predate F1–F16 and must not be used for
+  testing or installation) — see [`docs/orchestrator/RELEASE.md`](docs/orchestrator/RELEASE.md).
   On-device destructive validation remains deferred to testers per
   [`docs/orchestrator/DECISIONS.md`](docs/orchestrator/DECISIONS.md) (D9/OPEN-2); the staged tester
   program is documented in [`docs/orchestrator/TESTER_GUIDE.md`](docs/orchestrator/TESTER_GUIDE.md).
@@ -27,27 +27,15 @@ privilege path.
   optional setup-only exception, accepted direct-boot remote journal at-least-once limitation,
   background/timeout policy, the tester program, and accepted/queued duplicate local triggers
   (D15: no dispatch rejection/coalescing; double wipe is acceptable and preferable to a missed
-  wipe). Automated post-review fix batches F1–F16 are
-  complete (2026-12-29), but the second independent delta review (review-2, 2026-12-29) returned
-  **NO-GO** for freezing v4.0.1: High blockers NEW-01/NEW-02 and regressions NEW-03–NEW-08 require
-  fix batches F17–F19 and the F20 verification gate (see `ROADMAP.md` / `REVIEWS.md`). F17
-  (Debug Mode startup/unlock reconciliation, NEW-07 unlocked storage robustness, NEW-08 storage/test
-  part) and F18 (NEW-02 foreground-service trigger anchor, NEW-03 P2P local reset off-main) are
-  complete (2026-12-29); NEW-04 was reclassified — not a defect — by owner D15, and F18-corr
-  removes the dispatch rejection (duplicate local triggers are accepted and queued sequentially).
-  F19 (timeout outcome honesty, outbox chain blocking, tile lifecycle/test closure) is complete
-  (2026-12-29). The third independent verification review (review-3) returned **NO-GO** with
-  residual findings R-1–R-5; **F20-fix** (Recast per-field debounce, trigger-service
-  start/submit/idle-stop serialization, P2P partial timeout ACK wording, reconciliation warning
-  wording, architecture wording) is complete (2026-12-29). The fourth independent verification
-  review (review-4) verified R-1/R-2/R-4/R-5 and the review-2 closures but returned **NO-GO** with
-  two Low outcome-honesty residuals (N-1 mixed timeout partial wording, N-2 remote BestEffort
-  timeout event) and documentation note N-3; **F20-fix2** fixes N-1–N-3 (2026-12-29). The F20
-  verification gate remains pending independent re-verification of F17–F19 + F18-corr + F20-fix +
-  F20-fix2 and closure of R-1–R-5 and N-1–N-3. The GitHub
-  `v4.0.0` pre-release is marked **OUTDATED** (binaries predate F1–F16); do not use it for testing
-  or installation. Do not bump/sign/publish v4.0.1 or promote stable until F20 and owner/tester
-  sign-off (D9/D14/OPEN-2).
+  wipe). Automated post-review fix batches F1–F16 are complete (2026-12-29); review-2 F17–F19 +
+  F18-corr, review-3 F20-fix (R-1–R-5), and review-4 F20-fix2 (N-1–N-3) are complete and verified.
+  The fifth independent review (review-5, 2026-12-29) returned **GO** on `72c4c87`: N-1–N-3
+  verified/closed, R-1–R-5 and NEW-01–NEW-08/D15 closed, no Critical/High/Medium/Low findings, only
+  non-blocking Info-1/Info-2/Info-3 (received in the v4.0.1 preparation). **F20 is closed.**
+  **Release 4.0.1 is prepared — awaiting local-keystore signing, tag, and publication**
+  (`versionCode 46`, `versionName 4.0.1`; see `RELEASE.md`). Do not sign/tag/publish v4.0.1 or
+  promote stable without the release owner's signing step and owner/tester sign-off
+  (D9/D14/OPEN-2). `v4.0.0` remains historical/OUTDATED.
 
 ## Threat model and priority
 
@@ -192,9 +180,13 @@ Rules (details and contracts in `ARCHITECTURE.md`):
   were blocked by missing JDK 17+ / Android SDK; GitHub Actions Android CI on the published
   baseline (`f48ac9a`, no source changes) passed web tests, `testDebugUnitTest`, and
   `assembleDebug` (run 52305465119). Wrapper validation passed (run 52305465168).
+- Current v4.0.1 preparation local verification (2026-12-29): 507 JVM tests / 54 suites (0
+  failures/errors/skipped), 94 web tests, `assembleDebug`, and unsigned `assembleRelease` passed;
+  generated assets inspected and restored; review-5 GO closed F20. CI/wrapper evidence for the
+  release preparation commit is recorded in `ROADMAP.md`/`RELEASE.md`.
 - CI (`.github/workflows/android.yml`) runs web tests, JVM unit tests, `assembleDebug`, and unsigned
   `assembleRelease` on push/PR to `mod`; use a green CI run as evidence when local SDK is
-  unavailable.
+  unavailable. Signing/tag/publication are release-owner steps, not CI actions.
 - Current environment prerequisites, test matrices, and on-device gates: `VERIFICATION.md`.
 
 ## Documentation map
@@ -211,7 +203,7 @@ Rules (details and contracts in `ARCHITECTURE.md`):
 | `docs/orchestrator/TESTER_GUIDE.md` | Staged tester program: safe debug-build checks and sacrificial destructive matrix. |
 | `docs/orchestrator/TESTER_REPORT_TEMPLATE.md` | Required fields and redaction checklist for tester reports. |
 | `docs/orchestrator/VERIFICATION.md` | Commands, environment, test matrix, definition of done. |
-| `docs/orchestrator/RELEASE.md` | Release 4.0.0 runbook: signing, artifact naming, publication checklist, tester builds. |
+| `docs/orchestrator/RELEASE.md` | Release 4.0.1 runbook (prepared — awaiting signing/tag/publication): signing, artifact naming, publication checklist, tester builds. |
 | `README.md` | User-facing upstream Wasted guide plus fork-status banner. |
 
 Legacy files (`plan.md`, `HANDOFF.md`, `docs/README.md`, `docs/architecture.md`, `docs/backend/*`,

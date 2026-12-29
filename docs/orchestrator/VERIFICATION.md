@@ -53,7 +53,8 @@ Notes:
 - `assembleDebug` / `assembleRelease` run `generateDashboardTemplate` (requires Node + pnpm + `web`
   deps) and `generateSetupSql`; generated assets are tracked. After building, run
   `git status --short`; do not commit incidental generated changes unless the task intentionally
-  changes those sources. Release 4.0.0 is app-only: no generated SQL change belongs to it.
+  changes those sources. Release 4.0.1 (like the historical 4.0.0) is app-only: no generated SQL
+  change belongs to it.
 - A failed/blocked command is never reported as passing. Record the exact command and error.
 - Never use `./gradlew connectedAndroidTest` or invoke app flows on a device for these milestones.
 
@@ -257,6 +258,24 @@ device, emulator, ADB, or destructive operation used. Commands were run from the
 | GitHub Actions wrapper validation on commit `d02d7d4` ([run `52579111132`](https://github.com/lateo-im/WastedFork/actions/runs/52579111132)) | **PASS** | Gradle wrapper validation succeeded. |
 | On-device checks | **NOT RUN** | Prohibited during implementation; device/tester gates remain approved gates (`TESTER_GUIDE.md`, D9/D14/OPEN-2). |
 
+## 3.13 Review-5/F20 closure and v4.0.1 preparation local verification (2026-12-29)
+
+Equipped local environment: portable JDK 17, Android SDK platform 36, Node 24, pnpm 12.18.0; no
+device, emulator, ADB, or destructive operation used. Commands were run from the repository root
+(web tests from `web/`). Review-5 (`evidence/review-5.md`, local gitignored) returned **GO** on
+`72c4c87`, closing F20 (N-1–N-3 verified/closed, R-1–R-5 and NEW-01–NEW-08/D15 closed; Info-1–Info-3
+non-blocking and received in this preparation).
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| `.\gradlew.bat testDebugUnitTest --no-daemon --console=plain` | **PASS** | 507 tests, 0 failures/errors/skips (54 suites), including the Info-3 non-timeout `BestEffort` wording regression test and Info-2 `Utils.logResetResult` prefix alignment to `Partial wipe outcome: <message>`; existing F1–F20-fix2 tests remained green. |
+| `.\gradlew.bat assembleDebug --no-daemon --console=plain` | **PASS** | Debug APK `Wasted-v4.0.1-debug.apk` assembled; generated assets inspected and restored because they were incidental line-ending/hash churn only. |
+| `.\gradlew.bat assembleRelease --no-daemon --console=plain` | **PASS** | Unsigned release APK `Wasted-v4.0.1-unsigned.apk` assembled for verification only (not published). |
+| `node --test tests/*.test.js` (`web/`) | **PASS** | 94 tests, 94 passed, 0 failed, 0 skipped. |
+| GitHub Actions Android CI on the release preparation commit | **PENDING/RECORDED** | Run ID recorded in `ROADMAP.md`/`REVIEWS.md`/`RELEASE.md` after push; expected web tests, JVM unit tests (507), `assembleDebug`, and unsigned `assembleRelease` succeeded. |
+| GitHub Actions wrapper validation on the release preparation commit | **PENDING/RECORDED** | Run ID recorded in `ROADMAP.md`/`REVIEWS.md`/`RELEASE.md` after push. |
+| On-device checks | **NOT RUN** | Prohibited during implementation; device/tester gates remain approved gates (`TESTER_GUIDE.md`, D9/D14/OPEN-2); v4.0.1 signing/tag/publication not performed in preparation. |
+
 ## 4. Required test coverage by milestone
 
 Use pure JVM JUnit tests with fakes; existing helpers (`InMemorySharedPreferences`,
@@ -443,6 +462,11 @@ dispositions. Required non-destructive JVM coverage includes:
   `BestEffort` with timed-out full-reset report event/terminal (`failed`/`best_effort`, "timed
   out"/"not confirmed", never "not initiated"/"not executed"/"no destructive work") and misleading
   BestEffort report fallback (`RemoteCommandProcessorTest`); RELEASE.md/status docs alignment.
+- Review-5/F20 closure and v4.0.1 preparation Info notes: review-5 GO verified N-1–N-3, R-1–R-5 and
+  NEW-01–NEW-08/D15; Info-1 test count updated in `RELEASE.md`; Info-2 `Utils.logResetResult`
+  partial prefix aligned to `Partial wipe outcome: <message>`; Info-3 `RemoteCommandProcessorTest`
+  non-timeout `BestEffort` wording preservation test (`full factory reset was not initiated`, no
+  `not confirmed` rewrite). Final suite 507 tests / 54 suites.
 
 ## 5. Milestone completion checklist
 
@@ -478,6 +502,7 @@ program is defined in [`TESTER_GUIDE.md`](TESTER_GUIDE.md) and
 - Until approved tester results are recorded, all device-specific confidence comes from fakes/unit
   tests plus `assembleDebug` compilation in CI. Automated post-review fix batches F1–F16, review-2
   F17–F19/F18-corr, review-3 F20-fix, and review-4 F20-fix2 are complete; the F20 independent
-  verification gate remains pending (R-3/NEW-06 partial until re-verification). Stable promotion
-  remains gated by the project owner's approval and owner-approved tester coverage/sign-off
-  (D9/D14/OPEN-2). `v4.0.0` remains a pre-release until then.
+  verification gate is closed by review-5 **GO** (2026-12-29). `v4.0.1` is prepared — awaiting
+  local-keystore signing, tag, and publication; `v4.0.0` remains historical/OUTDATED. Stable
+  promotion remains gated by the project owner's approval and owner-approved tester
+  coverage/sign-off (D9/D14/OPEN-2); no stable promotion was performed.

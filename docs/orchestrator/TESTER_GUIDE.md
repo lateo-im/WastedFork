@@ -7,14 +7,15 @@ on sacrificial hardware**. It complements the non-destructive JVM/CI gates in
 
 Use [`TESTER_REPORT_TEMPLATE.md`](TESTER_REPORT_TEMPLATE.md) for every report.
 
-> **v4.0.0 is OUTDATED (2026-12-29): do not use its APKs for testing.** Those binaries predate the
-> F1–F16 fixes, and the second independent review (review-2) returned NO-GO for freezing v4.0.1.
-> F17–F19 (including F18-corr/D15) are complete; the third independent review (review-3) returned
-> NO-GO with residual findings R-1–R-5 fixed in F20-fix, and the fourth independent review
-> (review-4) returned NO-GO with residuals N-1–N-3 (timeout outcome wording and release-doc
-> alignment) fixed in F20-fix2. The F20 independent verification gate remains pending; wait for the
-> refreshed `v4.0.1` pre-release after F20, and the tester instructions below apply to that
-> refreshed build.
+> **v4.0.1 is prepared — awaiting signing/tag/publication (2026-12-29).** The final F20
+> verification review (review-5) returned **GO** on `72c4c87`: N-1–N-3 verified/closed, R-1–R-5 and
+> NEW-01–NEW-08/D15 closed, no Critical/High/Medium/Low findings (only non-blocking Info-1–Info-3,
+> received in preparation). Fix batches F1–F16, F17–F19/F18-corr, F20-fix, and F20-fix2 are
+> complete. The **v4.0.0 pre-release is historical/OUTDATED — do not use its APKs for testing**
+> (those binaries predate F1–F16). Wait for the signed `v4.0.1` pre-release
+> (`Wasted-v4.0.1.apk` and `Wasted-v4.0.1-debug.apk`); the tester instructions below apply to that
+> refreshed build. Stable promotion remains gated by owner approval and tester coverage/sign-off
+> (D9/D14/OPEN-2).
 
 ## Safety rules (mandatory)
 
@@ -37,12 +38,14 @@ Use [`TESTER_REPORT_TEMPLATE.md`](TESTER_REPORT_TEMPLATE.md) for every report.
 
 ## Builds and Debug Mode
 
-- **Debug APK (`Wasted-v<version>-debug.apk`)** — for non-destructive checks. Debug Mode defaults
-  **ON**, so destructive calls are blocked while triggers, locks, recast, UI, P2P, and remote flows
-  can still be exercised. Debug Mode remains a runtime switch: do not turn it OFF on a
-  non-sacrificial device.
-- **Signed release APK (`Wasted-v<version>.apk`)** — the real armed build (Debug Mode defaults
-  **OFF**). Use only on sacrificial hardware for approved destructive tests.
+- **Debug APK (`Wasted-v4.0.1-debug.apk`, generic `Wasted-v<version>-debug.apk`)** — for
+  non-destructive checks. Debug Mode defaults **ON**, so destructive calls are blocked while
+  triggers, locks, recast, UI, P2P, and remote flows can still be exercised. Debug Mode remains a
+  runtime switch: do not turn it OFF on a non-sacrificial device.
+- **Signed release APK (`Wasted-v4.0.1.apk`, generic `Wasted-v<version>.apk`)** — the real armed
+  build (Debug Mode defaults **OFF**). Use only on sacrificial hardware for approved destructive
+  tests; verify `versionCode 46` / `versionName 4.0.1`, package `me.lucky.wasted`, the release
+  signer certificate fingerprint, and the published SHA-256 checksum before installing.
 - Debug Mode is an upstream Wasted feature retained as the single global suppression gate
   (D11/requirement 6). No build-type or Default Mode behavior change is implied by testing.
 
@@ -103,8 +106,8 @@ Record every wipe/reboot and stop if the device behaves unexpectedly.
 ### Minimum matrix to agree with the owner
 
 - **Android versions:** 7–16 (API 24–36) with as much OEM coverage as available.
-- **Install/update:** clean install and upgrade from v3.x/v4.0.0 with the same signing key where
-  applicable.
+- **Install/update:** clean install and upgrade from v3.x/v4.0.0 (and the signed v4.0.1 build)
+  with the same signing key where applicable; verify `versionName=4.0.1` / `versionCode=46`.
 - **Privilege combinations:** manual-only; Device Owner (Android 14+ full reset; verify eUICC flag
   behavior when enabled); legacy Device Admin (API < 34); Dhizuku (API 26+); root; Shizuku; and
   combinations where one backend is unavailable/failing while others remain available.
@@ -174,20 +177,23 @@ instead of a public issue with exploit steps.
 
 ## Stable promotion
 
-**Pre-stable gate (2026-12-29, updated after review-4 F20-fix2):** the second independent delta
-review, the third verification review (review-3) and the fourth verification review (review-4)
-returned **NO-GO** for freezing v4.0.1; F17 (Debug Mode startup reconciliation and unlocked storage
-robustness), F18 (local trigger foreground-service anchor, P2P local reset off-main), F18-corr
-(NEW-04 reclassified — not a defect — under owner D15: duplicate local triggers are accepted and
-queued sequentially), F19 (timeout outcome honesty, outbox chain blocking, tile lifecycle/test
-closure), F20-fix (review-3 residuals R-1–R-5: Recast per-field debounce, trigger-service
-start/submit/idle-stop serialization, P2P partial timeout ACK wording, reconciliation warning
-wording, architecture wording), and F20-fix2 (review-4 residuals N-1–N-3: mixed timeout partial
-wording, remote BestEffort timeout event, RELEASE.md alignment) are complete; the F20 independent
-verification gate is pending (R-3/NEW-06 remain partial until re-verification). The `v4.0.0`
-pre-release is **OUTDATED** - do not use its APKs for testing. Wait for the refreshed `v4.0.1`
-pre-release after F20, then use it for the staged tester program.
+**Pre-stable gate (2026-12-29, updated after review-5/F20):** the fifth independent review
+(review-5) returned **GO** on `72c4c87`, closing the F20 verification gate: N-1–N-3 verified/closed,
+R-1–R-5 and NEW-01–NEW-08/D15 closed, no Critical/High/Medium/Low findings (only non-blocking
+Info-1–Info-3, received in the v4.0.1 preparation). All automated post-review batches F1–F20-fix2
+are complete: F17 (Debug Mode startup reconciliation, unlocked storage robustness), F18 (local
+trigger foreground-service anchor, P2P local reset off-main), F18-corr (NEW-04 reclassified — not
+a defect — under owner D15: duplicate local triggers accepted and queued sequentially), F19
+(timeout outcome honesty, outbox chain blocking, tile lifecycle), F20-fix (R-1–R-5: Recast
+per-field debounce, trigger-service serialization, P2P partial timeout ACK wording, reconciliation
+warning wording, architecture wording), and F20-fix2 (N-1–N-3: mixed timeout partial wording,
+remote BestEffort timeout event, release docs). **`v4.0.1` is prepared — awaiting local-keystore
+signing, tag, and publication** (`versionCode 46`, `versionName 4.0.1`). The historical `v4.0.0`
+pre-release is **OUTDATED — do not use its APKs for testing**. Wait for the signed `v4.0.1`
+pre-release, then use it for the staged tester program.
 
 The call for testers is active; stable promotion is not automatic. The owner decides when tester
-coverage/sign-off is sufficient, or explicitly records risk acceptance. Until then the release
-remains a pre-release (D9/D14/OPEN-2).
+coverage/sign-off is sufficient, or explicitly records risk acceptance. Until then `v4.0.1` remains
+a pre-release (D9/D14/OPEN-2). Accepted limitations remain D10 (DPS mirror confidentiality / no
+protected-storage dependency) and D13 (direct-boot `force_reset` at-least-once; normal mode
+exactly-once); no parallel wipe scheduling is included in v4.0.1.

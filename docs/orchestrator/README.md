@@ -12,7 +12,7 @@ needed to continue the work without prior chat context is in this repository.
 5. [`DECISIONS.md`](DECISIONS.md) — settled decisions and open product questions.
 6. [`REVIEWS.md`](REVIEWS.md) — public-safe review register, owner dispositions, fix-batch mapping.
 7. [`VERIFICATION.md`](VERIFICATION.md) — commands, environment, non-destructive test matrix.
-8. [`RELEASE.md`](RELEASE.md) — release 4.0.0 runbook, signing/publish checklist, tester builds.
+8. [`RELEASE.md`](RELEASE.md) — release 4.0.1 runbook (prepared — awaiting signing/tag/publication), signing/publish checklist, tester builds.
 9. [`TESTER_GUIDE.md`](TESTER_GUIDE.md) and [`TESTER_REPORT_TEMPLATE.md`](TESTER_REPORT_TEMPLATE.md)
    — staged tester program and required report format.
 
@@ -34,25 +34,17 @@ needed to continue the work without prior chat context is in this repository.
   (`aa8b45f70610dcd393b8c6b4ed5e9ddb934bc2bc`) and OwnDroid
   (`5f945cc78ca7ce3aaa355a4429429d71c649541f`). Details in [`BASELINE.md`](BASELINE.md).
 - Current status: **Milestones A–D complete and CI green**; OPEN-1 resolved (debug builds default
-  Debug Mode ON, release builds OFF; unreadable state fails closed). **Release 4.0.0 published as a
-  pre-release** (`versionCode 45`, tag `v4.0.0`, app-only: SQL/schema unchanged at 3.0.0/schema 1);
-  signed APK, checksums, and verification evidence are in [`RELEASE.md`](RELEASE.md). Post-review
-  triage and owner decisions D10–D15 are recorded in [`REVIEWS.md`](REVIEWS.md) and
-  [`DECISIONS.md`](DECISIONS.md); post-review fix batches F1–F16 are complete (2026-12-29), but
-  the second independent delta review (review-2) returned **NO-GO** for freezing v4.0.1. F17
-  (Debug Mode startup reconciliation, unlocked storage robustness, NEW-08 storage/tests), F18
-  (NEW-02 foreground-service trigger anchor, NEW-03 P2P local reset off-main), F18-corr (D15:
-  duplicate local triggers accepted and queued sequentially; NEW-04 reclassified — not a defect) and
-  F19 (NEW-06 timeout outcome honesty, NEW-05 outbox chain blocking, remaining NEW-08 tile
-  lifecycle/tests) are complete (2026-12-29). The third independent verification review (review-3)
-  returned **NO-GO** with residual findings R-1–R-5; **F20-fix** (Recast per-field debounce,
-  trigger-service start/submit/idle-stop serialization, P2P partial timeout ACK wording,
-  reconciliation warning wording, architecture wording) is complete (2026-12-29). The fourth
-  independent verification review (review-4) verified R-1/R-2/R-4/R-5 but returned **NO-GO** with
-  residuals N-1/N-2 (timeout outcome wording) and documentation note N-3, all fixed in **F20-fix2**
-  (2026-12-29); F20 independent re-verification remains pending (R-3/NEW-06 partial until then).
-  The `v4.0.0`
-  pre-release is marked **OUTDATED** on GitHub and
-  its APKs predate F1–F16; do not use them for testing. A refreshed `v4.0.1` pre-release will
-  follow only after F20. Stable promotion remains gated by project-owner approval and tester
-  coverage/sign-off (D9/D14/OPEN-2); see [`TESTER_GUIDE.md`](TESTER_GUIDE.md).
+  Debug Mode ON, release builds OFF; unreadable state fails closed). **Release 4.0.1 is prepared —
+  awaiting local-keystore signing, tag, and publication** (`versionCode 46`, `versionName 4.0.1`,
+  app-only: SQL/schema unchanged at 3.0.0/schema 1); release evidence and next steps are in
+  [`RELEASE.md`](RELEASE.md). The historical `v4.0.0` pre-release (`versionCode 45`, tag `v4.0.0`)
+  is marked **OUTDATED** on GitHub (binaries predate F1–F16; do not use them for testing).
+  Post-review triage and owner decisions D10–D15 are recorded in [`REVIEWS.md`](REVIEWS.md) and
+  [`DECISIONS.md`](DECISIONS.md); automated post-review fix batches F1–F16 are complete (2026-12-29),
+  and review-2 F17–F19/F18-corr, review-3 F20-fix (R-1–R-5) and review-4 F20-fix2 (N-1–N-3) are
+  complete. The fifth independent verification review (review-5) returned **GO** on `72c4c87`:
+  N-1–N-3 verified/closed, R-1–R-5 and NEW-01–NEW-08/D15 closed, no Critical/High/Medium/Low
+  findings, only non-blocking Info-1–Info-3 (received in the v4.0.1 preparation). **F20 is closed.**
+  Stable promotion remains gated by project-owner approval and tester coverage/sign-off
+  (D9/D14/OPEN-2); see [`TESTER_GUIDE.md`](TESTER_GUIDE.md). No parallel wipe scheduling is
+  implemented in v4.0.1 (future enhancement only).

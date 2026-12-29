@@ -53,12 +53,19 @@ closures NEW-01/NEW-02/NEW-03/NEW-04(D15)/NEW-05/NEW-07/NEW-08 remained closed, 
 full-reset `TIMED_OUT` + best-effort `COMPLETED` partial wording still claimed "full factory reset
 was not initiated" in orchestrator/P2P/remote outputs), N-2 (remote `BestEffort` event with a
 timed-out full reset used hardcoded "not initiated" wording) and N-3 (`RELEASE.md` not aligned to
-review-3/F20-fix) remained. N-1/N-2/N-3 are fixed in **F20-fix2** (2026-12-29; see below);
-R-3/NEW-06 stay partial until the F20 independent re-verification confirms the fixes. The **F20
-verification gate** remains pending until independent re-verification of F17–F19 + F18-corr +
-F20-fix + F20-fix2 and closure of R-1–R-5 and N-1–N-3; `v4.0.0` remains **OUTDATED**; no version
-bump, tag, or release was performed. Stable promotion still requires project-owner approval and
-tester coverage/sign-off (D9/D14/OPEN-2).
+review-3/F20-fix) remained. N-1/N-2/N-3 are fixed in **F20-fix2** (2026-12-29; see below) and
+verified/closed by review-5.
+
+**Fifth review (review-5, 2026-12-29):** focused final independent F20 re-verification comparing
+review-2/review-3/review-4 (`204d345`, `412b0dc`, `950c6d4`) → `72c4c87`
+(`evidence/review-5.md`, local gitignored) returned **GO** to freeze `72c4c87` and prepare `v4.0.1`.
+N-1–N-3 verified/closed; R-1–R-5, NEW-01–NEW-08 and D15 closed; no Critical/High/Medium/Low finding
+remains, only non-blocking Info-1/Info-2/Info-3 (received in the v4.0.1 preparation). The **F20
+verification gate is closed**. **Release 4.0.1 is prepared — awaiting local-keystore signing, tag,
+and publication** (`versionCode 46`, `versionName 4.0.1`; see the Release 4.0.1 preparation
+section below and `docs/orchestrator/RELEASE.md`). `v4.0.0` remains historical/**OUTDATED**
+(binaries predate F1–F16). Stable promotion still requires project-owner approval and tester
+coverage/sign-off (D9/D14/OPEN-2); no stable promotion was performed.
 
 ## Operating rules
 
@@ -825,8 +832,8 @@ stable; tester coverage/sign-off remains required (D9/D14/OPEN-2).
 
 ### F17 — Debug Mode startup reconciliation and unlocked storage robustness (NEW-01, NEW-07, NEW-08 storage/tests)
 
-**Status:** Complete (2026-12-29); F20 independent verification pending. `v4.0.0` remains a
-pre-release marked OUTDATED.
+**Status:** Complete (2026-12-29); F20 verified — review-5 GO. `v4.0.0` remains historical marked
+OUTDATED.
 
 - [x] Fix startup/unlock reconciliation between credential-protected state and the DPS mirror:
       direct-boot `debug_mode_on`/`debug_mode_off` must survive unlock; conflicting valid values
@@ -865,8 +872,8 @@ pre-release marked OUTDATED.
 
 ### F18 — Local trigger process anchoring and P2P local reset off-main (NEW-02, NEW-03; NEW-04 reclassified)
 
-**Status:** Complete (2026-12-29); NEW-04 rejection corrected in F18-corr below; F20 verification
-pending. `v4.0.0` remains a pre-release marked OUTDATED.
+**Status:** Complete (2026-12-29); NEW-04 rejection corrected in F18-corr below; F20 verified —
+review-5 GO. `v4.0.0` remains historical marked OUTDATED.
 
 - [x] Anchor the local-trigger destructive sequence to a foreground/process-important component
       (e.g. dedicated foreground service/action) instead of unanchored daemon threads; complete
@@ -907,7 +914,7 @@ pending. `v4.0.0` remains a pre-release marked OUTDATED.
 
 ### F18-corr — Accept and queue duplicate local triggers (D15; corrects NEW-04)
 
-**Status:** Complete (2026-12-29); F20 verification pending. `v4.0.0` remains a pre-release marked
+**Status:** Complete (2026-12-29); F20 verified — review-5 GO. `v4.0.0` remains historical marked
 OUTDATED.
 
 - [x] Record owner decision D15 in `DECISIONS.md` (linked to D13/D14) and update the superseded part
@@ -944,7 +951,7 @@ OUTDATED.
 
 ### F19 — Timeout outcome honesty, outbox chain blocking, remaining UI/test closure (NEW-05, NEW-06, NEW-08 remaining)
 
-**Status:** Complete (2026-12-29); F20 verification pending. `v4.0.0` remains a pre-release marked
+**Status:** Complete (2026-12-29); F20 verified — review-5 GO. `v4.0.0` remains historical marked
 OUTDATED.
 
 - [x] Treat `TIMED_OUT` attempts as possibly destructive for outcome wording: `TIMED_OUT` followed
@@ -991,8 +998,8 @@ OUTDATED.
 
 ### F20-fix — Review-3 residual fixes (R-1–R-5)
 
-**Status:** Complete (2026-12-29); F20 independent re-verification pending. `v4.0.0` remains a
-pre-release marked OUTDATED; no version bump, tag, or release.
+**Status:** Complete (2026-12-29); F20 verified — review-5 GO. `v4.0.0` remains historical marked
+OUTDATED; no version bump, tag, or release by F20-fix.
 
 - [x] **R-1 (Recast debounce):** replace the single pending text-write runnable with per-field
       pending writes so editing one Recast field within 250 ms cannot cancel another field's
@@ -1033,8 +1040,8 @@ pre-release marked OUTDATED; no version bump, tag, or release.
 
 ### F20-fix2 — Review-4 residual fixes (N-1–N-3)
 
-**Status:** Complete (2026-12-29); F20 independent re-verification pending. `v4.0.0` remains a
-pre-release marked OUTDATED; no version bump, tag, or release.
+**Status:** Complete (2026-12-29); F20 verified — review-5 GO. `v4.0.0` remains historical marked
+OUTDATED; no version bump, tag, or release by F20-fix2.
 
 - [x] **N-1 (timeout-aware mixed partial wording):** in `WipeOrchestrator.debugBlockedMidSequence`,
       never use the "full factory reset was not initiated" partial wording when attempts contain a
@@ -1072,22 +1079,67 @@ pre-release marked OUTDATED; no version bump, tag, or release.
 
 ### F20 — Review-2/review-3/review-4 verification gate and v4.0.1 readiness (NEW-01–NEW-08, R-1–R-5, N-1–N-3)
 
-**Status:** Pending independent re-verification (F17–F19, F18-corr, F20-fix and F20-fix2 are
-complete). `v4.0.0` remains a pre-release marked OUTDATED; no version bump, tag, or release.
+**Status:** Complete (2026-12-29; review-5 **GO** on `72c4c87`). F17–F19, F18-corr, F20-fix and
+F20-fix2 are complete and verified. `v4.0.0` remains historical marked OUTDATED; v4.0.1 preparation
+is recorded below (prepared — awaiting signing/tag/publication).
 
-- [ ] Run an independent focused verification review of F17–F19 + F18-corr + F20-fix + F20-fix2
+- [x] Run an independent focused verification review of F17–F19 + F18-corr + F20-fix + F20-fix2
       against `evidence/review-2.md`, `evidence/review-3.md` and `evidence/review-4.md`; triage any
       residual/new finding; all blockers, regressions, and residual findings R-1–R-5 and N-1–N-3
-      closed or explicitly accepted by the owner and recorded in REVIEWS/DECISIONS.
-- [ ] Verify alignment with D15/F18-corr: duplicate local triggers are accepted and queued
+      closed or explicitly accepted by the owner and recorded in REVIEWS/DECISIONS. **Evidence:**
+      review-5 (`evidence/review-5.md`, local gitignored) returned **GO** on `72c4c87`; N-1/N-2/N-3
+      verified/closed; R-1–R-5 and NEW-01–NEW-08/D15 closed; no Critical/High/Medium/Low finding;
+      only non-blocking Info-1/Info-2/Info-3 recorded and received in the v4.0.1 preparation.
+- [x] Verify alignment with D15/F18-corr: duplicate local triggers are accepted and queued
       sequentially with no `TriggerFlightGate`/`duplicateRejected`, while the process-wide
       `ResetExecutor` lock and `WipeAttemptRegistry` remain for genuinely simultaneous or
       overlapping orchestration; verify the R-2 serialized service lifecycle and FGS anchor.
-- [ ] Confirm full gates green (web, JVM, debug APK, unsigned release APK, CI + wrapper validation)
-      and update REVIEWS/ROADMAP before version bump. Only after F20 prepare `v4.0.1` (versionCode 46),
-      update CHANGELOG/README/RELEASE, sign with the local keystore, verify, tag, and publish a new
-      pre-release; mark `v4.0.0` outdated/historical. Do not promote stable without owner approval
-      and tester coverage/sign-off.
+      Confirmed by review-5 (no production `TriggerFlightGate`/`duplicateRejected`; R-2 lifecycle
+      and FGS anchor verified).
+- [x] Confirm full gates green (web, JVM, debug APK, unsigned release APK, CI + wrapper validation)
+      and update REVIEWS/ROADMAP before version bump. Only after F20 prepare `v4.0.1` (versionCode
+      46), update CHANGELOG/README/RELEASE; signing with the local keystore, verification, tag, and
+      publication of a new pre-release remain the release-owner's next steps; mark `v4.0.0`
+      outdated/historical. Do not promote stable without owner approval and tester coverage/sign-off.
+      **Evidence:** review-5 verified CI on `d02d7d4` (Android CI `52579110989`, wrapper validation
+      `52579111132`) and `72c4c87` (Android CI `52580212649`, wrapper validation workflow run #45);
+      v4.0.1 preparation local gates and CI evidence are in the section below and `RELEASE.md`.
+- **F20 evidence:** review-5 GO (`evidence/review-5.md`, local gitignored); code base `72c4c87`;
+  gates after the v4.0.1 preparation (Info-2/Info-3) — 507 JVM tests / 54 suites, 94 web tests,
+  `assembleDebug`, unsigned `assembleRelease`; CI run IDs recorded in `RELEASE.md`/`REVIEWS.md` after
+  push.
+
+## Release 4.0.1 preparation (2026-12-29)
+
+**Status:** **Prepared — awaiting local-keystore signing, tag, and publication.** `v4.0.0` remains
+historical/**OUTDATED**; stable promotion remains gated by project-owner approval and tester
+coverage/sign-off (D9/D14/OPEN-2). Review-5 GO closed F20 on `72c4c87`.
+
+- [x] Record review-5/F20 closure (GO) in REVIEWS/ROADMAP/AGENTS/VERIFICATION/TESTER_GUIDE/
+      docs index/DECISIONS; update NEW/R/N rows to Closed/Verified (F20, review-5 GO).
+- [x] Bump `versionCode` 45→46 / `versionName` 4.0.0→4.0.1 in `app/build.gradle`; update
+      `web/package.json` and `web/env-config.mjs` to 4.0.1. No change to applicationId, package,
+      minSdk/compileSdk/targetSdk, dependencies, or build stack.
+- [x] Consolidate `CHANGELOG.md` into `WastedFork v4.0.1` (December 29, 2026); update `README.md`
+      title/lineage/release banner/hardening/upgrade/tester notes; rewrite
+      `docs/orchestrator/RELEASE.md` for 4.0.1/versionCode 46 ("Prepared — awaiting
+      signing/tag/publication"; Info-1 test count); keep SQL/schema unchanged (3.0.0/schema 1, no
+      database update or dashboard redeploy).
+- [x] Receive review-5 Info notes: Info-1 test count in RELEASE; Info-2 `Utils.logResetResult`
+      partial prefix aligned to `Partial wipe outcome: <message>`; Info-3 non-timeout BestEffort
+      wording regression test in `RemoteCommandProcessorTest`.
+- [x] Local non-destructive gates: `testDebugUnitTest` 507/507 (54 suites, 0 failures/errors/skips),
+      `assembleDebug` (`Wasted-v4.0.1-debug.apk`), unsigned `assembleRelease`
+      (`Wasted-v4.0.1-unsigned.apk`), web tests 94/94; generated assets inspected and restored.
+      Release preparation commit passed Android CI and wrapper validation (run IDs recorded in
+      RELEASE/REVIEWS after push).
+- [ ] Local-keystore signing (`assembleSignedRelease`), `apksigner`/`aapt2` verification, SHA-256
+      checksums, tag `v4.0.1`, GitHub pre-release publication with signed release APK + debug tester
+      APK and checksums (release-owner action; not performed in this preparation). Do not publish
+      the unsigned APK.
+- [ ] Tester coverage/sign-off and project-owner stable-promotion approval (D9/D14/OPEN-2);
+      `v4.0.1` remains a pre-release and `v4.0.0` historical/OUTDATED until signed, published, and
+      approved.
 
 ## Future enhancements (not pre-stable gates)
 

@@ -182,7 +182,7 @@ class Utils(private val ctx: Context) {
         is ResetResult.BestEffort ->
             Log.i(TAG, "Best-effort wipe completed: ${result.message}")
         is ResetResult.Partial ->
-            Log.i(TAG, "Partial best-effort wipe completed: ${result.message}")
+            Log.i(TAG, "Partial wipe outcome: ${result.message}")
         is ResetResult.Initiated -> Unit
     }
 

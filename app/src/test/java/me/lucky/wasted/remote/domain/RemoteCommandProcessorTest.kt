@@ -371,6 +371,24 @@ class RemoteCommandProcessorTest {
     }
 
     @Test
+    fun `best effort result without timeout preserves not initiated wording`() = runBlocking {
+        resetResult = ResetResult.BestEffort(
+            "Best-effort wipe completed; full factory reset was not initiated.",
+        )
+        seed("c1", type = "force_reset")
+
+        processor().processPending()
+
+        assertEquals("failed", dao.commands.getValue("c1").state)
+        assertEquals("best_effort", queuedTransitions.last().resultCode)
+        val event = emitted.single()
+        assertEquals(RemoteEvent.Kind.COMMAND_FAILED, event.kind)
+        assertTrue(event.message.contains("Best-effort", ignoreCase = true))
+        assertTrue(event.message.contains("full factory reset was not initiated", ignoreCase = true))
+        assertFalse(event.message.contains("not confirmed", ignoreCase = true))
+    }
+
+    @Test
     fun `best effort result with timed out full reset reports unconfirmed factory reset`() =
         runBlocking {
             resetResult = ResetResult.BestEffort(
