@@ -101,6 +101,89 @@ class WipeOrchestratorTest {
     }
 
     @Test
+    fun `best effort completed then debug mode on returns partial preserving completion and blocked report`() {
+        val log = mutableListOf<String>()
+        var debug = false
+        val full = backend(
+            "do",
+            WipeCapability.FULL_RESET,
+            WipeOutcome.NOT_APPLICABLE,
+            attemptLog = log,
+        )
+        val root = backend(
+            "root",
+            WipeCapability.BEST_EFFORT,
+            WipeOutcome.COMPLETED,
+            message = "root cleared app data",
+            attemptLog = log,
+            onAttempt = { debug = true },
+        )
+        val shizuku = backend(
+            "shizuku",
+            WipeCapability.BEST_EFFORT,
+            WipeOutcome.COMPLETED,
+            attemptLog = log,
+        )
+        val manual = backend(
+            "manual",
+            WipeCapability.BEST_EFFORT,
+            WipeOutcome.COMPLETED,
+            attemptLog = log,
+        )
+
+        val result = WipeOrchestrator(listOf(full, root, shizuku, manual)) { debug }.execute()
+
+        assertTrue(result is ResetResult.Partial)
+        val partial = result as ResetResult.Partial
+        assertEquals(listOf("do", "root"), partial.report.attempts.map { it.backendId })
+        assertEquals(
+            listOf(WipeOutcome.NOT_APPLICABLE, WipeOutcome.COMPLETED),
+            partial.report.attempts.map { it.outcome },
+        )
+        assertEquals("root cleared app data", partial.report.attempts.last().message)
+        assertEquals(listOf("do", "root"), log)
+        assertEquals(0, shizuku.attemptCalls)
+        assertEquals(0, manual.attemptCalls)
+        assertTrue(partial.message.contains("partial", ignoreCase = true))
+        assertTrue(partial.message.contains("Debug Mode", ignoreCase = true))
+        assertTrue(partial.message.contains("blocked", ignoreCase = true))
+        assertTrue(partial.message.contains("shizuku"))
+        assertTrue(partial.message.contains("manual"))
+        assertEquals(listOf("shizuku", "manual"), partial.blockedBackendIds)
+        assertFalse(partial.message.contains("not executed", ignoreCase = true))
+        assertFalse(partial.message.contains("reset was not executed", ignoreCase = true))
+    }
+
+    @Test
+    fun `best effort failure then debug mode on remains debug blocked with zero remaining attempts`() {
+        val log = mutableListOf<String>()
+        var debug = false
+        val root = backend(
+            "root",
+            WipeCapability.BEST_EFFORT,
+            WipeOutcome.FAILED,
+            message = "root failed",
+            attemptLog = log,
+            onAttempt = { debug = true },
+        )
+        val manual = backend(
+            "manual",
+            WipeCapability.BEST_EFFORT,
+            WipeOutcome.COMPLETED,
+            attemptLog = log,
+        )
+
+        val result = WipeOrchestrator(listOf(root, manual)) { debug }.execute()
+
+        assertTrue(result is ResetResult.DebugBlocked)
+        assertEquals(
+            listOf("root"),
+            (result as ResetResult.DebugBlocked).report.attempts.map { it.backendId },
+        )
+        assertEquals(0, manual.attemptCalls)
+    }
+
+    @Test
     fun `debug mode enabled before best effort phase blocks remaining backends`() {
         val log = mutableListOf<String>()
         var debug = false

@@ -22,6 +22,17 @@ sealed class ResetResult {
         val report: WipeReport = WipeReport(emptyList()),
     ) : ResetResult()
 
+    /**
+     * Best-effort work completed for at least one backend before a mid-sequence Debug Mode
+     * transition blocked the remaining backends. The report preserves the completed attempts and
+     * the message names the blocked remainder; this must never be reported as "not executed".
+     */
+    data class Partial(
+        val message: String,
+        val report: WipeReport = WipeReport(emptyList()),
+        val blockedBackendIds: List<String> = emptyList(),
+    ) : ResetResult()
+
     data class DebugBlocked(
         val message: String,
         val report: WipeReport = WipeReport(emptyList()),
@@ -85,6 +96,7 @@ class ResetExecutor(
     private fun logResult(result: ResetResult) = when (result) {
         is ResetResult.Initiated -> Log.i(TAG, "Device reset initiated")
         is ResetResult.BestEffort -> Log.i(TAG, "Best-effort wipe completed: ${result.message}")
+        is ResetResult.Partial -> Log.i(TAG, "Partial best-effort wipe completed: ${result.message}")
         is ResetResult.DebugBlocked ->
             Log.i(TAG, "Debug Mode ON — reset blocked, zero destructive calls")
         is ResetResult.NotSupported -> Log.e(TAG, "Reset not supported: ${result.message}")

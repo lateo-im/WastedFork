@@ -84,8 +84,10 @@ Record every wipe/reboot and stop if the device behaves unexpectedly.
   system storage; use app-level documented steps only).
 - **Triggers:** each local trigger, paired P2P reset, remote `force_reset` (including offline/server
   transition failure cases and Debug Mode blocked cases), lock isolation and recast.
-- **Outcomes:** full factory reset (`Initiated`) vs best-effort (`BestEffort`) vs `Failed` vs
-  `DebugBlocked`; verify P2P ACK and remote terminal state reflect the local outcome honestly.
+- **Outcomes:** full factory reset (`Initiated`) vs best-effort (`BestEffort`) vs `Partial`
+  (best-effort completed before Debug Mode blocked remaining backends) vs `Failed` vs
+  `DebugBlocked`; verify P2P ACK and remote terminal state reflect the local outcome honestly and
+  never report "not executed" after destructive work completed.
 - **Remote/direct boot (D13):** direct-boot `force_reset` before first unlock; process death/reboot
   or engine restart after transitions fail may lead to re-execution (accepted at-least-once
   limitation; record occurrences and ensure no bootloop). Normal credential-protected mode must not

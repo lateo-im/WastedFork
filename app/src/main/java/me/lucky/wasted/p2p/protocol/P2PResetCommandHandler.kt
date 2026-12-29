@@ -21,7 +21,11 @@ class P2PResetCommandHandler(
         val ackStatus: String,
         val ackReason: String? = null,
     ) {
-        /** Only Initiated/BestEffort count as an executed local attempt for status/ACK purposes. */
+        /**
+         * Initiated, BestEffort, and Partial count as an executed local attempt for status/ACK
+         * purposes. Partial means destructive best-effort work already completed before Debug Mode
+         * blocked the remaining backends.
+         */
         val executed: Boolean get() = success
     }
 
@@ -57,6 +61,12 @@ class P2PResetCommandHandler(
                 userMessage = result.message,
                 ackStatus = "best_effort",
             )
+            is ResetResult.Partial -> ExecutionResult(
+                success = true,
+                userMessage = result.message,
+                ackStatus = "partial",
+                ackReason = result.message,
+            )
             is ResetResult.DebugBlocked -> ExecutionResult(
                 success = false,
                 userMessage = result.message,
@@ -75,6 +85,25 @@ class P2PResetCommandHandler(
                 ackStatus = "failed",
                 ackReason = result.message,
             )
+        }
+
+        /** Maps every RESET_ACK status to user-visible feedback; null means ignore unknown status. */
+        fun resetAckMessage(status: String, deviceName: String, reason: String? = null): String? {
+            val cleanReason = reason?.trim()?.takeIf { it.isNotEmpty() }
+            return when (status) {
+                "confirmed" -> "$deviceName confirmed the reset request"
+                "best_effort" -> "$deviceName completed a best-effort wipe; " +
+                    "full factory reset was not initiated"
+                "partial" -> "$deviceName partially wiped data before Debug Mode blocked " +
+                    "the remaining backends; full factory reset was not initiated" +
+                    cleanReason?.let { " ($it)" }.orEmpty()
+                "debug_blocked" -> "$deviceName blocked the reset with Debug Mode ON; " +
+                    "no destructive work was executed" +
+                    cleanReason?.let { " ($it)" }.orEmpty()
+                "declined" -> "$deviceName declined the reset request"
+                "failed" -> cleanReason ?: "$deviceName could not start the reset"
+                else -> null
+            }
         }
     }
 }

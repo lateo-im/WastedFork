@@ -418,6 +418,8 @@ pre-stable gate: F1–F4, F6–F11, F12–F16 (F5 documentation limitation compl
 F1–F3 (gate/storage) are complete (2026-12-29, commit `8adf437`, CI green).
 F4–F6 (remote) are complete (2026-12-29, commit `e813bab`, CI green).
 F7–F8 (runtime/bridges) are complete (2026-12-29, commit `2fb8ec1`, CI green).
+F9–F12 (outcome honesty, provisioning recovery, setup helper guard, manual wipe port) are complete
+(2026-12-29; local gates green, CI evidence recorded below).
 
 ### F1 — Direct-boot configuration freshness and threat-model documentation (CRIT-01, LOW-01; D10/D11)
 
@@ -591,20 +593,37 @@ F7–F8 (runtime/bridges) are complete (2026-12-29, commit `2fb8ec1`, CI green).
 
 ### F9 — Partial outcome honesty and P2P ACK mapping (MED-01, LOW-05)
 
-- [ ] When Debug Mode turns ON mid best-effort after any `COMPLETED` attempt, return a partial
-      outcome preserving completion and the blocked-before-completion report; map P2P ACK, remote
-      terminal state, and notifications honestly (never "not executed" after destructive work).
-- [ ] Handle `debug_blocked` ACK status in `P2PController` with user-visible feedback.
-- [ ] Tests: best-effort `COMPLETED` then Debug Mode ON; orchestrator + P2P/remote mapping; ACK
-      receiver covers all statuses.
+- [x] When Debug Mode turns ON mid best-effort after any `COMPLETED` attempt, return a partial
+      outcome preserving completion and the blocked-before-completion report. (`ResetResult.Partial`
+      carries the earlier report and `blockedBackendIds`; the message names the blocked remainder;
+      the gate still makes zero calls to blocked backends.)
+- [x] Map P2P ACK, remote terminal state, and notifications honestly (never "not executed" after
+      destructive work): `Partial` sends P2P `partial` ACK, remote terminal `failed` with
+      `best_effort_partial`, and a partial notification; `debug_blocked` ACK is now handled by
+      `P2PController` with visible UI feedback (LOW-05).
+- [x] Tests: `WipeOrchestratorTest`/`ResetExecutorTest` cover best-effort `COMPLETED` then Debug
+      Mode ON and zero remaining calls; `P2PResetCommandHandlerTest` covers mapping/partial ACK and
+      receiver messages for all statuses; `RemoteCommandProcessorTest` covers partial/blocked
+      terminal state and notifications.
+- Evidence (2026-12-29): `ResetResult.Partial` + `WipeOrchestrator.debugBlockedMidSequence`;
+  `P2PResetCommandHandler.resetAckMessage` maps `confirmed`/`best_effort`/`partial`/
+  `debug_blocked`/`declined`/`failed`; remote `Partial` persists `failed`+`best_effort_partial`
+  and emits an honest partial event (Debug Mode gate unchanged, zero calls at blocked boundaries).
 
 ### F10 — Crash-safe Device Owner provisioning snapshot recovery (MED-02)
 
-- [ ] Persist a pending snapshot marker in durable storage before writing setup state; recover and
+- [x] Persist a pending snapshot marker in durable storage before writing setup state; recover and
       restore a pending snapshot on the next provisioner start/UI flow, clearing the marker only
       after verified restore; keep snapshot-null and restore-failure handling.
-- [ ] Tests: simulated process death between write and restore with a new provisioner instance;
-      restore failure surfaced; no account/profile/package cleanup.
+- [x] Tests: simulated process death between write and restore with a new provisioner instance;
+      restore failure/mismatch surfaced with marker retained; marker persisted before setup write;
+      snapshot-null; no account/profile/package cleanup.
+- Evidence (2026-12-29): `PendingSetupSnapshotStore` +
+  `SharedPrefsPendingSetupSnapshotStore` (synchronous `commit()`); `DeviceOwnerProvisioner`
+  recovers pending snapshots before the idempotency check, restores with read-back verification,
+  clears only after verified restore, and keeps the marker on failure/mismatch. Tests in
+  `DeviceOwnerProvisionerTest` cover process-death recovery on a new instance, restore/verification
+  failures, persistence failures, null snapshot, and production store commit/read failures.
 
 ### F11 — Device Owner setup helper policy and documentation (MED-05; D12)
 
@@ -614,20 +633,34 @@ F7–F8 (runtime/bridges) are complete (2026-12-29, commit `2fb8ec1`, CI green).
 - [x] Document the policy and exception in DECISIONS/README/ARCHITECTURE/REVIEWS and include
       equivalent manual Android Settings instructions and destructive-effect warnings
       (2026-12-29).
-- [ ] Align UI warning/manual-entry copy if needed; add a guard/static test that
+- [x] Align UI warning/manual-entry copy if needed; add a guard/static test that
       `DeviceOwnerProvisioner` and trigger paths never call `removeManagedProfile`/`disablePackage`;
       redact account diagnostics logs (also F14). Optional guided setup automation remains a future
       enhancement candidate (D12).
+- Evidence (2026-12-29): P2P setup UI dialogs now label both helpers optional/setup-only, include
+  manual Settings instructions and destructive warnings, and cover manual-entry copy;
+  `SetupHelperPolicyGuardTest` statically verifies the provisioner/trigger/P2P-reset/remote/wipe
+  paths contain no `removeManagedProfile`/`disablePackage` calls or equivalent shell commands and
+  that legacy call sites stay confined to `P2PNetworkFragment`. Account diagnostic log redaction
+  remains F14 (not changed here).
 
 ### F12 — Manual wipe port correctness and filesystem tests (MED-06)
 
-- [ ] Delete the contents of app data/cache rather than the root directory itself and report
+- [x] Delete the contents of app data/cache rather than the root directory itself and report
       per-item outcomes truthfully; define an API 29 scoped-storage strategy within minSdk 24 /
       compileSdk 36 (no dependency/build-stack upgrades); include loose files in the external root
       and document directory coverage.
-- [ ] Extract an injectable filesystem/port seam; JVM tests with temporary/fake directories for
+- [x] Extract an injectable filesystem/port seam; JVM tests with temporary/fake directories for
       partial failures, empty/missing dirs, and API branches; defer device checks to the approved
       matrix.
+- Evidence (2026-12-29): `ManualWipeLocalPort`/`ManualWipeFileSystem` pure seam with per-item
+  `CLEARED`/`EMPTY`/`MISSING`/`SKIPPED`/`FAILED` results; preserves data/cache root directories
+  (including cache inside data), clears contents of known public directories, deletes loose
+  external-root files and other top-level entries (including `Android/`); documented coverage.
+  API 24–28 legacy permission, API 29 `requestLegacyExternalStorage="true"` + WRITE/READ maxSdk 29
+  with runtime request, API 30+ All Files Access (`ManualStoragePolicy`). Tests:
+  `ManualWipeBackendTest`, `ManualWipeLocalPortTest` (temp dirs/fake failures/API branches,
+  manifest strategy). Device checks remain in the approved tester matrix (`TESTER_GUIDE.md`).
 
 ### F13 — Root readiness reflects connection errors (LOW-02)
 

@@ -62,11 +62,12 @@ class WipeOrchestrator(
 
         val bestEffortResults = mutableListOf<WipeAttemptResult>()
         val bestEffortStartNs = clockNs()
-        for (backend in bestEffortBackends) {
+        for ((index, backend) in bestEffortBackends.withIndex()) {
             if (readDebugModeFailClosed()) {
-                return ResetResult.DebugBlocked(
-                    DEBUG_BLOCKED_MESSAGE,
-                    WipeReport(attempts.toList()),
+                return debugBlockedMidSequence(
+                    attempts = attempts,
+                    bestEffortResults = bestEffortResults,
+                    remainingBackends = bestEffortBackends.subList(index, bestEffortBackends.size),
                 )
             }
             val elapsedMs = TimeUnit.NANOSECONDS.toMillis(
@@ -202,6 +203,25 @@ class WipeOrchestrator(
         return backendId to capability
     }
 
+    private fun debugBlockedMidSequence(
+        attempts: List<WipeAttemptResult>,
+        bestEffortResults: List<WipeAttemptResult>,
+        remainingBackends: List<WipeBackend>,
+    ): ResetResult {
+        val report = WipeReport(attempts.toList())
+        if (bestEffortResults.none { it.outcome == WipeOutcome.COMPLETED }) {
+            return ResetResult.DebugBlocked(DEBUG_BLOCKED_MESSAGE, report)
+        }
+        val blockedIds = remainingBackends.map { backendMetadata(it).first }
+        val blocked = blockedIds.joinToString(", ")
+        val suffix = if (blocked.isEmpty()) "" else " Remaining blocked: $blocked."
+        return ResetResult.Partial(
+            message = PARTIAL_DEBUG_BLOCKED_MESSAGE + suffix,
+            report = report,
+            blockedBackendIds = blockedIds,
+        )
+    }
+
     private fun readDebugModeFailClosed(): Boolean = try {
         isDebugModeOn()
     } catch (_: Throwable) {
@@ -224,6 +244,9 @@ class WipeOrchestrator(
         const val INITIATED_MESSAGE = "Device reset initiated"
         const val BEST_EFFORT_MESSAGE =
             "Best-effort wipe completed; full factory reset was not initiated"
+        const val PARTIAL_DEBUG_BLOCKED_MESSAGE =
+            "Partial best-effort wipe completed before Debug Mode turned ON; " +
+                "remaining backends were blocked and full factory reset was not initiated."
         const val NOT_SUPPORTED_MESSAGE = "No wipe backend is available on this device"
         const val DEFAULT_FAILED_MESSAGE = "Reset failed — no wipe backend completed"
     }

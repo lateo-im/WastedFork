@@ -1335,6 +1335,22 @@ class P2PNetworkFragment : Fragment() {
         Thread {
             var checkError: String? = null
             var managedProfiles: List<Pair<Int, String>>? = null
+            val provisioner = DeviceOwnerProvisioner.create(appContext)
+
+            // Recover any pending setup-state snapshot from an interrupted run before prechecks.
+            val recoveryFailure = provisioner.recoverPendingSnapshot()
+            if (recoveryFailure is ProvisioningResult.Failed) {
+                val act = activity ?: return@Thread
+                act.runOnUiThread {
+                    if (!isAdded) return@runOnUiThread
+                    AlertDialog.Builder(requireContext())
+                        .setTitle("Device Owner Recovery Failed")
+                        .setMessage(recoveryFailure.message)
+                        .setPositiveButton("OK", null)
+                        .show()
+                }
+                return@Thread
+            }
 
             // First check for managed profiles (Work Profile blocks Device Owner)
             try {
@@ -1349,7 +1365,7 @@ class P2PNetworkFragment : Fragment() {
             if (checkError == null) {
                 // No managed profiles, proceed with the typed Device Owner provisioner
                 val result = try {
-                    DeviceOwnerProvisioner.create(appContext).provision()
+                    provisioner.provision()
                 } catch (e: Throwable) {
                     ProvisioningResult.Failed(
                         ProvisioningResult.FailureReason.UNEXPECTED_ERROR,
@@ -1406,13 +1422,13 @@ class P2PNetworkFragment : Fragment() {
                         .setMessage(
                             "Wasted cannot be Device Owner because a Work Profile (managed profile) exists.\n\n" +
                             "Profiles found:\n$profileList\n\n" +
-                            "You must remove this profile to proceed.\n\n" +
-                            "Tap \"Remove Profile\" to delete it, or manually remove it from Settings → Apps → Special App Access"
+                            "Optional setup-only Shizuku helper: tap \"Remove Profile\" to delete the managed profile and all its apps/data. This is never automatic and is not required — you can cancel and do it manually.\n\n" +
+                            "Manual alternative: Settings → Passwords & accounts / Accounts → remove the work profile or its account (wording varies by OEM), then reboot and retry \"Set up Device Owner\"."
                         )
-                        .setPositiveButton("Remove Profile") { _, _ ->
+                        .setPositiveButton("Remove Profile (optional)") { _, _ ->
                             showRemoveProfileConfirmDialog(shizuku, profiles)
                         }
-                        .setNegativeButton("Cancel", null)
+                        .setNegativeButton("Cancel (remove manually)", null)
                         .show()
                 }
             }
@@ -1424,11 +1440,12 @@ class P2PNetworkFragment : Fragment() {
         AlertDialog.Builder(requireContext())
             .setTitle("Remove Profile?")
             .setMessage(
+                "Optional setup-only Shizuku helper.\n\n" +
                 "This will remove the managed profile:\n$profileNames\n\n" +
-                "All apps and data in the profile will be deleted.\n\n" +
-                "After removal, you can set Wasted as Device Owner."
+                "WARNING: all apps and data in that profile will be deleted permanently.\n\n" +
+                "Prefer not to use the helper? Cancel and remove the work/managed profile manually in Android Settings (Settings → Passwords & accounts / Accounts → work profile/account; wording varies by OEM), reboot, then retry \"Set up Device Owner\"."
             )
-            .setPositiveButton("Remove") { _, _ ->
+            .setPositiveButton("Remove (delete profile data)") { _, _ ->
                 removeProfileAndRetry(shizuku, profiles)
             }
             .setNegativeButton("Cancel", null)
@@ -1516,8 +1533,13 @@ class P2PNetworkFragment : Fragment() {
     private fun showPackageSelectionDialog(shizuku: ShizukuManager, packages: List<String>) {
         val ctx = requireContext()
         val dialog = AlertDialog.Builder(ctx)
-            .setTitle("Disable Account Packages")
-            .setMessage("Select packages to disable, then reboot and retry Device Owner setup.\n\nIf none listed, enter manually:")
+            .setTitle("Disable Account Packages (optional helper)")
+            .setMessage(
+                "Optional setup-only Shizuku helper. Select packages to disable, then reboot and retry Device Owner setup.\n\n" +
+                    "WARNING: disabling a package can remove its accounts, break its apps/data, and requires a reboot.\n\n" +
+                    "Manual alternative (recommended): Settings → Passwords & accounts / Accounts → remove each account, reboot, then retry.\n\n" +
+                    "If none listed, enter manually:"
+            )
             .setItems(packages.toTypedArray()) { _, which ->
                 showPackageDisableConfirmDialog(shizuku, packages[which])
             }
@@ -1531,8 +1553,12 @@ class P2PNetworkFragment : Fragment() {
     private fun showPackageDisableConfirmDialog(shizuku: ShizukuManager, packageName: String) {
         val ctx = requireContext()
         AlertDialog.Builder(ctx)
-            .setTitle("Disable Package?")
-            .setMessage("Package: $packageName\n\nThis will disable the package and remove its accounts.\n\nAfter disabling, REBOOT your device, then tap 'Set up Device Owner' again.")
+            .setTitle("Disable Package? (optional helper)")
+            .setMessage(
+                "Optional setup-only Shizuku helper.\n\nPackage: $packageName\n\n" +
+                    "WARNING: this will disable the package, can remove its accounts, and can break that package's apps/data. You must REBOOT your device after disabling.\n\n" +
+                    "Prefer not to disable a package? Cancel and remove accounts manually in Android Settings (Settings → Passwords & accounts / Accounts), reboot, then retry 'Set up Device Owner'."
+            )
             .setPositiveButton("Disable & Reboot Instructions") { _, _ ->
                 disablePackageAndShowInstructions(shizuku, packageName)
             }
@@ -1581,8 +1607,12 @@ class P2PNetworkFragment : Fragment() {
         }
 
         AlertDialog.Builder(ctx)
-            .setTitle("Enter Package Name")
-            .setMessage("Enter the full package name to disable:")
+            .setTitle("Enter Package Name (optional helper)")
+            .setMessage(
+                "Enter the full package name to disable with the optional setup-only helper.\n\n" +
+                    "Manual alternative (recommended): remove the account in Android Settings → Passwords & accounts / Accounts.\n\n" +
+                    "WARNING: disabling a package can break its apps/data and requires a reboot."
+            )
             .setView(input)
             .setPositiveButton("Disable") { _, _ ->
                 val pkg = input.text.toString().trim()

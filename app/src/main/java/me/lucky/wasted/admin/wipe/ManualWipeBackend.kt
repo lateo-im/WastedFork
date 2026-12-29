@@ -6,17 +6,46 @@ import android.os.Environment
 
 import me.lucky.wasted.admin.DeviceAdminManager
 
+enum class ManualWipeItemStatus {
+    /** Entries inside the item were deleted. */
+    CLEARED,
+
+    /** The item directory exists but had no contents to delete. */
+    EMPTY,
+
+    /** The item directory does not exist (nothing to delete). */
+    MISSING,
+
+    /** The item was skipped because its permission was not granted. */
+    SKIPPED,
+
+    /** Some or all deletions failed; counts/detail describe the partial outcome. */
+    FAILED,
+}
+
+data class ManualWipeItemResult(
+    val item: String,
+    val status: ManualWipeItemStatus,
+    val deletedEntries: Int = 0,
+    val failedEntries: Int = 0,
+    val detail: String? = null,
+)
+
+data class ManualWipeResult(val items: List<ManualWipeItemResult>)
+
 interface ManualWipePort {
     fun hasExternalStoragePermission(): Boolean
-    fun deleteExternalFiles(): Boolean
-    fun deleteOwnAppData(): Boolean
-    fun deleteOwnCache(): Boolean
+    fun deleteExternalFiles(): ManualWipeResult
+    fun deleteOwnAppData(): ManualWipeResult
+    fun deleteOwnCache(): ManualWipeResult
 }
 
 /**
  * Best-effort cleanup that needs no privilege for own app data.
- * External public files are deleted first when storage permission is present; own data and cache
- * are deleted last. Individual step failures never abort the remaining steps.
+ *
+ * External public files are deleted first when storage permission is present; the contents of own
+ * data and cache are deleted last. Individual item failures never abort the remaining items and
+ * every returned item is reported truthfully in the attempt message.
  */
 class ManualWipeBackend(
     private val port: ManualWipePort,
@@ -27,65 +56,87 @@ class ManualWipeBackend(
     override fun readiness(): WipeAvailability = WipeAvailability.READY
 
     override fun attempt(): WipeAttemptResult {
-        val errors = mutableListOf<String>()
-        var succeeded = 0
+        val items = mutableListOf<ManualWipeItemResult>()
 
         val externalPermitted = try {
             port.hasExternalStoragePermission()
         } catch (e: Throwable) {
-            errors += "storage permission check failed: ${describe(e)}"
+            items += ManualWipeItemResult(
+                item = "external storage files",
+                status = ManualWipeItemStatus.FAILED,
+                detail = "storage permission check failed: ${describe(e)}",
+            )
             false
         }
 
         if (externalPermitted) {
-            if (runDeletion("external storage files", errors) { port.deleteExternalFiles() }) {
-                succeeded++
-            }
+            items += runStep("external storage files") { port.deleteExternalFiles() }
+        } else if (items.none { it.item == "external storage files" }) {
+            items += ManualWipeItemResult(
+                item = "external storage files",
+                status = ManualWipeItemStatus.SKIPPED,
+                detail = "storage permission not granted",
+            )
         }
-        if (runDeletion("own app data", errors) { port.deleteOwnAppData() }) {
-            succeeded++
-        }
-        if (runDeletion("own cache", errors) { port.deleteOwnCache() }) {
-            succeeded++
-        }
+        items += runStep("own app data") { port.deleteOwnAppData() }
+        items += runStep("own cache") { port.deleteOwnCache() }
 
-        val errorSummary = errors.joinToString("; ")
-        return if (succeeded > 0) {
-            WipeAttemptResult(
-                backendId = id,
-                capability = capability,
-                outcome = WipeOutcome.COMPLETED,
-                message = if (errorSummary.isEmpty()) {
-                    "Manual cleanup completed"
-                } else {
-                    "Manual cleanup completed with errors: $errorSummary"
-                },
-            )
-        } else {
-            WipeAttemptResult(
-                backendId = id,
-                capability = capability,
-                outcome = WipeOutcome.FAILED,
-                message = if (errorSummary.isEmpty()) {
-                    "Manual cleanup failed"
-                } else {
-                    "Manual cleanup failed: $errorSummary"
-                },
-            )
+        val failed = items.filter { it.status == ManualWipeItemStatus.FAILED }
+        val succeeded = items.filter {
+            it.status == ManualWipeItemStatus.CLEARED ||
+                it.status == ManualWipeItemStatus.EMPTY ||
+                it.status == ManualWipeItemStatus.MISSING
         }
+        val outcome = if (failed.isEmpty() || succeeded.isNotEmpty()) {
+            WipeOutcome.COMPLETED
+        } else {
+            WipeOutcome.FAILED
+        }
+        val summary = items.joinToString("; ") { summarize(it) }
+        val message = when {
+            outcome == WipeOutcome.FAILED -> "Manual cleanup failed: $summary"
+            failed.isEmpty() -> "Manual cleanup completed: $summary"
+            else -> "Manual cleanup completed with errors: $summary"
+        }
+        return WipeAttemptResult(
+            backendId = id,
+            capability = capability,
+            outcome = outcome,
+            message = message,
+        )
     }
 
-    private fun runDeletion(
+    private fun runStep(
         label: String,
-        errors: MutableList<String>,
-        delete: () -> Boolean,
-    ): Boolean = try {
-        val ok = delete()
-        if (!ok) errors += "$label deletion failed"
-        ok
+        delete: () -> ManualWipeResult,
+    ): List<ManualWipeItemResult> = try {
+        delete().items.ifEmpty {
+            listOf(ManualWipeItemResult(label, ManualWipeItemStatus.EMPTY))
+        }
     } catch (e: Throwable) {
-        errors += "$label deletion failed: ${describe(e)}"
-        false
+        listOf(
+            ManualWipeItemResult(
+                item = label,
+                status = ManualWipeItemStatus.FAILED,
+                detail = describe(e),
+            ),
+        )
+    }
+
+    private fun summarize(item: ManualWipeItemResult): String {
+        val counts = buildString {
+            if (item.deletedEntries > 0) append("deleted=${item.deletedEntries}")
+            if (item.failedEntries > 0) {
+                if (isNotEmpty()) append(", ")
+                append("failed=${item.failedEntries}")
+            }
+        }
+        val detail = item.detail?.trim()?.takeIf { it.isNotEmpty() }
+        return buildString {
+            append(item.item).append(": ").append(item.status.name.lowercase())
+            if (counts.isNotEmpty()) append(" (").append(counts).append(")")
+            if (detail != null) append(" - ").append(detail)
+        }
     }
 
     private fun describe(error: Throwable): String =
@@ -101,57 +152,24 @@ class ManualWipeBackend(
 
 private class AndroidManualWipePort(private val ctx: Context) : ManualWipePort {
     private val admin by lazy { DeviceAdminManager(ctx) }
+    private val delegate by lazy(LazyThreadSafetyMode.NONE) {
+        LocalManualWipePort(
+            filesystem = LocalManualWipeFileSystem(),
+            externalRoot = Environment.getExternalStorageDirectory()
+                ?: java.io.File("/storage/emulated/0"),
+            dataDir = ctx.dataDir,
+            cacheDir = ctx.cacheDir,
+            sdkInt = Build.VERSION.SDK_INT,
+            externalStoragePermission = { admin.hasManageExternalStoragePermission() },
+        )
+    }
 
     override fun hasExternalStoragePermission(): Boolean =
-        admin.hasManageExternalStoragePermission()
+        delegate.hasExternalStoragePermission()
 
-    override fun deleteExternalFiles(): Boolean {
-        val dirs = mutableListOf(
-            Environment.DIRECTORY_DOWNLOADS,
-            Environment.DIRECTORY_DCIM,
-            Environment.DIRECTORY_DOCUMENTS,
-            Environment.DIRECTORY_PICTURES,
-            Environment.DIRECTORY_MOVIES,
-            Environment.DIRECTORY_MUSIC,
-            Environment.DIRECTORY_ALARMS,
-            Environment.DIRECTORY_NOTIFICATIONS,
-            Environment.DIRECTORY_PODCASTS,
-            Environment.DIRECTORY_RINGTONES,
-        )
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            dirs.add(Environment.DIRECTORY_SCREENSHOTS)
-        }
+    override fun deleteExternalFiles(): ManualWipeResult = delegate.deleteExternalFiles()
 
-        var allDeleted = true
-        for (dirName in dirs) {
-            try {
-                val dir = Environment.getExternalStoragePublicDirectory(dirName)
-                if (dir.exists() && !dir.deleteRecursively()) allDeleted = false
-            } catch (_: Exception) {
-                allDeleted = false
-            }
-        }
-        try {
-            Environment.getExternalStorageDirectory()?.listFiles()?.forEach { child ->
-                if (child.isDirectory && dirs.none { child.name.equals(it, ignoreCase = true) }) {
-                    if (!child.deleteRecursively()) allDeleted = false
-                }
-            }
-        } catch (_: Exception) {
-            allDeleted = false
-        }
-        return allDeleted
-    }
+    override fun deleteOwnAppData(): ManualWipeResult = delegate.deleteOwnAppData()
 
-    override fun deleteOwnAppData(): Boolean = try {
-        ctx.dataDir.deleteRecursively()
-    } catch (_: Exception) {
-        false
-    }
-
-    override fun deleteOwnCache(): Boolean = try {
-        ctx.cacheDir.deleteRecursively()
-    } catch (_: Exception) {
-        false
-    }
+    override fun deleteOwnCache(): ManualWipeResult = delegate.deleteOwnCache()
 }

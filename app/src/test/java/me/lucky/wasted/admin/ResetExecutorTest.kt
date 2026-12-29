@@ -196,6 +196,32 @@ class ResetExecutorTest {
     }
 
     @Test
+    fun `best effort completed then debug mode on returns partial instead of debug blocked`() {
+        var debug = false
+        val root = FakeWipeBackend(
+            "root",
+            WipeCapability.BEST_EFFORT,
+            outcome = WipeOutcome.COMPLETED,
+            message = "root cleared",
+            onAttempt = { debug = true },
+        )
+        val manual = FakeWipeBackend(
+            "manual",
+            WipeCapability.BEST_EFFORT,
+            outcome = WipeOutcome.COMPLETED,
+        )
+        val result = executor({ debug }, listOf(root, manual)).execute()
+
+        assertTrue(result is ResetResult.Partial)
+        val partial = result as ResetResult.Partial
+        assertEquals(1, root.attemptCalls)
+        assertEquals(0, manual.attemptCalls)
+        assertEquals(WipeOutcome.COMPLETED, partial.report.attempts.single().outcome)
+        assertTrue(partial.message.contains("partial", ignoreCase = true))
+        assertFalse(partial.message.contains("not executed", ignoreCase = true))
+    }
+
+    @Test
     fun `concurrent reset is rejected without a second wipe`() {
         val started = CountDownLatch(1)
         val release = CountDownLatch(1)

@@ -365,6 +365,60 @@ class RemoteCommandProcessorTest {
     }
 
     @Test
+    fun `partial best effort result maps honestly and is never retried`() = runBlocking {
+        resetResult = ResetResult.Partial(
+            "Partial best-effort wipe completed before Debug Mode turned ON; " +
+                "remaining backends were blocked",
+        )
+        seed("c1", type = "force_reset")
+
+        val first = processor().processPending()
+
+        assertEquals(1, first.processed)
+        assertEquals(1, resetCalls.size)
+        assertEquals("failed", dao.commands.getValue("c1").state)
+        assertEquals("executing->failed", queued().last())
+        assertEquals("best_effort_partial", queuedTransitions.last().resultCode)
+        val event = emitted.single()
+        assertEquals(RemoteEvent.Kind.COMMAND_FAILED, event.kind)
+        assertTrue(event.title.contains("partial", ignoreCase = true))
+        assertTrue(event.message.contains("Partial best-effort", ignoreCase = true))
+        assertFalse(event.message.contains("not executed", ignoreCase = true))
+
+        val second = processor().processPending()
+        assertEquals(0, second.processed)
+        assertEquals(1, resetCalls.size)
+        assertEquals("failed", dao.commands.getValue("c1").state)
+    }
+
+    @Test
+    fun `debug blocked after an attempted sequence reports blocked without claiming execution`() =
+        runBlocking {
+            resetResult = ResetResult.DebugBlocked(
+                "Debug Mode ON",
+                report = me.lucky.wasted.admin.wipe.WipeReport(
+                    listOf(
+                        me.lucky.wasted.admin.wipe.WipeAttemptResult(
+                            backendId = "legacy_admin",
+                            capability = me.lucky.wasted.admin.wipe.WipeCapability.FULL_RESET,
+                            outcome = me.lucky.wasted.admin.wipe.WipeOutcome.FAILED,
+                            message = "denied",
+                        ),
+                    ),
+                ),
+            )
+            seed("c1", type = "force_reset")
+
+            processor().processPending()
+
+            assertEquals("debug_blocked", dao.commands.getValue("c1").state)
+            val event = emitted.single()
+            assertEquals(RemoteEvent.Kind.DEBUG_BLOCKED, event.kind)
+            assertTrue(event.message.contains("stopped before completing", ignoreCase = true))
+            assertFalse(event.message.contains("not executed", ignoreCase = true))
+        }
+
+    @Test
     fun `failed result is terminal and never retried`() = runBlocking {
         resetResult = ResetResult.Failed("all backends failed")
         seed("c1", type = "force_reset")

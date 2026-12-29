@@ -1,9 +1,11 @@
 package me.lucky.wasted.fragment
 
+import android.Manifest
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -122,8 +124,9 @@ class MainFragment : Fragment() {
     private fun setOn() {
         applier.setMasterEnabled(true)
         binding.toggle.isChecked = true
-        // Prompt for All Files Access right after enabling — needed for Tier 3 (file deletion)
-        if (!admin.hasManageExternalStoragePermission() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        // Prompt for All Files Access (API 30+) or legacy storage permission (API 24-29)
+        // right after enabling — needed for Tier 3 (file deletion).
+        if (!admin.hasManageExternalStoragePermission()) {
             requestFilesAccess()
         } else {
             refreshProtectionUI()
@@ -167,6 +170,11 @@ class MainFragment : Fragment() {
             refreshProtectionUI() // re-check permission state after user returns from Settings
         }
 
+    private val legacyStoragePermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+            refreshProtectionUI()
+        }
+
     private fun requestFilesAccess() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             val intent = Intent(
@@ -174,8 +182,20 @@ class MainFragment : Fragment() {
                 Uri.parse("package:${ctx.packageName}")
             )
             filesAccessLauncher.launch(intent)
+        } else {
+            val permissions = arrayOf(
+                Manifest.permission.READ_EXTERNAL_STORAGE,
+                Manifest.permission.WRITE_EXTERNAL_STORAGE,
+            )
+            val missing = permissions.filter {
+                ctx.checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED
+            }
+            if (missing.isEmpty()) {
+                refreshProtectionUI()
+            } else {
+                legacyStoragePermissionLauncher.launch(missing.toTypedArray())
+            }
         }
-        // API < 30: WRITE_EXTERNAL_STORAGE is declared in manifest and granted at install
     }
 
     // ─── Protection level + Setup cards ──────────────────────────────────────

@@ -26,9 +26,9 @@ Owner decisions are canonical in [`DECISIONS.md`](DECISIONS.md) (D10–D14, 2026
 | Additional code finding confirmed (review §5 item 7) | 1 |
 | Total findings | 17 |
 | Accepted risk / accepted limitation by owner decision | 2 (`HIGH-02`, `LOW-01`) |
-| Policy resolved and documentation aligned | 1 (`MED-05`) |
-| Fixed in post-review fix batches | 7 (`CRIT-01`, `HIGH-01`, `HIGH-03`, `HIGH-04`, `HIGH-05`, `MED-03`, `MED-04`; F1–F4, F6–F8) |
-| Findings with fix batches remaining | 7 |
+| Policy resolved, docs/UI and guard aligned | 1 (`MED-05`) |
+| Fixed in post-review fix batches | 11 (`CRIT-01`, `HIGH-01`, `HIGH-03`, `HIGH-04`, `HIGH-05`, `MED-01`, `MED-02`, `MED-03`, `MED-04`, `MED-06`, `LOW-05`; F1–F4, F6–F12) |
+| Findings with fix batches remaining | 3 (`LOW-02`, `LOW-03`, `LOW-04`) |
 | Rejected as false positive | 0 |
 | Unresolved security-sensitive findings with details withheld | 0 |
 
@@ -42,17 +42,17 @@ Owner decisions are canonical in [`DECISIONS.md`](DECISIONS.md) (D10–D14, 2026
 | HIGH-03 | High | Orchestration / local triggers / reliability | Fixed (F7; verified) | Confirmed; fixed by off-main trigger dispatch (background dispatcher plus `goAsync`/`jobFinished` lifecycle hooks) and per-backend watchdog/overall best-effort budget. A hung backend is reported `TIMED_OUT` (never accepted/confirmed), later backends still run, and the process-wide in-flight registry skips duplicate overlapping attempts while a timed-out worker is still alive (D14 option A; no process-per-backend). | F7 |
 | HIGH-04 | High | Dhizuku / Device Owner provisioning / compatibility | Fixed (F8; JVM verified; API 28–36 device matrix pending tester gate) | Confirmed; fixed with package-scoped hidden-API exemptions covering nested `$Stub`/`$Stub$Proxy`, applied in both Dhizuku and Device Owner binder bridges; failures are not marked applied and surface explicit `Unsupported`/`Failed` (provisioning keeps its CLI fallback). Device validation across API 28–36 remains a tester gate. | F8 |
 | HIGH-05 | High | Debug Mode / persistence / remote | Fixed (F2; verified) | Confirmed; fixed with verified Debug Mode writes (commit + read-back, failure propagation); failed persistence now reports `debug_mode_write_failed` with failed state/event and no false `applied` claim. | F2 |
-| MED-01 | Medium | Orchestration / outcome honesty / P2P / remote | Confirmed; fix pending | Mid-sequence `DebugBlocked` discards an already-completed best-effort outcome; ACK/remote state may report "not executed" after partial destructive work. | F9 |
-| MED-02 | Medium | Device Owner provisioning | Confirmed; fix pending | Setup-state snapshot exists only in memory; process death during provisioning can leave setup state altered without recovery. | F10 |
+| MED-01 | Medium | Orchestration / outcome honesty / P2P / remote | Fixed (F9; verified) | Confirmed; fixed with `ResetResult.Partial` preserving completed attempts/report and blocked backend IDs; P2P `partial` ACK, remote `failed`+`best_effort_partial` terminal/event, and notifications are honest and never say "not executed" after completed destructive work. | F9 |
+| MED-02 | Medium | Device Owner provisioning | Fixed (F10; verified) | Confirmed; fixed with a durable pending-snapshot marker persisted before setup-state writes, recovered and read-back verified by the next provisioner flow (before idempotency), and cleared only after verified restore; restore/verification failures surface and keep the marker. | F10 |
 | MED-03 | Medium | Remote `force_reset` / journal concurrency | Fixed (F6; verified) | Confirmed; fixed with expected-state conditional journal updates and row-count checks, row re-read before the marker, and a shared process-wide journal lock serializing reconcile and processor across engines; expired/superseded rows are not resurrected. | F6 |
 | MED-04 | Medium | Debug Mode / fail-closed / persistence | Fixed (F3; verified) | Confirmed; fixed with an explicit initialization/version marker (plus separate plaintext marker store): wrong type, decode/read failure, and initialized-but-missing/lost state fail closed ON in every build type; explicit stored values win; fresh release install remains OFF. Platform XML behavior remains device-validation scope. | F3 |
-| MED-05 | Medium | P2P setup UI / documentation | Policy resolved: option B (D12); docs aligned, optional UI/test hardening pending | P2P Device Owner setup retains legacy optional Shizuku-assisted profile/package helpers; documented as an explicit setup-only exception with equivalent manual Android Settings instructions. Provisioner itself never deletes. | F11 |
-| MED-06 | Medium | Manual wipe backend / compatibility / tests | Confirmed (one sub-claim corrected); fix pending | Android manual-wipe port has untested app-data directory deletion semantics, API 29 scoped-storage risk, and skips loose files in the external root. | F12 |
+| MED-05 | Medium | P2P setup UI / documentation | Policy resolved: option B (D12); UI copy aligned and static guard added (F11) | P2P Device Owner setup retains legacy optional Shizuku-assisted profile/package helpers; documented and labeled in UI as an explicit setup-only exception with manual Android Settings instructions/warnings. `DeviceOwnerProvisioner` and trigger/P2P-reset/remote/wipe paths never call them (static guard). | F11 |
+| MED-06 | Medium | Manual wipe backend / compatibility / tests | Fixed (F12; JVM verified; device matrix pending tester gate) | Confirmed (one sub-claim corrected); fixed by clearing app data/cache contents while preserving roots, truthful per-item outcomes, API 29 `requestLegacyExternalStorage` + permission strategy, loose external-root files and documented directory coverage, injectable filesystem seam and temp/fake JVM tests. | F12 |
 | LOW-01 | Low | Security / local secret storage | Accepted risk (D10); documented and covered by F1 write-through tests | The local trigger secret is replicated into an unencrypted device-protected preference mirror. Under the owner threat model this configuration/secret confidentiality is not a security goal; documented, no protected-storage dependency. | F1 (docs/tests) |
 | LOW-02 | Low | Root backend / status UI | Confirmed; fix pending | Root readiness can report `READY` after a failed bind, timeout, or service disconnect. | F13 |
 | LOW-03 | Low | Logging / privacy | Confirmed; fix pending | Full account diagnostic output is written to logcat (potentially personal identifiers). | F14 |
 | LOW-04 | Low | UI / performance / ANR | Confirmed; fix pending | Expensive support/tier readiness queries run on the main thread in Home and Quick Settings tile. | F15 |
-| LOW-05 | Low | P2P ACK / UX | Confirmed (new, from review §5 item 7); fix pending | Incoming P2P ACK status `debug_blocked` is ignored by `P2PController`; the sender receives no feedback. | F9 |
+| LOW-05 | Low | P2P ACK / UX | Fixed (F9; verified) | Confirmed (new, from review §5 item 7); `P2PResetCommandHandler.resetAckMessage` maps every ACK status to visible feedback, including `debug_blocked` and `partial`, used by `P2PController`. | F9 |
 
 ## False-positive and precision review
 
@@ -97,10 +97,10 @@ No finding was discarded as a false positive. The following scope corrections we
 | 3 | No hanging-backend timeout/isolation test and no check that local triggers execute reset off the main thread. | Closed by F7 (2026-12-29; hung/late/budget/overlap fake tests + off-caller async dispatch test) |
 | 4 | `DeviceOwnerBinderBridge` has no JVM tests; Dhizuku tests use a fake API; no hidden-API binder matrix tests. | Closed by F8 for JVM/prefix/bridge tests (2026-12-29); API 28–36 device binder matrix remains a tester gate in `TESTER_GUIDE.md` |
 | 5 | Debug Mode tests cover pure `resolve` and happy-path boot policy only; no commit-failure, wrong-type, corrupt-store, or real `Preferences`/Tink tests. | Closed by F1–F3 (2026-12-29; fake storage/editor/Tink commit seam tests) |
-| 6 | No "best-effort `COMPLETED` then Debug Mode ON" outcome/mapping test. | F9 |
-| 7 | No provisioning test for process death between setup-state write and restore. | F10 |
+| 6 | No "best-effort `COMPLETED` then Debug Mode ON" outcome/mapping test. | Closed by F9 (2026-12-29; orchestrator partial outcome + P2P/remote mapping + ACK receiver all statuses) |
+| 7 | No provisioning test for process death between setup-state write and restore. | Closed by F10 (2026-12-29; durable pending marker recovery on new instance, failure/mismatch tests) |
 | 8 | No `expireMissingPending` vs `executing` marker race test or multi-engine test. | Closed by F6 (2026-12-29) |
-| 9 | `ManualWipeBackendTest` uses only `FakePort`; no `AndroidManualWipePort` filesystem tests. | F12 |
+| 9 | `ManualWipeBackendTest` uses only `FakePort`; no `AndroidManualWipePort` filesystem tests. | Closed by F12 for pure/local filesystem tests (2026-12-29; temp/fake dirs, partial failures, API branches); device checks remain in the approved tester matrix |
 | 10 | P2P tests cover the handler and `isPairedPeer` helper only; no full `P2PController` ingress-gate test with revoked/unpaired/unauthenticated transport cases. | F16 |
 | 11 | Root/Shizuku tests cover the dispatcher/structured shell, not real libsu bind/readiness, bind timeout/disconnect, or non-prompting readiness behavior. | F13, F16 |
 
@@ -176,6 +176,37 @@ No finding was discarded as a false positive. The following scope corrections we
   [Android CI run 52464241854](https://github.com/lateo-im/WastedFork/actions/runs/52464241854) and
   [wrapper validation run 52464241932](https://github.com/lateo-im/WastedFork/actions/runs/52464241932)
   succeeded.
+
+### F9–F12 (2026-12-29)
+
+- **F9:** `ResetResult.Partial` preserves completed attempts/report and blocked backend IDs when
+  Debug Mode turns ON mid best-effort after a `COMPLETED` attempt; P2P sends `partial` ACK,
+  remote persists `failed`/`best_effort_partial` + honest partial event, and
+  `P2PResetCommandHandler.resetAckMessage` (used by `P2PController`) covers all statuses incl.
+  `debug_blocked`/`partial` with visible UI feedback. Tests cover orchestrator/executor partial
+  outcome, P2P mapping/ACK receiver, and remote partial/blocked mapping; blocked boundaries still
+  make zero destructive calls.
+- **F10:** `DeviceOwnerProvisioner` persists the `user_setup_complete` snapshot through
+  `PendingSetupSnapshotStore` (production SharedPreferences synchronous `commit()`) before setup
+  writes, recovers/restores with read-back verification before the idempotency check on the next
+  flow, and clears the marker only after verified restore; restore/verification failures surface and
+  keep the marker; snapshot-null and production-store commit/read failures are tested. Tests include
+  simulated process death recovered by a new provisioner instance and no cleanup calls.
+- **F11:** D12 policy unchanged; P2P setup UI copy now labels both legacy helpers optional/setup-only
+  with manual Settings instructions, destructive warnings, and updated manual-entry copy.
+  `SetupHelperPolicyGuardTest` statically guards provisioner/trigger/P2P-reset/remote/wipe paths
+  against `removeManagedProfile`/`disablePackage`/equivalent shell commands and confines call sites
+  to `P2PNetworkFragment`; F14 account-log redaction remains pending.
+- **F12:** `ManualWipeLocalPort`/`ManualWipeFileSystem` seam clears contents of app data/cache while
+  preserving roots (including cache inside data), clears known external public-directory contents,
+  deletes loose external-root files and other top-level entries (including `Android/`), and reports
+  per-item `CLEARED`/`EMPTY`/`MISSING`/`SKIPPED`/`FAILED` outcomes. API 29 strategy documented and
+  implemented (`requestLegacyExternalStorage` + READ/WRITE maxSdk 29 + runtime request; API 30+
+  All Files Access; API 24–28 legacy permission). Tests use temp dirs/fake failure filesystem for
+  partial failures, empty/missing dirs, manifest/API branches; device checks remain in the approved
+  tester matrix.
+- **Gates:** local `testDebugUnitTest` 401/401, `assembleDebug`, unsigned `assembleRelease`, web
+  tests 94/94; generated assets inspected and restored. CI evidence recorded below after runs.
 
 ### F7–F8 (2026-12-29)
 

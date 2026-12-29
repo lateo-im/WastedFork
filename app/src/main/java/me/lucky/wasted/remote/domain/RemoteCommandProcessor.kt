@@ -540,6 +540,11 @@ class RemoteCommandProcessor(
                 terminalState = STATE_FAILED
                 resultCode = "best_effort"
             }
+            is ResetResult.Partial -> {
+                // Destructive best-effort work already ran; never map to debug_blocked/not executed.
+                terminalState = STATE_FAILED
+                resultCode = "best_effort_partial"
+            }
             is ResetResult.DebugBlocked -> {
                 terminalState = STATE_DEBUG_BLOCKED
                 resultCode = "debug_mode"
@@ -695,13 +700,18 @@ class RemoteCommandProcessor(
         }
     }
 
-    private fun emitDebugBlocked(commandId: String) {
+    private fun emitDebugBlocked(commandId: String, reportHasAttempts: Boolean = false) {
         events.emit(
             RemoteEvent(
                 kind = RemoteEvent.Kind.DEBUG_BLOCKED,
                 key = commandId,
                 title = "Force Reset blocked",
-                message = "Debug Mode is ON. The command was logged and not executed.",
+                message = if (reportHasAttempts) {
+                    "Debug Mode is ON. The wipe sequence stopped before completing; " +
+                        "no full reset or best-effort wipe completed."
+                } else {
+                    "Debug Mode is ON. The command was logged and not executed."
+                },
             ),
         )
     }
@@ -735,7 +745,21 @@ class RemoteCommandProcessor(
                     message = "Best-effort wipe completed; full factory reset was not initiated.",
                 ),
             )
-            is ResetResult.DebugBlocked -> emitDebugBlocked(commandId)
+            is ResetResult.Partial -> events.emit(
+                RemoteEvent(
+                    kind = RemoteEvent.Kind.COMMAND_FAILED,
+                    key = commandId,
+                    title = "Force Reset partial",
+                    message = result.message.ifBlank {
+                        "Partial best-effort wipe completed before Debug Mode blocked the " +
+                            "remaining backends; full factory reset was not initiated."
+                    },
+                ),
+            )
+            is ResetResult.DebugBlocked -> emitDebugBlocked(
+                commandId,
+                reportHasAttempts = result.report.attempts.isNotEmpty(),
+            )
             is ResetResult.Failed -> events.emit(
                 RemoteEvent(
                     kind = RemoteEvent.Kind.COMMAND_FAILED,

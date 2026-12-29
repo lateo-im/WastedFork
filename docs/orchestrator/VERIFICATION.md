@@ -115,6 +115,21 @@ destructive operation used. Commands were run from the repository root (web test
 | GitHub Actions wrapper validation on commit `2fb8ec1` ([run `52467687008`](https://github.com/lateo-im/WastedFork/actions/runs/52467687008)) | **PASS** | Gradle wrapper validation succeeded. |
 | On-device checks | **NOT RUN** | Prohibited during implementation; F8 API 28–36 binder matrix and F7 robustness checks remain tester gates (`TESTER_GUIDE.md`, D9/D14). |
 
+## 3.4 Post-review F9–F12 local verification (2026-12-29)
+
+Equipped local environment: JDK 17, Android SDK platform 36, Node 24; no device, emulator, ADB, or
+destructive operation used. Commands were run from the repository root (web tests from `web/`).
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| `.\gradlew.bat testDebugUnitTest --no-daemon --console=plain` | **PASS** | 401 tests, 0 failures/errors/skips (43 suites), including new F9 partial/P2P/remote/ACK tests, F10 process-death snapshot recovery tests, F11 static helper guard, and F12 temp/fake filesystem/API branch tests. |
+| `.\gradlew.bat assembleDebug --no-daemon --console=plain` | **PASS** | Debug APK assembled; generated assets inspected and restored because they were incidental line-ending/hash churn only. |
+| `.\gradlew.bat assembleRelease --no-daemon --console=plain` | **PASS** | Unsigned release APK assembled for verification only (not published). |
+| `node --test tests/*.test.js` (`web/`) | **PASS** | 94 tests, 94 passed, 0 failed, 0 skipped. |
+| GitHub Actions Android CI | **PENDING** | CI evidence recorded in `ROADMAP.md`/`REVIEWS.md` after push. |
+| GitHub Actions wrapper validation | **PENDING** | CI evidence recorded in `ROADMAP.md`/`REVIEWS.md` after push. |
+| On-device checks | **NOT RUN** | Prohibited during implementation; F12 manual storage API 29/30+ and provisioning interruption checks remain in the approved tester matrix (`TESTER_GUIDE.md`, D9/D14). |
+
 ## 4. Required test coverage by milestone
 
 Use pure JVM JUnit tests with fakes; existing helpers (`InMemorySharedPreferences`,
@@ -221,11 +236,20 @@ dispositions. Required non-destructive JVM coverage includes:
 - F7: hung/sleeping fake backend proves later backends run within the overall budget; local trigger
   dispatch is off the main thread; lock-failure/recast behavior unchanged.
 - F8: fake nested reflection targets/prefix selection/exemption failure; no device run in tests.
-- F9: best-effort `COMPLETED` then Debug Mode ON preserves partial outcome; P2P/remote/ACK mapping;
-  `debug_blocked` ACK handled.
-- F10: provisioning process-death recovery from durable pending snapshot; restore failure surfaced;
-  no account/profile/package cleanup in provisioner/trigger paths.
-- F12: manual port filesystem tests with injectable temporary/fake directories and API branches.
+- F9: best-effort `COMPLETED` then Debug Mode ON preserves partial outcome (`Partial` report and
+  blocked backend IDs); P2P/remote mapping (`partial` ACK / honest remote terminal state and
+  notification, never "not executed"); ACK receiver maps every status incl. `debug_blocked`.
+- F10: provisioning process-death recovery from durable pending snapshot with a new provisioner
+  instance (marker persisted before setup write, cleared only after verified restore); restore
+  failure/mismatch surfaced with marker retained; snapshot-null; no account/profile/package cleanup
+  in provisioner/trigger paths (plus F11 static guard).
+- F11: static guard proves `DeviceOwnerProvisioner` and trigger/P2P-reset/remote/wipe paths never
+  call `removeManagedProfile`/`disablePackage` or equivalent shell commands; legacy helper calls
+  remain confined to explicit setup UI copy with manual Settings alternative and warnings.
+- F12: manual port filesystem tests with injectable temporary/fake directories for partial failures,
+  empty/missing directories, loose files/external root coverage, root-directory preservation, and
+  API 24/28/29/30/36 branches (including manifest `requestLegacyExternalStorage` and maxSdk 29
+  permissions); device checks remain in the approved tester matrix.
 - F13: root bind failure/timeout/disconnect/retry readiness tests.
 - F14/F15: account log redaction; UI/tile readiness off the main thread.
 - F16: full P2P ingress-gate cases (revoked/unpaired/unauthenticated transport), remaining test

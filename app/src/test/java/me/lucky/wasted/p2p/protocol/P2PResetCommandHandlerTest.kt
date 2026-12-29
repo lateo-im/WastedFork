@@ -100,6 +100,19 @@ class P2PResetCommandHandlerTest {
         )
         assertEquals(
             P2PResetCommandHandler.ExecutionResult(
+                success = true,
+                userMessage = "Partial best-effort wipe completed before Debug Mode blocked remaining backends",
+                ackStatus = "partial",
+                ackReason = "Partial best-effort wipe completed before Debug Mode blocked remaining backends",
+            ),
+            P2PResetCommandHandler.mapResult(
+                ResetResult.Partial(
+                    "Partial best-effort wipe completed before Debug Mode blocked remaining backends",
+                ),
+            ),
+        )
+        assertEquals(
+            P2PResetCommandHandler.ExecutionResult(
                 success = false,
                 userMessage = "Debug Mode ON",
                 ackStatus = "debug_blocked",
@@ -140,6 +153,71 @@ class P2PResetCommandHandlerTest {
         assertFalse(result.success)
         assertEquals("failed", result.ackStatus)
         assertTrue(result.ackReason?.contains("Reset failed") == true)
+        assertEquals(listOf(result), acked)
+    }
+
+    @Test
+    fun `ack receiver maps every status to user-visible feedback`() {
+        val statuses = listOf(
+            "confirmed",
+            "best_effort",
+            "partial",
+            "debug_blocked",
+            "declined",
+            "failed",
+        )
+        for (status in statuses) {
+            val message = P2PResetCommandHandler.resetAckMessage(
+                status = status,
+                deviceName = "Phone B",
+                reason = "detail for $status",
+            )
+            assertTrue("No UI message for $status", !message.isNullOrBlank())
+            if (status != "failed") {
+                assertTrue("$status should name the peer: $message", message!!.contains("Phone B"))
+            }
+        }
+        val debugBlocked = P2PResetCommandHandler.resetAckMessage(
+            status = "debug_blocked",
+            deviceName = "Phone B",
+        )
+        assertTrue(debugBlocked!!.contains("Debug Mode ON"))
+        assertTrue(debugBlocked.contains("no destructive", ignoreCase = true))
+        val partial = P2PResetCommandHandler.resetAckMessage(
+            status = "partial",
+            deviceName = "Phone B",
+            reason = "remaining backends blocked",
+        )
+        assertTrue(partial!!.contains("partially wiped", ignoreCase = true))
+        assertFalse(partial.contains("not executed", ignoreCase = true))
+        val failedWithReason = P2PResetCommandHandler.resetAckMessage(
+            status = "failed",
+            deviceName = "Phone B",
+            reason = "backend failed",
+        )
+        assertEquals("backend failed", failedWithReason)
+        assertEquals(null, P2PResetCommandHandler.resetAckMessage("unknown", "Phone B"))
+    }
+
+    @Test
+    fun `partial outcome acks as executed partial not debug blocked`() {
+        val acked = mutableListOf<P2PResetCommandHandler.ExecutionResult>()
+        val handler = P2PResetCommandHandler(
+            execute = {
+                ResetResult.Partial(
+                    "Partial best-effort wipe completed before Debug Mode turned ON; " +
+                        "remaining backends were blocked",
+                )
+            },
+            ack = { acked += it },
+        )
+
+        val result = handler.handle()
+
+        assertTrue(result.success)
+        assertTrue(result.executed)
+        assertEquals("partial", result.ackStatus)
+        assertNotEquals("debug_blocked", result.ackStatus)
         assertEquals(listOf(result), acked)
     }
 

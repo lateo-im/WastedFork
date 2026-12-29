@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.Environment
 
 import me.lucky.wasted.Preferences
+import me.lucky.wasted.admin.wipe.ManualStoragePolicy
 import me.lucky.wasted.admin.wipe.WipeBackends
 import me.lucky.wasted.admin.wipe.WipeFlags
 import me.lucky.wasted.admin.wipe.WipeSupport
@@ -79,13 +80,15 @@ class DeviceAdminManager(private val ctx: Context) {
         return ok
     }
 
-    fun hasManageExternalStoragePermission(): Boolean {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+    fun hasManageExternalStoragePermission(): Boolean = when (
+        ManualStoragePolicy.strategyFor(Build.VERSION.SDK_INT)
+    ) {
+        ManualStoragePolicy.Strategy.MANAGE_EXTERNAL_STORAGE ->
             Environment.isExternalStorageManager()
-        } else {
-            ctx.checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) ==
-                android.content.pm.PackageManager.PERMISSION_GRANTED
-        }
+        ManualStoragePolicy.Strategy.LEGACY_WRITE_PERMISSION,
+        ManualStoragePolicy.Strategy.LEGACY_Q_SCOPED_STORAGE_OPT_OUT,
+        -> ctx.checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
     }
 
     fun makeRequestIntent() =

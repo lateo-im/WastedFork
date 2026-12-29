@@ -11,9 +11,33 @@ class ManualWipeBackendTest {
     ) : ManualWipePort {
         val deletions = mutableListOf<String>()
         var permissionFailure: Throwable? = null
-        var externalResult: Boolean = true
-        var ownDataResult: Boolean = true
-        var ownCacheResult: Boolean = true
+        var externalResult: ManualWipeResult = ManualWipeResult(
+            listOf(
+                ManualWipeItemResult(
+                    item = "external/Download",
+                    status = ManualWipeItemStatus.CLEARED,
+                    deletedEntries = 2,
+                ),
+            ),
+        )
+        var ownDataResult: ManualWipeResult = ManualWipeResult(
+            listOf(
+                ManualWipeItemResult(
+                    item = "own app data",
+                    status = ManualWipeItemStatus.CLEARED,
+                    deletedEntries = 3,
+                ),
+            ),
+        )
+        var ownCacheResult: ManualWipeResult = ManualWipeResult(
+            listOf(
+                ManualWipeItemResult(
+                    item = "own cache",
+                    status = ManualWipeItemStatus.CLEARED,
+                    deletedEntries = 1,
+                ),
+            ),
+        )
         var externalFailure: Throwable? = null
         var ownDataFailure: Throwable? = null
         var ownCacheFailure: Throwable? = null
@@ -23,19 +47,19 @@ class ManualWipeBackendTest {
             return permission
         }
 
-        override fun deleteExternalFiles(): Boolean {
+        override fun deleteExternalFiles(): ManualWipeResult {
             deletions += "external"
             externalFailure?.let { throw it }
             return externalResult
         }
 
-        override fun deleteOwnAppData(): Boolean {
+        override fun deleteOwnAppData(): ManualWipeResult {
             deletions += "ownData"
             ownDataFailure?.let { throw it }
             return ownDataResult
         }
 
-        override fun deleteOwnCache(): Boolean {
+        override fun deleteOwnCache(): ManualWipeResult {
             deletions += "ownCache"
             ownCacheFailure?.let { throw it }
             return ownCacheResult
@@ -43,7 +67,7 @@ class ManualWipeBackendTest {
     }
 
     @Test
-    fun `external files are deleted first and own data and cache last`() {
+    fun `external files are deleted first and own data and cache last with per-item report`() {
         val port = FakePort(permission = true)
         val backend = ManualWipeBackend(port)
 
@@ -52,6 +76,9 @@ class ManualWipeBackendTest {
 
         assertEquals(WipeOutcome.COMPLETED, result.outcome)
         assertEquals(listOf("external", "ownData", "ownCache"), port.deletions)
+        assertTrue(result.message!!.contains("external/Download: cleared (deleted=2)"))
+        assertTrue(result.message!!.contains("own app data: cleared (deleted=3)"))
+        assertTrue(result.message!!.contains("own cache: cleared (deleted=1)"))
     }
 
     @Test
@@ -63,6 +90,7 @@ class ManualWipeBackendTest {
 
         assertEquals(WipeOutcome.COMPLETED, result.outcome)
         assertEquals(listOf("ownData", "ownCache"), port.deletions)
+        assertTrue(result.message!!.contains("external storage files: skipped"))
         assertEquals(WipeAvailability.READY, backend.readiness())
     }
 
@@ -78,6 +106,7 @@ class ManualWipeBackendTest {
         assertEquals(WipeOutcome.COMPLETED, result.outcome)
         assertEquals(listOf("ownData", "ownCache"), port.deletions)
         assertTrue(result.message!!.contains("permission"))
+        assertTrue(result.message!!.contains("permission service died"))
     }
 
     @Test
@@ -91,8 +120,46 @@ class ManualWipeBackendTest {
 
         assertEquals(WipeOutcome.COMPLETED, result.outcome)
         assertEquals(listOf("external", "ownData", "ownCache"), port.deletions)
-        assertTrue(result.message!!.contains("external storage files"))
+        assertTrue(result.message!!.contains("Manual cleanup completed with errors"))
+        assertTrue(result.message!!.contains("external storage files: failed"))
         assertTrue(result.message!!.contains("external busy"))
+    }
+
+    @Test
+    fun `partial item failure is reported truthfully with counts and detail`() {
+        val port = FakePort(permission = true).apply {
+            externalResult = ManualWipeResult(
+                listOf(
+                    ManualWipeItemResult(
+                        item = "external/Download",
+                        status = ManualWipeItemStatus.CLEARED,
+                        deletedEntries = 3,
+                    ),
+                    ManualWipeItemResult(
+                        item = "external/DCIM",
+                        status = ManualWipeItemStatus.FAILED,
+                        deletedEntries = 1,
+                        failedEntries = 2,
+                        detail = "/storage/emulated/0/DCIM/photo.jpg (delete failed)",
+                    ),
+                    ManualWipeItemResult(
+                        item = "external/Documents",
+                        status = ManualWipeItemStatus.MISSING,
+                    ),
+                ),
+            )
+        }
+        val backend = ManualWipeBackend(port)
+
+        val result = backend.attempt()
+
+        assertEquals(WipeOutcome.COMPLETED, result.outcome)
+        val message = result.message!!
+        assertTrue(message.contains("external/Download: cleared (deleted=3)"))
+        assertTrue(message.contains("external/DCIM: failed (deleted=1, failed=2)"))
+        assertTrue(message.contains("photo.jpg"))
+        assertTrue(message.contains("external/Documents: missing"))
+        assertEquals(listOf("external", "ownData", "ownCache"), port.deletions)
     }
 
     @Test
@@ -106,29 +173,70 @@ class ManualWipeBackendTest {
 
         assertEquals(WipeOutcome.COMPLETED, result.outcome)
         assertEquals(listOf("ownData", "ownCache"), port.deletions)
-        assertTrue(result.message!!.contains("own app data"))
+        assertTrue(result.message!!.contains("own app data: failed"))
+        assertTrue(result.message!!.contains("data locked"))
     }
 
     @Test
-    fun `step returning false counts as failure and remaining steps still run`() {
+    fun `empty and missing items still count as completed with truthful status`() {
         val port = FakePort(permission = true).apply {
-            externalResult = false
+            externalResult = ManualWipeResult(
+                listOf(
+                    ManualWipeItemResult("external/Download", ManualWipeItemStatus.MISSING),
+                    ManualWipeItemResult("external/DCIM", ManualWipeItemStatus.EMPTY),
+                ),
+            )
+            ownDataResult = ManualWipeResult(
+                listOf(ManualWipeItemResult("own app data", ManualWipeItemStatus.EMPTY)),
+            )
+            ownCacheResult = ManualWipeResult(
+                listOf(ManualWipeItemResult("own cache", ManualWipeItemStatus.MISSING)),
+            )
         }
         val backend = ManualWipeBackend(port)
 
         val result = backend.attempt()
 
         assertEquals(WipeOutcome.COMPLETED, result.outcome)
-        assertEquals(listOf("external", "ownData", "ownCache"), port.deletions)
-        assertTrue(result.message!!.contains("external storage files deletion failed"))
+        assertTrue(result.message!!.contains("external/Download: missing"))
+        assertTrue(result.message!!.contains("external/DCIM: empty"))
+        assertTrue(result.message!!.contains("own app data: empty"))
+        assertTrue(result.message!!.contains("own cache: missing"))
     }
 
     @Test
-    fun `all deletions failing returns failed without escaping`() {
+    fun `all item failures return failed without escaping`() {
         val port = FakePort(permission = true).apply {
-            externalResult = false
-            ownDataFailure = RuntimeException("data failed")
-            ownCacheResult = false
+            externalResult = ManualWipeResult(
+                listOf(
+                    ManualWipeItemResult(
+                        item = "external storage files",
+                        status = ManualWipeItemStatus.FAILED,
+                        failedEntries = 1,
+                        detail = "denied",
+                    ),
+                ),
+            )
+            ownDataResult = ManualWipeResult(
+                listOf(
+                    ManualWipeItemResult(
+                        item = "own app data",
+                        status = ManualWipeItemStatus.FAILED,
+                        failedEntries = 1,
+                        detail = "data failed",
+                    ),
+                ),
+            )
+            ownCacheResult = ManualWipeResult(
+                listOf(
+                    ManualWipeItemResult(
+                        item = "own cache",
+                        status = ManualWipeItemStatus.FAILED,
+                        failedEntries = 1,
+                        detail = "cache failed",
+                    ),
+                ),
+            )
         }
         val backend = ManualWipeBackend(port)
 
@@ -138,5 +246,6 @@ class ManualWipeBackendTest {
         assertEquals(listOf("external", "ownData", "ownCache"), port.deletions)
         assertTrue(result.message!!.contains("Manual cleanup failed"))
         assertTrue(result.message!!.contains("own cache"))
+        assertTrue(result.message!!.contains("cache failed"))
     }
 }

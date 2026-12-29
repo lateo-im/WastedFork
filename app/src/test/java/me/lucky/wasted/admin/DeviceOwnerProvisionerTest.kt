@@ -4,8 +4,10 @@ import me.lucky.wasted.admin.privilege.PrivilegedShell
 import me.lucky.wasted.admin.privilege.ShellReadiness
 import me.lucky.wasted.admin.privilege.ShellResult
 import me.lucky.wasted.admin.wipe.DeviceOwnerStatus
+import me.lucky.wasted.testing.InMemorySharedPreferences
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -78,6 +80,8 @@ class DeviceOwnerProvisionerTest {
         var readCalls = 0
         val writes = mutableListOf<String>()
         val restores = mutableListOf<String>()
+        var writeHook: ((String) -> Unit)? = null
+        var restoreHook: ((String) -> Unit)? = null
 
         override fun read(): SetupStateRead {
             readCalls++
@@ -87,14 +91,52 @@ class DeviceOwnerProvisionerTest {
 
         override fun write(value: String): SetupStateWrite {
             writes += value
+            writeHook?.invoke(value)
             writeFailure?.let { throw it }
             return writeResult
         }
 
         override fun restore(rawValue: String): SetupStateWrite {
             restores += rawValue
+            restoreHook?.invoke(rawValue)
             restoreFailure?.let { throw it }
             return restoreResult
+        }
+    }
+
+    private class FakePendingSnapshotStore : PendingSetupSnapshotStore {
+        var value: String? = null
+        var readFailure: Throwable? = null
+        var saveFailure: Throwable? = null
+        var clearFailure: Throwable? = null
+        var readResult: PendingSetupSnapshotRead? = null
+        var saveResult: PendingSetupSnapshotWrite = PendingSetupSnapshotWrite.Ok
+        var clearResult: PendingSetupSnapshotWrite = PendingSetupSnapshotWrite.Ok
+        val saves = mutableListOf<String>()
+        var clears = 0
+        val events = mutableListOf<String>()
+
+        override fun read(): PendingSetupSnapshotRead {
+            readFailure?.let { throw it }
+            readResult?.let { return it }
+            return value?.let { PendingSetupSnapshotRead.Pending(it) }
+                ?: PendingSetupSnapshotRead.None
+        }
+
+        override fun save(rawValue: String): PendingSetupSnapshotWrite {
+            saves += rawValue
+            events += "pending-save:$rawValue"
+            saveFailure?.let { throw it }
+            if (saveResult == PendingSetupSnapshotWrite.Ok) value = rawValue
+            return saveResult
+        }
+
+        override fun clear(): PendingSetupSnapshotWrite {
+            clears++
+            events += "pending-clear"
+            clearFailure?.let { throw it }
+            if (clearResult == PendingSetupSnapshotWrite.Ok) value = null
+            return clearResult
         }
     }
 
@@ -103,12 +145,14 @@ class DeviceOwnerProvisionerTest {
         val shell: FakeShell = FakeShell(),
         val binder: FakeBinder = FakeBinder(),
         val setup: FakeSetupState = FakeSetupState(),
+        val pending: FakePendingSnapshotStore = FakePendingSnapshotStore(),
     ) {
         fun provisioner() = DeviceOwnerProvisioner(
             status = status,
             shell = shell,
             binder = binder,
             setupState = setup,
+            pendingSnapshots = pending,
             userId = 7,
         )
     }
@@ -574,6 +618,201 @@ class DeviceOwnerProvisionerTest {
         // The only setup-state operations are the snapshot write and restore via the store.
         assertEquals(listOf("0"), f.setup.writes)
         assertEquals(listOf("1"), f.setup.restores)
+    }
+
+    @Test
+    fun `pending snapshot marker is persisted before setup write and cleared after verified restore`() {
+        val f = Fixture()
+        f.binder.onProvision = { f.status.owner = true }
+        f.setup.writeHook = { f.pending.events += "setup-write:$it" }
+        f.setup.restoreHook = { f.pending.events += "setup-restore:$it" }
+
+        val result = f.provisioner().provision()
+
+        assertTrue(result is ProvisioningResult.Provisioned)
+        assertEquals(listOf("1"), f.pending.saves)
+        assertEquals(1, f.pending.clears)
+        val saveIndex = f.pending.events.indexOf("pending-save:1")
+        val writeIndex = f.pending.events.indexOf("setup-write:0")
+        val restoreIndex = f.pending.events.indexOf("setup-restore:1")
+        val clearIndex = f.pending.events.indexOf("pending-clear")
+        assertTrue("save marker must happen before write: ${f.pending.events}", saveIndex in 0 until writeIndex)
+        assertTrue("restore must happen before clear: ${f.pending.events}", restoreIndex in 0 until clearIndex)
+        assertEquals(null, f.pending.value)
+    }
+
+    @Test
+    fun `simulated process death between write and restore is recovered by a new provisioner instance`() {
+        val f = Fixture(status = FakeStatus(owner = true))
+        // State left behind by a process that died after writing user_setup_complete=0.
+        f.pending.value = "1"
+        f.setup.readResult = SetupStateRead.Value("1")
+
+        val result = f.provisioner().provision()
+
+        assertSame(ProvisioningResult.AlreadyDeviceOwner, result)
+        assertEquals(listOf("1"), f.setup.restores)
+        assertEquals(1, f.setup.readCalls) // verification read-back only
+        assertTrue(f.setup.writes.isEmpty())
+        assertTrue(f.pending.saves.isEmpty())
+        assertEquals(1, f.pending.clears)
+        assertEquals(null, f.pending.value)
+        assertTrue(f.binder.provisionCalls.isEmpty())
+        assertEquals(listOf(7), f.binder.forceUpdateCalls)
+    }
+
+    @Test
+    fun `recovered pending snapshot then continues provisioning on a new instance`() {
+        val f = Fixture()
+        f.pending.value = "1"
+        f.setup.readResult = SetupStateRead.Value("1")
+        f.binder.onProvision = { f.status.owner = true }
+
+        val result = f.provisioner().provision()
+
+        assertTrue(result is ProvisioningResult.Provisioned)
+        assertEquals(listOf("1", "1"), f.setup.restores)
+        assertEquals(listOf("0"), f.setup.writes)
+        assertEquals(listOf("1"), f.pending.saves)
+        assertEquals(2, f.pending.clears)
+        assertEquals(1, f.binder.provisionCalls.size)
+    }
+
+    @Test
+    fun `recovery restore failure is surfaced and keeps the pending marker`() {
+        val f = Fixture(status = FakeStatus(owner = true))
+        f.pending.value = "1"
+        f.setup.restoreResult = SetupStateWrite.Failed("permission denied")
+
+        val result = f.provisioner().provision()
+
+        assertTrue(result is ProvisioningResult.Failed)
+        val failed = result as ProvisioningResult.Failed
+        assertEquals(ProvisioningResult.FailureReason.SETUP_STATE_RESTORE_FAILED, failed.reason)
+        assertTrue(failed.message.contains("restore", ignoreCase = true))
+        assertTrue(failed.message.contains("permission denied"))
+        assertEquals("1", f.pending.value)
+        assertEquals(0, f.pending.clears)
+        assertTrue(f.setup.writes.isEmpty())
+        assertTrue(f.binder.provisionCalls.isEmpty())
+    }
+
+    @Test
+    fun `recovery restore verification mismatch keeps marker and surfaces failure`() {
+        val f = Fixture(status = FakeStatus(owner = true))
+        f.pending.value = "1"
+        f.setup.readResult = SetupStateRead.Value("0")
+
+        val result = f.provisioner().provision()
+
+        assertTrue(result is ProvisioningResult.Failed)
+        val failed = result as ProvisioningResult.Failed
+        assertEquals(ProvisioningResult.FailureReason.SETUP_STATE_RESTORE_FAILED, failed.reason)
+        assertTrue(failed.message.contains("verification", ignoreCase = true))
+        assertEquals("1", f.pending.value)
+        assertEquals(0, f.pending.clears)
+        assertEquals(listOf("1"), f.setup.restores)
+    }
+
+    @Test
+    fun `pending marker persistence failure aborts before any setup state mutation`() {
+        val f = Fixture()
+        f.pending.saveResult = PendingSetupSnapshotWrite.Failed("disk full")
+
+        val result = f.provisioner().provision()
+
+        assertTrue(result is ProvisioningResult.Failed)
+        val failed = result as ProvisioningResult.Failed
+        assertEquals(
+            ProvisioningResult.FailureReason.SETUP_STATE_SNAPSHOT_FAILED,
+            failed.reason,
+        )
+        assertTrue(failed.message.contains("disk full"))
+        assertTrue(f.setup.writes.isEmpty())
+        assertTrue(f.setup.restores.isEmpty())
+        assertTrue(f.binder.provisionCalls.isEmpty())
+        assertTrue(f.binder.forceUpdateCalls.isEmpty())
+    }
+
+    @Test
+    fun `pending marker read failure aborts before any setup state mutation`() {
+        val f = Fixture()
+        f.pending.readFailure = IllegalStateException("store unavailable")
+
+        val result = f.provisioner().provision()
+
+        assertTrue(result is ProvisioningResult.Failed)
+        assertEquals(
+            ProvisioningResult.FailureReason.SETUP_STATE_SNAPSHOT_FAILED,
+            (result as ProvisioningResult.Failed).reason,
+        )
+        assertTrue(f.setup.writes.isEmpty())
+        assertTrue(f.setup.restores.isEmpty())
+        assertTrue(f.binder.provisionCalls.isEmpty())
+    }
+
+    @Test
+    fun `restore verification failure surfaces warning and keeps pending marker`() {
+        val f = Fixture()
+        f.binder.onProvision = { f.status.owner = true }
+        f.setup.readResult = SetupStateRead.Value("1")
+        // Make the read-back after restore disagree with the snapshot.
+        f.setup.restoreHook = { f.setup.readResult = SetupStateRead.Value("0") }
+
+        val result = f.provisioner().provision()
+
+        assertTrue(result is ProvisioningResult.Provisioned)
+        val message = (result as ProvisioningResult.Provisioned).message
+        assertTrue(message.contains("Warning", ignoreCase = true))
+        assertTrue(message.contains("verification", ignoreCase = true))
+        assertEquals("1", f.pending.value)
+        assertEquals(0, f.pending.clears)
+    }
+
+    @Test
+    fun `null setup snapshot is persisted and restored through the verified path`() {
+        val f = Fixture()
+        f.binder.onProvision = { f.status.owner = true }
+        f.setup.readResult = SetupStateRead.Value("null")
+
+        val result = f.provisioner().provision()
+
+        assertTrue(result is ProvisioningResult.Provisioned)
+        assertEquals(listOf("null"), f.pending.saves)
+        assertEquals(listOf("0"), f.setup.writes)
+        assertEquals(listOf("null"), f.setup.restores)
+        assertEquals(1, f.pending.clears)
+        assertEquals(null, f.pending.value)
+    }
+
+    @Test
+    fun `production pending snapshot store persists verifies and surfaces commit failures`() {
+        val prefs = InMemorySharedPreferences()
+        val store = SharedPrefsPendingSetupSnapshotStore(prefs)
+
+        assertEquals(PendingSetupSnapshotRead.None, store.read())
+        assertEquals(PendingSetupSnapshotWrite.Ok, store.save("1"))
+        assertEquals(PendingSetupSnapshotRead.Pending("1"), store.read())
+        prefs.commitResult = false
+        val saveFailed = store.save("0")
+        assertTrue(saveFailed is PendingSetupSnapshotWrite.Failed)
+        assertEquals(PendingSetupSnapshotRead.Pending("1"), store.read())
+        val clearFailed = store.clear()
+        assertTrue(clearFailed is PendingSetupSnapshotWrite.Failed)
+        assertEquals(PendingSetupSnapshotRead.Pending("1"), store.read())
+
+        prefs.commitResult = true
+        prefs.commitThrows = IllegalStateException("disk error")
+        assertTrue(store.save("0") is PendingSetupSnapshotWrite.Failed)
+        assertTrue(store.clear() is PendingSetupSnapshotWrite.Failed)
+        prefs.commitThrows = null
+        assertEquals(PendingSetupSnapshotWrite.Ok, store.clear())
+        assertEquals(PendingSetupSnapshotRead.None, store.read())
+
+        prefs.readThrows = IllegalStateException("read failed")
+        val readFailed = store.read()
+        assertTrue(readFailed is PendingSetupSnapshotRead.Failed)
+        assertFalse((readFailed as PendingSetupSnapshotRead.Failed).detail.isBlank())
     }
 
     @Test

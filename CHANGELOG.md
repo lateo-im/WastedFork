@@ -1,5 +1,42 @@
 # Changelog
 
+## Unreleased — post-review fixes F9–F12 (December 29, 2026)
+
+No app version, package, dependency, build-stack, or release artifact change; `v4.0.0` remains a
+pre-release until the remaining review fix batches and tester coverage close.
+
+- **F9 — partial outcome honesty and P2P ACK mapping (MED-01, LOW-05):** `ResetResult.Partial`
+  preserves completed best-effort attempts/report and blocked backend IDs when Debug Mode turns ON
+  mid best-effort after a `COMPLETED` attempt; the Debug Mode gate still makes zero destructive
+  calls at every blocked boundary. P2P maps `Partial` to a `partial` ACK, remote `force_reset`
+  persists `failed` + `best_effort_partial` with an honest partial notification (never
+  `debug_blocked`/not executed), and `P2PResetCommandHandler.resetAckMessage` gives `P2PController`
+  visible feedback for every ACK status including `debug_blocked`.
+- **F10 — crash-safe Device Owner provisioning snapshot recovery (MED-02):** the
+  `user_setup_complete` snapshot is persisted through a durable pending marker (production
+  SharedPreferences synchronous `commit()`) before setup-state writes; the next provisioner flow
+  recovers and read-back verifies the pending snapshot before idempotency, clears the marker only
+  after verified restore, and surfaces restore/verification failures while keeping the marker.
+  Snapshot-null and restore-failure behavior remain covered; no account/profile/package cleanup.
+- **F11 — Device Owner setup helper copy and static guard (MED-05; D12):** policy unchanged; P2P
+  setup UI labels both legacy helpers optional/setup-only with manual Settings instructions,
+  destructive warnings, and manual-entry copy. `SetupHelperPolicyGuardTest` statically proves the
+  provisioner/trigger/P2P-reset/remote/wipe paths never call
+  `removeManagedProfile`/`disablePackage` or equivalent shell commands and that call sites stay in
+  the explicit setup UI. Account diagnostic log redaction remains F14.
+- **F12 — manual wipe port correctness and filesystem tests (MED-06):** manual cleanup now clears
+  the contents of app data/cache while preserving their root directories, clears known external
+  public-directory contents, includes loose files and other top-level entries (including
+  `Android/`), and reports truthful per-item statuses. API 29 uses
+  `requestLegacyExternalStorage="true"` with READ/WRITE maxSdk 29 and runtime request; API 30+
+  uses All Files Access; API 24–28 use the legacy permission. Added injectable
+  `ManualWipeFileSystem`/`LocalManualWipePort` seam and JVM tests with temp/fake directories for
+  partial failures, empty/missing directories, and API/manifest branches; device checks remain in
+  the approved tester matrix.
+- **Verification:** 401 non-destructive JVM unit tests, 94 web tests, `assembleDebug`, and unsigned
+  `assembleRelease` passed locally; generated assets restored after inspection; CI evidence
+  recorded in `ROADMAP.md`/`REVIEWS.md`.
+
 ## Unreleased — post-review fixes F7–F8 (December 29, 2026)
 
 No app version, package, dependency, build-stack, or release artifact change; `v4.0.0` remains a

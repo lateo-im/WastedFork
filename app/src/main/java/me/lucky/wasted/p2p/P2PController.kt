@@ -459,14 +459,8 @@ class P2PController private constructor(context: Context) {
             val status = payload["status"] as? String ?: return
             val deviceName = payload["deviceName"] as? String ?: "Remote device"
             val reason = payload["reason"] as? String
-            when (status) {
-                "confirmed" -> _uiMessages.emit("$deviceName confirmed the reset request")
-                "best_effort" -> _uiMessages.emit(
-                    "$deviceName completed a best-effort wipe; full factory reset was not initiated"
-                )
-                "declined" -> _uiMessages.emit("$deviceName declined the reset request")
-                "failed" -> _uiMessages.emit(reason ?: "$deviceName could not start the reset")
-            }
+            P2PResetCommandHandler.resetAckMessage(status, deviceName, reason)
+                ?.let { _uiMessages.emit(it) }
         } catch (e: Exception) {
             Log.e(TAG, "P2P state update failed: ${e.javaClass.simpleName}")
         }

@@ -2,6 +2,7 @@ package me.lucky.wasted.admin
 
 import android.app.admin.DevicePolicyManager
 import android.content.Context
+import android.content.SharedPreferences
 import android.os.Build
 import android.os.Process
 import android.util.Log
@@ -40,6 +41,8 @@ sealed class ProvisioningResult {
         SETUP_STATE_WRITE_FAILED,
         CLI_FAILED,
         OWNERSHIP_NOT_CONFIRMED,
+        SETUP_STATE_SNAPSHOT_FAILED,
+        SETUP_STATE_RESTORE_FAILED,
         UNEXPECTED_ERROR,
     }
 }
@@ -59,6 +62,73 @@ interface DeviceOwnerSetupState {
     fun read(): SetupStateRead
     fun write(value: String): SetupStateWrite
     fun restore(rawValue: String): SetupStateWrite
+}
+
+sealed class PendingSetupSnapshotRead {
+    data object None : PendingSetupSnapshotRead()
+    data class Pending(val rawValue: String) : PendingSetupSnapshotRead()
+    data class Failed(val detail: String) : PendingSetupSnapshotRead()
+}
+
+sealed class PendingSetupSnapshotWrite {
+    data object Ok : PendingSetupSnapshotWrite()
+    data class Failed(val detail: String) : PendingSetupSnapshotWrite()
+}
+
+/**
+ * Durable crash-recovery marker for the setup-state snapshot. The pending snapshot is persisted
+ * synchronously before `secure user_setup_complete` is mutated and cleared only after a verified
+ * restore, so process death between the write and restore can be recovered by a later provisioner
+ * instance.
+ */
+interface PendingSetupSnapshotStore {
+    fun read(): PendingSetupSnapshotRead
+    fun save(rawValue: String): PendingSetupSnapshotWrite
+    fun clear(): PendingSetupSnapshotWrite
+}
+
+class SharedPrefsPendingSetupSnapshotStore(
+    private val prefs: SharedPreferences,
+) : PendingSetupSnapshotStore {
+    constructor(ctx: Context) : this(
+        (ctx.applicationContext ?: ctx).getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE),
+    )
+
+    override fun read(): PendingSetupSnapshotRead = try {
+        val value = prefs.getString(KEY, null)
+        if (value == null) {
+            PendingSetupSnapshotRead.None
+        } else {
+            PendingSetupSnapshotRead.Pending(value)
+        }
+    } catch (t: Throwable) {
+        PendingSetupSnapshotRead.Failed(t.describe())
+    }
+
+    override fun save(rawValue: String): PendingSetupSnapshotWrite = commit {
+        putString(KEY, rawValue)
+    }
+
+    override fun clear(): PendingSetupSnapshotWrite = commit {
+        remove(KEY)
+    }
+
+    private fun commit(change: SharedPreferences.Editor.() -> Unit): PendingSetupSnapshotWrite = try {
+        val editor = prefs.edit()
+        editor.change()
+        if (editor.commit()) {
+            PendingSetupSnapshotWrite.Ok
+        } else {
+            PendingSetupSnapshotWrite.Failed("SharedPreferences commit returned false")
+        }
+    } catch (t: Throwable) {
+        PendingSetupSnapshotWrite.Failed(t.describe())
+    }
+
+    companion object {
+        const val PREFS_NAME = "wasted_device_owner_provisioning"
+        const val KEY = "pending_user_setup_complete"
+    }
 }
 
 /**
@@ -158,11 +228,14 @@ class DeviceOwnerProvisioner(
     private val shell: PrivilegedShell,
     private val binder: DeviceOwnerBinder,
     private val setupState: DeviceOwnerSetupState,
+    private val pendingSnapshots: PendingSetupSnapshotStore,
     private val adminPackage: String = DEFAULT_ADMIN_PACKAGE,
     private val adminReceiverClass: String = DEFAULT_ADMIN_RECEIVER,
     private val userId: Int = 0,
 ) {
     fun provision(): ProvisioningResult {
+        recoverPendingSnapshot()?.let { return it }
+
         val alreadyOwner = try {
             status.isDeviceOwner
         } catch (t: Throwable) {
@@ -194,8 +267,21 @@ class DeviceOwnerProvisioner(
             )
         }
 
+        val markerResult = try {
+            pendingSnapshots.save(snapshotValue)
+        } catch (t: Throwable) {
+            PendingSetupSnapshotWrite.Failed(t.describe())
+        }
+        if (markerResult is PendingSetupSnapshotWrite.Failed) {
+            return ProvisioningResult.Failed(
+                ProvisioningResult.FailureReason.SETUP_STATE_SNAPSHOT_FAILED,
+                "Could not persist the secure $SETUP_STATE_KEY snapshot before provisioning; " +
+                    "nothing was changed. Details: ${markerResult.detail}",
+            )
+        }
+
         var outcome: ProvisioningResult
-        var restoreFailure: String? = null
+        val warnings = mutableListOf<String>()
         try {
             val setResult = try {
                 setupState.write("0")
@@ -216,17 +302,27 @@ class DeviceOwnerProvisioner(
                 "Device Owner provisioning failed unexpectedly: ${t.describe()}",
             )
         } finally {
-            val restoreResult = try {
-                setupState.restore(snapshotValue)
-            } catch (t: Throwable) {
-                SetupStateWrite.Failed(t.describe())
-            }
+            val restoreResult = restoreAndVerify(snapshotValue)
             if (restoreResult is SetupStateWrite.Failed) {
-                restoreFailure = restoreResult.detail
+                warnings += "Warning: failed to restore secure $SETUP_STATE_KEY: ${restoreResult.detail}"
                 Log.e(
                     TAG,
                     "Failed to restore secure $SETUP_STATE_KEY: ${restoreResult.detail}",
                 )
+            } else {
+                val clearResult = try {
+                    pendingSnapshots.clear()
+                } catch (t: Throwable) {
+                    PendingSetupSnapshotWrite.Failed(t.describe())
+                }
+                if (clearResult is PendingSetupSnapshotWrite.Failed) {
+                    warnings += "Warning: restored secure $SETUP_STATE_KEY but could not clear the " +
+                        "pending recovery marker: ${clearResult.detail}"
+                    Log.e(
+                        TAG,
+                        "Could not clear pending setup snapshot marker: ${clearResult.detail}",
+                    )
+                }
             }
             try {
                 binder.forceUpdateUserSetupComplete(userId)
@@ -235,10 +331,94 @@ class DeviceOwnerProvisioner(
             }
         }
 
-        val warning = restoreFailure?.let {
-            "Warning: failed to restore secure $SETUP_STATE_KEY: $it"
+        return if (warnings.isEmpty()) {
+            outcome
+        } else {
+            appendWarning(outcome, warnings.joinToString("\n\n"))
         }
-        return if (warning == null) outcome else appendWarning(outcome, warning)
+    }
+
+    /**
+     * Restores a pending snapshot left by an interrupted provisioning run before doing anything
+     * else, including the idempotent ownership check. The marker is cleared only after the restore
+     * is verified by a read-back matching the snapshotted value. Returns null when there was no
+     * pending snapshot (or it was recovered), or a surfaced failure with the marker retained.
+     */
+    fun recoverPendingSnapshot(): ProvisioningResult? {
+        val pending = try {
+            pendingSnapshots.read()
+        } catch (t: Throwable) {
+            PendingSetupSnapshotRead.Failed(t.describe())
+        }
+        val rawValue = when (pending) {
+            PendingSetupSnapshotRead.None -> return null
+            is PendingSetupSnapshotRead.Failed -> return ProvisioningResult.Failed(
+                ProvisioningResult.FailureReason.SETUP_STATE_SNAPSHOT_FAILED,
+                "Could not read the pending secure $SETUP_STATE_KEY snapshot marker. " +
+                    "Provisioning was not attempted. Details: ${pending.detail}",
+            )
+            is PendingSetupSnapshotRead.Pending -> pending.rawValue
+        }
+        val restoreResult = restoreAndVerify(rawValue)
+        if (restoreResult is SetupStateWrite.Failed) {
+            Log.e(
+                TAG,
+                "Failed to recover pending secure $SETUP_STATE_KEY snapshot: ${restoreResult.detail}",
+            )
+            return ProvisioningResult.Failed(
+                ProvisioningResult.FailureReason.SETUP_STATE_RESTORE_FAILED,
+                "A previous provisioning attempt was interrupted and secure $SETUP_STATE_KEY " +
+                    "could not be restored to the saved value. Details: ${restoreResult.detail}",
+            )
+        }
+        val clearResult = try {
+            pendingSnapshots.clear()
+        } catch (t: Throwable) {
+            PendingSetupSnapshotWrite.Failed(t.describe())
+        }
+        if (clearResult is PendingSetupSnapshotWrite.Failed) {
+            Log.e(TAG, "Could not clear recovered setup snapshot marker: ${clearResult.detail}")
+            // The state is restored; keep the marker so the next flow retries the idempotent clear.
+        }
+        try {
+            binder.forceUpdateUserSetupComplete(userId)
+        } catch (t: Throwable) {
+            Log.w(TAG, "forceUpdateUserSetupComplete failed: ${t.describe()}")
+        }
+        return null
+    }
+
+    /** Restores and verifies the setup-state value; failures leave the pending marker intact. */
+    private fun restoreAndVerify(rawValue: String): SetupStateWrite {
+        val restoreResult = try {
+            setupState.restore(rawValue)
+        } catch (t: Throwable) {
+            SetupStateWrite.Failed(t.describe())
+        }
+        if (restoreResult is SetupStateWrite.Failed) return restoreResult
+
+        val readBack = try {
+            setupState.read()
+        } catch (t: Throwable) {
+            SetupStateRead.Failed(t.describe())
+        }
+        val expected = rawValue.trim()
+        return when (readBack) {
+            is SetupStateRead.Failed ->
+                SetupStateWrite.Failed(
+                    "could not verify restore of '$expected': ${readBack.detail}",
+                )
+            is SetupStateRead.Value -> {
+                val actual = readBack.raw.trim()
+                if (actual == expected) {
+                    SetupStateWrite.Ok
+                } else {
+                    SetupStateWrite.Failed(
+                        "restore verification failed: expected '$expected' but read '$actual'",
+                    )
+                }
+            }
+        }
     }
 
     private fun attemptProvisioning(): ProvisioningResult {
@@ -399,6 +579,7 @@ class DeviceOwnerProvisioner(
                 shell = shell,
                 binder = DeviceOwnerBinderBridge(appContext),
                 setupState = ShellDeviceOwnerSetupState(shell, userId),
+                pendingSnapshots = SharedPrefsPendingSetupSnapshotStore(appContext),
                 adminPackage = appContext.packageName,
                 adminReceiverClass = DeviceAdminReceiver::class.java.name,
                 userId = userId,
