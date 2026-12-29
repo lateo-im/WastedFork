@@ -311,11 +311,27 @@ class P2PNetworkFragment : Fragment() {
                     .setMessage("This attempts a full factory reset when available, otherwise best-effort cleanup. It cannot be undone.")
                     .setNegativeButton("Cancel", null)
                     .setPositiveButton("Reset") { _, _ ->
-                        val result = controller.remoteControlManager.executeLocalReset()
-                        showMessage(result.userMessage)
+                        runLocalReset()
                     }
                     .show()
             }
+        }
+    }
+
+    /**
+     * Explicit local reset runs off the main thread (multi-minute backend budget) and only updates
+     * the UI on the main thread while this fragment is still added.
+     */
+    private fun runLocalReset() {
+        val resetController = controller
+        viewLifecycleOwner.lifecycleScope.launch {
+            P2PLocalResetRunner.runOffMain(
+                isActive = { isAdded && view != null },
+                execute = { resetController.remoteControlManager.executeLocalReset() },
+                deliver = { result ->
+                    showMessage(result.userMessage)
+                },
+            )
         }
     }
 

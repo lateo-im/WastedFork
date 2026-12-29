@@ -9,8 +9,8 @@ Use [`TESTER_REPORT_TEMPLATE.md`](TESTER_REPORT_TEMPLATE.md) for every report.
 
 > **v4.0.0 is OUTDATED (2026-12-29): do not use its APKs for testing.** Those binaries predate the
 > F1–F16 fixes, and the second independent review (review-2) returned NO-GO for freezing v4.0.1.
-> Wait for the refreshed `v4.0.1` pre-release after fix batches F17–F19 and the F20 verification
-> gate; the tester instructions below apply to that refreshed build.
+> F17–F18 are complete; wait for the refreshed `v4.0.1` pre-release after fix batch F19 and the F20
+> verification gate; the tester instructions below apply to that refreshed build.
 
 ## Safety rules (mandatory)
 
@@ -54,6 +54,17 @@ Run only checks that cannot destroy user data. Helpful coverage:
   trigger, broadcast with test secret, notification listener test notification with test secret,
   lock timer, USB attach (if available), PanicKit if installed. Verify the trigger is recognized
   and blocked by Debug Mode with no data loss (observe UI/log output; never disable Debug Mode).
+- **Trigger anchor lifecycle and duplicate local triggers (F18):** while keeping Debug Mode **ON**,
+  exercise each local trigger and confirm the app stays responsive (no ANR/freeze): Activity/shortcut
+  trigger closes while the dedicated foreground execution notification appears and the trigger is
+  blocked; broadcast/USB/notification/tile triggers complete promptly without holding the receiver
+  for a long timeout; the foreground anchor notification disappears after the blocked/fast action
+  finishes. Fire the same or another local trigger twice in quick succession (for example two
+  broadcasts/shortcuts): the app must reject/coalesce the duplicate immediately without stacking a
+  second lock/reset/recast sequence or leaving a second foreground notification. Leave/rotate or
+  navigate away from the P2P tab during the explicit local Reset flow (Debug Mode ON) and confirm
+  the UI does not freeze and no message is shown after the fragment is gone. Record notification
+  visibility, UI responsiveness, timing, and any ANR/process restart in the report.
 - **Direct boot/locked state:** configure a trigger, reboot the phone, and exercise a trigger before
   first unlock (where the trigger is available). Confirm it is blocked by Debug Mode and that no
   destructive work occurs; record whether the trigger was delivered before/after unlock. This is
@@ -109,10 +120,18 @@ Record every wipe/reboot and stop if the device behaves unexpectedly.
   (API 28–36); confirm package-scoped hidden-API exemptions cover nested `$Stub` access, explicit
   `Unsupported`/`Failed` / CLI fallback reporting works, and record OEM differences. No device run
   was performed during implementation.
-- **Robustness (F7):** a backend hanging/blocked should not prevent later fallbacks (within the
+- **Robustness (F7/F18):** a backend hanging/blocked should not prevent later fallbacks (within the
   agreed timeout budget), timed-out attempts must never be reported accepted/confirmed, duplicate
-  overlapping attempts are skipped, main thread should not ANR, and single-flight duplicate
-  triggers are rejected.
+  overlapping attempts are skipped, and main thread should not ANR. On local triggers, confirm the
+  dedicated foreground execution service anchors the destructive sequence: Activity triggers finish
+  while the wipe continues, broadcast/USB/JobService handoffs do not hold the receiver/job for the
+  whole multi-minute budget, and the process survives cached/background/FGS-freezer conditions
+  without ANR or premature kill. Fire duplicate local triggers while one slow/blocked action is
+  active: the second must be rejected/coalesced at dispatch and complete promptly with no queued
+  second lock/reset/recast or wipe after the first finishes. Confirm the P2P screen's explicit
+  local Reset runs off the main thread (UI remains responsive during a long/blocked attempt) and
+  shows its result message only while the screen is still visible. Record duration, backend
+  attempt outcomes, notification behavior, and any process death/ANR.
 - **Provisioning interruption:** only if explicitly included in the approved plan and recoverable on
   sacrificial hardware; record setup-state outcome and recovery.
 
@@ -138,7 +157,8 @@ instead of a public issue with exploit steps.
 
 **Pre-stable gate (2026-12-29, updated after review-2):** the second independent delta review
 returned **NO-GO** for freezing v4.0.1; F17 (Debug Mode startup reconciliation and unlocked storage
-robustness) is complete and F18-F19 plus the F20 verification gate are pending. The `v4.0.0`
+robustness) and F18 (local trigger foreground-service anchor, local dispatch single-flight, P2P
+local reset off-main) are complete and F19 plus the F20 verification gate are pending. The `v4.0.0`
 pre-release is **OUTDATED** - do not use its APKs for testing. Wait for the refreshed `v4.0.1`
 pre-release after F20, then use it for the staged tester program.
 

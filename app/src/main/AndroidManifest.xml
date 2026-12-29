@@ -215,6 +215,17 @@
                 android:value="remote device protection and control" />
         </service>
 
+        <!-- Dedicated foreground anchor for local-trigger execution (no P2P/remote dependencies). -->
+        <service
+            android:name=".trigger.shared.TriggerExecutionService"
+            android:directBootAware="true"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="emergency wipe trigger execution" />
+        </service>
+
         <service
             android:name=".remote.work.RemoteBootJobService"
             android:directBootAware="true"

@@ -23,7 +23,8 @@ class LockJobService : JobService() {
         }
         return try {
             Utils(this).fire(Trigger.LOCK, onComplete = finish)
-            true
+            // The handoff completes synchronously; keep the job alive only if it did not.
+            !finished.get()
         } catch (t: Throwable) {
             finish()
             false

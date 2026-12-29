@@ -3,6 +3,7 @@ package me.lucky.wasted.trigger.shared
 import java.util.Collections
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 
 import me.lucky.wasted.Trigger
@@ -10,6 +11,7 @@ import me.lucky.wasted.admin.ResetResult
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -288,5 +290,203 @@ class TriggerActionTest {
         assertFalse(resetThread.get() === callerThread)
         release.countDown()
         assertTrue(done.await(2, TimeUnit.SECONDS))
+    }
+
+    @Test
+    fun `handoff completes promptly before the background action finishes`() {
+        val gate = TriggerFlightGate()
+        var capturedTask: (() -> Unit)? = null
+        val dispatches = AtomicInteger(0)
+        val dispatcher = TriggerDispatcher { task ->
+            dispatches.incrementAndGet()
+            capturedTask = task
+        }
+        val handoff = CountDownLatch(1)
+        val done = CountDownLatch(1)
+        val outcomeRef = AtomicReference<TriggerAction.Outcome?>()
+        val reported = mutableListOf<ResetResult>()
+        val result = ResetResult.Initiated("accepted")
+
+        TriggerAction.executeAsync(
+            trigger = Trigger.PANIC_KIT,
+            parameters = parameters(),
+            lock = {},
+            reset = { result },
+            recast = {},
+            dispatcher = dispatcher,
+            flightGate = gate,
+            onResetResult = { reported += it },
+            onHandoff = { handoff.countDown() },
+            onComplete = {
+                outcomeRef.set(it)
+                done.countDown()
+            },
+        )
+
+        assertTrue(handoff.await(1, TimeUnit.SECONDS))
+        assertEquals(1, dispatches.get())
+        assertEquals("action completion must wait for the anchor task", 1L, done.count)
+        assertNotNull(capturedTask)
+        capturedTask!!.invoke()
+        assertTrue(done.await(1, TimeUnit.SECONDS))
+        assertEquals(result, outcomeRef.get()?.resetResult)
+        assertEquals(listOf(result), reported)
+    }
+
+    @Test
+    fun `ignored trigger completes handoff and outcome immediately without dispatch`() {
+        val dispatches = AtomicInteger(0)
+        val handoff = CountDownLatch(1)
+        val done = CountDownLatch(1)
+        val outcomeRef = AtomicReference<TriggerAction.Outcome?>()
+
+        TriggerAction.executeAsync(
+            trigger = Trigger.USB,
+            parameters = parameters(isEnabled = false),
+            lock = {},
+            reset = { ResetResult.Initiated("unexpected") },
+            recast = {},
+            dispatcher = TriggerDispatcher { dispatches.incrementAndGet() },
+            flightGate = TriggerFlightGate(),
+            onHandoff = { handoff.countDown() },
+            onComplete = {
+                outcomeRef.set(it)
+                done.countDown()
+            },
+        )
+
+        assertTrue(handoff.await(1, TimeUnit.SECONDS))
+        assertTrue(done.await(1, TimeUnit.SECONDS))
+        assertEquals(0, dispatches.get())
+        assertTrue(outcomeRef.get()?.ignored == true)
+    }
+
+    @Test
+    fun `second async trigger while first is active is rejected immediately at dispatch`() {
+        val gate = TriggerFlightGate()
+        val firstStarted = CountDownLatch(1)
+        val releaseFirst = CountDownLatch(1)
+        val firstDone = CountDownLatch(1)
+        val secondHandoff = CountDownLatch(1)
+        val secondDone = CountDownLatch(1)
+        val resetCalls = AtomicInteger(0)
+        val lockCalls = AtomicInteger(0)
+        val recastCalls = AtomicInteger(0)
+        val dispatches = AtomicInteger(0)
+        val dispatcher = TriggerDispatcher { task ->
+            dispatches.incrementAndGet()
+            BackgroundTriggerDispatcher.dispatch(task)
+        }
+        val firstOutcome = AtomicReference<TriggerAction.Outcome?>()
+        val secondOutcome = AtomicReference<TriggerAction.Outcome?>()
+
+        try {
+            TriggerAction.executeAsync(
+                trigger = Trigger.PANIC_KIT,
+                parameters = parameters(),
+                lock = { lockCalls.incrementAndGet() },
+                reset = {
+                    resetCalls.incrementAndGet()
+                    firstStarted.countDown()
+                    releaseFirst.await(5, TimeUnit.SECONDS)
+                    ResetResult.Initiated("first")
+                },
+                recast = { recastCalls.incrementAndGet() },
+                dispatcher = dispatcher,
+                flightGate = gate,
+                onComplete = {
+                    firstOutcome.set(it)
+                    firstDone.countDown()
+                },
+            )
+            assertTrue(firstStarted.await(2, TimeUnit.SECONDS))
+
+            val secondStartNs = System.nanoTime()
+            TriggerAction.executeAsync(
+                trigger = Trigger.USB,
+                parameters = parameters(triggerMask = Trigger.USB.value),
+                lock = { lockCalls.incrementAndGet() },
+                reset = {
+                    resetCalls.incrementAndGet()
+                    ResetResult.Initiated("second")
+                },
+                recast = { recastCalls.incrementAndGet() },
+                dispatcher = dispatcher,
+                flightGate = gate,
+                onHandoff = { secondHandoff.countDown() },
+                onComplete = {
+                    secondOutcome.set(it)
+                    secondDone.countDown()
+                },
+            )
+            val secondMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - secondStartNs)
+
+            assertTrue(secondHandoff.await(1, TimeUnit.SECONDS))
+            assertTrue(secondDone.await(1, TimeUnit.SECONDS))
+            assertTrue("duplicate rejection took ${secondMs} ms", secondMs < 500)
+            assertTrue(secondOutcome.get()?.duplicateRejected == true)
+            assertEquals("duplicate must not be queued on the dispatcher", 1, dispatches.get())
+            assertEquals(1, resetCalls.get())
+            assertEquals(1, lockCalls.get())
+            assertEquals(0, recastCalls.get())
+        } finally {
+            releaseFirst.countDown()
+        }
+
+        assertTrue(firstDone.await(2, TimeUnit.SECONDS))
+        assertEquals(ResetResult.Initiated("first"), firstOutcome.get()?.resetResult)
+        assertEquals(1, recastCalls.get())
+
+        val thirdDone = CountDownLatch(1)
+        val thirdOutcome = AtomicReference<TriggerAction.Outcome?>()
+        TriggerAction.executeAsync(
+            trigger = Trigger.PANIC_KIT,
+            parameters = parameters(),
+            lock = {},
+            reset = { ResetResult.DebugBlocked("third") },
+            recast = {},
+            dispatcher = dispatcher,
+            flightGate = gate,
+            onComplete = {
+                thirdOutcome.set(it)
+                thirdDone.countDown()
+            },
+        )
+        assertTrue(thirdDone.await(2, TimeUnit.SECONDS))
+        assertEquals(2, dispatches.get())
+        assertFalse(thirdOutcome.get()?.duplicateRejected == true)
+        assertEquals(ResetResult.DebugBlocked("third"), thirdOutcome.get()?.resetResult)
+    }
+
+    @Test
+    fun `dispatch failure releases the single-flight gate and completes promptly`() {
+        val gate = TriggerFlightGate()
+        val handoff = CountDownLatch(1)
+        val done = CountDownLatch(1)
+        val errors = Collections.synchronizedList(mutableListOf<String>())
+        val outcomeRef = AtomicReference<TriggerAction.Outcome?>()
+
+        TriggerAction.executeAsync(
+            trigger = Trigger.PANIC_KIT,
+            parameters = parameters(),
+            lock = {},
+            reset = { ResetResult.Initiated("never") },
+            recast = {},
+            dispatcher = TriggerDispatcher { throw IllegalStateException("dispatch failed") },
+            flightGate = gate,
+            onError = { stage, _ -> errors += stage },
+            onHandoff = { handoff.countDown() },
+            onComplete = {
+                outcomeRef.set(it)
+                done.countDown()
+            },
+        )
+
+        assertTrue(handoff.await(1, TimeUnit.SECONDS))
+        assertTrue(done.await(1, TimeUnit.SECONDS))
+        assertNull(outcomeRef.get())
+        assertEquals(listOf("dispatch"), errors)
+        assertTrue(gate.tryAcquire())
+        gate.release()
     }
 }

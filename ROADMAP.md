@@ -33,9 +33,10 @@ and no tag, release, or release asset was changed by F16.
 NEW-03–NEW-08 regressions. The GitHub `v4.0.0` pre-release is marked **OUTDATED** (its binaries
 predate F1–F16). Fix batches **F17–F19** and the **F20 verification gate** must close before bumping
 to v4.0.1, signing, and publishing a refreshed pre-release. F17 (Debug Mode startup reconciliation,
-unlocked storage robustness, NEW-08 storage/test hardening) is complete (2026-12-29); F18–F19 and
-F20 remain pending. Stable promotion still requires project-owner approval and tester
-coverage/sign-off (D9/D14/OPEN-2).
+unlocked storage robustness, NEW-08 storage/test hardening) and F18 (NEW-02 local trigger process
+anchor, NEW-03 P2P local reset off-main, NEW-04 local dispatch single-flight) are complete
+(2026-12-29); F19 and F20 remain pending. Stable promotion still requires project-owner approval
+and tester coverage/sign-off (D9/D14/OPEN-2).
 
 ## Operating rules
 
@@ -802,7 +803,7 @@ stable; tester coverage/sign-off remains required (D9/D14/OPEN-2).
 
 ### F17 — Debug Mode startup reconciliation and unlocked storage robustness (NEW-01, NEW-07, NEW-08 storage/tests)
 
-**Status:** Complete (2026-12-29); F20 independent verification pending. F18–F19 and F20 remain
+**Status:** Complete (2026-12-29); F20 independent verification pending. F19 and F20 remain
 pending; `v4.0.0` remains a pre-release marked OUTDATED.
 
 - [x] Fix startup/unlock reconciliation between credential-protected state and the DPS mirror:
@@ -842,18 +843,40 @@ pending; `v4.0.0` remains a pre-release marked OUTDATED.
 
 ### F18 — Local trigger process anchoring, dispatcher single-flight, P2P local reset off-main (NEW-02, NEW-03, NEW-04)
 
-- [ ] Anchor the local-trigger destructive sequence to a foreground/process-important component
+**Status:** Complete (2026-12-29); F20 verification pending. F19 and F20 remain pending;
+`v4.0.0` remains a pre-release marked OUTDATED.
+
+- [x] Anchor the local-trigger destructive sequence to a foreground/process-important component
       (e.g. dedicated foreground service/action) instead of unanchored daemon threads; complete
       broadcast/USB `goAsync()` after handoff rather than after the whole multi-minute budget;
       Activity triggers start the anchor and finish; preserve gates, lock isolation, recast, and no
       P2P/remote object construction. Update tester gate for real lifecycle/ANR checks.
-- [ ] Enforce single-flight/coalescing at trigger dispatch so a second local trigger arriving while
+- [x] Enforce single-flight/coalescing at trigger dispatch so a second local trigger arriving while
       one is active is rejected/coalesced and completes promptly, instead of queueing a second wipe
       after the first finishes. Update README/ARCHITECTURE/TESTER_GUIDE and add queued-duplicate
       tests.
-- [ ] Move explicit P2P local reset (`P2PNetworkFragment`/`RemoteControlManager`) off the main
+- [x] Move explicit P2P local reset (`P2PNetworkFragment`/`RemoteControlManager`) off the main
       thread with lifecycle-safe callback/result handling; keep the UI confirmation and message
       behavior; add threading/seam tests.
+- Evidence (2026-12-29): dedicated non-exported direct-boot-aware `TriggerExecutionService`
+      (`specialUse` FGS type on API 34+, `startForeground` before task consumption, no P2P/remote
+      imports) with framework-free `TriggerTaskRegistry`/`AnchoredTriggerDispatcher`/
+      `TriggerServiceRunner` and single background fallback only if the foreground launch is
+      refused; `TriggerAction.executeAsync` adds `onHandoff` (receivers/USB/JobService complete
+      `goAsync()`/`jobFinished` promptly at handoff) and process-wide `TriggerFlightGate`
+      (duplicate local triggers rejected immediately with `Outcome.duplicateRejected` and no queued
+      second lock/reset/recast); Activity triggers start the anchor then finish. Explicit P2P local
+      reset runs off-main via `P2PLocalResetRunner` (`lifecycleScope`/IO) with main-thread delivery
+      only when the fragment is added and has a view; confirmation/messages unchanged. New tests:
+      `TriggerExecutionAnchorTest` (6: single handoff/order, fallback once, failure propagation,
+      service runner once/sequential idle, static anchor/lifecycle guard),
+      `P2PLocalResetRunnerTest` (3: IO execute + main delivery, detached-host suppression, static
+      guard), `TriggerActionTest` +4 (handoff prompt, ignored trigger handoff, duplicate rejection
+      while first blocked on latch, dispatch failure gate release), `ForegroundSubsystemsTest` +1
+      (trigger FGS mask). 470 JVM tests total (52 suites), `assembleDebug`, unsigned
+      `assembleRelease`, and 94 web tests passed locally; generated assets inspected and restored.
+      Non-destructive only; real lifecycle/ANR/cached-process checks added to `TESTER_GUIDE.md`
+      (D9/D14/OPEN-2). Commit/CI evidence recorded in `REVIEWS.md`/`VERIFICATION.md`.
 
 ### F19 — Timeout outcome honesty, outbox chain blocking, remaining UI/test closure (NEW-05, NEW-06, NEW-08 remaining)
 

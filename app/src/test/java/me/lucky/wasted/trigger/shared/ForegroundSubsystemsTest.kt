@@ -67,4 +67,15 @@ class ForegroundSubsystemsTest {
         assertEquals(connectedDevice or specialUse, ForegroundTypes.runtimeMask(34, true, true))
         assertEquals(0, ForegroundTypes.runtimeMask(34, false, false))
     }
+
+    @Test
+    fun `trigger anchor uses specialUse only on api 34+`() {
+        val specialUse = ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+
+        assertEquals(0, ForegroundTypes.triggerMask(24))
+        assertEquals(0, ForegroundTypes.triggerMask(29))
+        assertEquals(0, ForegroundTypes.triggerMask(33))
+        assertEquals(specialUse, ForegroundTypes.triggerMask(34))
+        assertEquals(specialUse, ForegroundTypes.triggerMask(36))
+    }
 }

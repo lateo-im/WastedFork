@@ -177,6 +177,21 @@ device, emulator, ADB, or destructive operation used. Commands were run from the
 | GitHub Actions wrapper validation on commit `2c9f19c` ([run `52545082163`](https://github.com/lateo-im/WastedFork/actions/runs/52545082163)) | **PASS** | Gradle wrapper validation succeeded. |
 | On-device checks | **NOT RUN** | Prohibited during implementation; F17 direct-boot unlock Debug Mode checks remain approved tester gates (`TESTER_GUIDE.md`, D9/D14/OPEN-2). |
 
+## 3.8 Post-review F18 local verification (2026-12-29)
+
+Equipped local environment: portable JDK 17, Android SDK platform 36, Node 24, pnpm 12.18.0; no
+device, emulator, ADB, or destructive operation used. Commands were run from the repository root
+(web tests from `web/`).
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| `.\gradlew.bat testDebugUnitTest --no-daemon --console=plain` | **PASS** | 470 tests, 0 failures/errors/skips (52 suites), including new `TriggerExecutionAnchorTest` (6), `P2PLocalResetRunnerTest` (3), `TriggerActionTest` (+4 handoff/duplicate/dispatch-failure cases), and `ForegroundSubsystemsTest` (+1 trigger foreground mask); existing F1–F17 and all orchestration/trigger/P2P/remote/provisioning/manual-wipe tests remained green. |
+| `.\gradlew.bat assembleDebug --no-daemon --console=plain` | **PASS** | Debug APK assembled; generated assets inspected and restored because they were incidental line-ending/hash churn only. |
+| `.\gradlew.bat assembleRelease --no-daemon --console=plain` | **PASS** | Unsigned release APK assembled for verification only (not published). |
+| `node --test tests/*.test.js` (`web/`) | **PASS** | 94 tests, 94 passed, 0 failed, 0 skipped. |
+| GitHub Actions | Pending push | Android CI and wrapper validation run IDs are recorded in `ROADMAP.md`/`REVIEWS.md` after the F18 commit is pushed. |
+| On-device checks | **NOT RUN** | Prohibited during implementation; F18 real lifecycle/ANR/cached-process and duplicate-trigger checks remain in the approved tester matrix (`TESTER_GUIDE.md`, D9/D14/OPEN-2). |
+
 ## 4. Required test coverage by milestone
 
 Use pure JVM JUnit tests with fakes; existing helpers (`InMemorySharedPreferences`,
@@ -322,6 +337,16 @@ dispositions. Required non-destructive JVM coverage includes:
   for non-Debug reads with Debug Mode fail-closed and controlled trigger parameters; mirror-only
   and marker-only rollback; non-Debug mirror write failure verification/visibility; Recast text
   write coalescing without weakening synchronous DPS write-through freshness.
+- F18: foreground-service trigger anchor seam (`TriggerExecutionAnchorTest`: task registered before
+  launch, single consumption, fallback once on launch failure, failure propagation, sequential
+  runner/idle, static anchor/lifecycle/foreground declarations); `TriggerActionTest`: handoff
+  completes before action end, ignored trigger handoff, second async trigger while first is
+  blocked on a latch is rejected at dispatch with prompt `onHandoff`/`onComplete` and no second
+  lock/reset/recast, dispatch failure releases the single-flight gate; `P2PLocalResetRunnerTest`:
+  P2P local reset executes off main, delivers on the caller/main dispatcher, suppresses delivery
+  when the fragment host is detached, static guard; `ForegroundSubsystemsTest`: trigger foreground
+  type mask (specialUse on API 34+). Real receiver/Activity lifecycle, cached/frozen process, ANR
+  and duplicate-trigger checks remain tester gates (`TESTER_GUIDE.md`, D9/D14/OPEN-2).
 
 ## 5. Milestone completion checklist
 

@@ -4,13 +4,14 @@ Public-safe tracking register for code review findings. It records confirmed tri
 severity, area, owner dispositions, and the fix batch owned by [`ROADMAP.md`](../../ROADMAP.md).
 Owner decisions are canonical in [`DECISIONS.md`](DECISIONS.md) (D10–D14, 2026-12-29).
 
-**Pre-stable gate (2026-12-29, updated after review-2 F17):** **NO-GO for freezing v4.0.1.**
+**Pre-stable gate (2026-12-29, updated after review-2 F18):** **NO-GO for freezing v4.0.1.**
 Batches F1–F16 from review-1 are complete and verified, but the second independent delta review
 (`evidence/review-2.md`, local and gitignored) found two High blockers (NEW-01, NEW-02) and other
-regressions in the F1–F16 delta. F17 (NEW-01, NEW-07, NEW-08 storage/tests) is complete
-(2026-12-29, F20 verification pending); F18–F19 and the F20 verification gate must close before a
-refreshed `v4.0.1` pre-release. The GitHub `v4.0.0` pre-release is marked **OUTDATED**. Stable
-promotion remains gated by project-owner approval and tester coverage/sign-off (D9/D14/OPEN-2).
+regressions in the F1–F16 delta. F17 (NEW-01, NEW-07, NEW-08 storage/tests) and F18 (NEW-02,
+NEW-03, NEW-04) are complete (2026-12-29, F20 verification pending); F19 and the F20 verification
+gate must close before a refreshed `v4.0.1` pre-release. The GitHub `v4.0.0` pre-release is marked
+**OUTDATED**. Stable promotion remains gated by project-owner approval and tester coverage/sign-off
+(D9/D14/OPEN-2).
 
 ## Scope and method
 
@@ -58,17 +59,18 @@ promotion remains gated by project-owner approval and tester coverage/sign-off (
 | ID | Severity | Area | Status | Public-safe summary | Batch |
 | --- | --- | --- | --- | --- | --- |
 | NEW-01 | High | Debug Mode / direct boot / startup reconciliation | Fixed in F17; F20 verification pending | Startup/unlock reconciliation now uses one explicit authority: a valid explicit direct-boot DPS Debug Mode value (on/off) wins over a valid credential value, while corrupt, initialized-empty, wrong-type, or unreadable state stays fail-closed ON and is never overwritten with false. Failed outcomes are returned/logged and surfaced to UI. Covered by `UnlockReconciliationTest`/`RobustPreferencesTest`. | F17 |
-| NEW-02 | High | Local triggers / async lifecycle | Open; blocker | Asynchronous local-trigger wipe lacks a process lifecycle anchor: broadcast completion is held for the whole sequence and Activity triggers can leave work on an unanchored daemon thread. Details withheld until fixed. | F18 |
-| NEW-03 | Medium | P2P local reset / UI thread | Open | Explicit local reset from the P2P screen runs synchronously on the main thread. | F18 |
-| NEW-04 | Medium | Local trigger dispatcher / single-flight | Open | Single-thread background dispatcher queues duplicate triggers so the second can bypass single-flight after the first finishes. | F18 |
+| NEW-02 | High | Local triggers / async lifecycle | Fixed in F18; F20 verification pending | Local-trigger wipe is anchored to the dedicated foreground `TriggerExecutionService` (startForeground before task, no P2P/remote dependency); receivers/USB/JobService complete `goAsync()`/`jobFinished` at handoff, Activity triggers start the anchor and finish, and platform-refused foreground launches fall back once to the background dispatcher. Covered by `TriggerExecutionAnchorTest`/`TriggerActionTest`; device lifecycle/ANR checks are a tester gate. | F18 |
+| NEW-03 | Medium | P2P local reset / UI thread | Fixed in F18; F20 verification pending | Explicit local reset from the P2P screen runs off the main thread via `P2PLocalResetRunner`/`lifecycleScope`+IO; result delivery and message update occur on the main thread only while the fragment is added and has a view, preserving the confirmation dialog/messages. Covered by `P2PLocalResetRunnerTest`. | F18 |
+| NEW-04 | Medium | Local trigger dispatcher / single-flight | Fixed in F18; F20 verification pending | Process-wide `TriggerFlightGate` rejects/coalesces duplicate local triggers at dispatch: a second trigger while one is active completes `onHandoff`/`onComplete` immediately with `duplicateRejected`, queues no second lock/reset/recast sequence, and never bypasses single-flight after the first finishes. Covered by `TriggerActionTest` queued-duplicate tests. | F18 |
 | NEW-05 | Low | Remote outbox ordering | Open | Outbox transition chain is not stopped for a command after Drop or exhausted attempts, allowing later notifications out of order (server notification only; never retries the wipe). | F19 |
 | NEW-06 | Low | Outcome honesty after timeout | Open | TIMED_OUT followed by Debug Mode ON can still produce wording claiming no destructive work was executed; P2P ACK mapping ignores timeout attempts. | F19 |
 | NEW-07 | Low | Unlocked storage read robustness | Fixed in F17; F20 verification pending | Unlocked non-Debug reads fall back to the fresh DPS mirror when the credential store throws; Debug Mode remains fail-closed ON; credential-open failures are handled without crashing startup; trigger parameter read failures become controlled fail-closed parameters routed through the Debug Mode gate. Covered by `RobustPreferencesTest`. | F17 |
 | NEW-08 | Info/Low | Storage performance, Tile lifecycle, tests | Partially fixed (F17 storage/tests); remaining UI/work in F19 | F17 adds mirror-only/marker-only rollback tests, verifies/surfaces non-Debug mirror write failures, and debounces/flushed Recast text writes without weakening synchronous write-through freshness. Tile refresh cancellation and remaining closure stay in F19. | F17, F19 |
 
-**Review-2 fix gate:** F17–F19 must be completed and verified, then the F20 focused verification
-review must confirm NEW-01–NEW-08 closed (or explicitly accepted by the owner) before version bump,
-signing, and the refreshed `v4.0.1` pre-release. Tester/device gates remain per `TESTER_GUIDE.md`.
+**Review-2 fix gate:** F17–F19 must be completed and verified (F17–F18 complete 2026-12-29; F19
+pending), then the F20 focused verification review must confirm NEW-01–NEW-08 closed (or explicitly
+accepted by the owner) before version bump, signing, and the refreshed `v4.0.1` pre-release.
+Tester/device gates remain per `TESTER_GUIDE.md`.
 
 ## Findings
 
@@ -389,3 +391,36 @@ release asset changed.
   [Android CI run 52545082351](https://github.com/lateo-im/WastedFork/actions/runs/52545082351) and
   [wrapper validation run 52545082163](https://github.com/lateo-im/WastedFork/actions/runs/52545082163)
   succeeded.
+
+### F18 (2026-12-29)
+
+- **NEW-02:** dedicated non-exported, direct-boot-aware `TriggerExecutionService` (`specialUse`
+  foreground type on API 34+, no P2P/remote imports) calls `startForeground` at the start of
+  `onStartCommand` before consuming a single prepared task registered by
+  `AnchoredTriggerDispatcher`/`TriggerTaskRegistry`; `TriggerServiceRunner` executes it on the
+  service worker and stops the service when idle. `TriggerAction.executeAsync` separates
+  `onHandoff` (receivers/USB/`LockJobService` complete `goAsync()`/`jobFinished` promptly after the
+  handoff) from `onComplete`; Activity triggers start the anchor and finish. If the platform
+  refuses the foreground launch, the task is removed from the registry and handed once to
+  `BackgroundTriggerDispatcher` as best-effort fallback. Gates, lock isolation, recast, and no
+  P2P/remote object construction are preserved. `TriggerExecutionAnchorTest` (6) covers single
+  handoff/order, fallback once, failure propagation, sequential runner/idle, and static
+  anchor/lifecycle guards; `ForegroundSubsystemsTest` (+1) covers the trigger foreground mask.
+- **NEW-03:** `P2PNetworkFragment`'s explicit local Reset action uses the JVM-testable
+  `P2PLocalResetRunner` to run `RemoteControlManager.executeLocalReset()` on `Dispatchers.IO` from
+  `viewLifecycleOwner.lifecycleScope`, delivers the result on the main thread, and shows the
+  existing message only if the fragment is still added and has a view; confirmation dialog and
+  messages are unchanged. `P2PLocalResetRunnerTest` (3) covers off-main execution, main delivery,
+  detached-host suppression, and a static guard.
+- **NEW-04:** process-wide `TriggerFlightGate` is acquired at dispatch in
+  `TriggerAction.executeAsync`; a second local trigger while one is active is rejected/coalesced
+  immediately with `Outcome.duplicateRejected` and `onHandoff`/`onComplete` promptly, never queued
+  on the dispatcher, and never runs a second lock/reset/recast after the first finishes. The
+  process-wide `ResetExecutor` lock remains for all paths. `TriggerActionTest` (+4) covers prompt
+  handoff before action completion, ignored-trigger handoff, duplicate rejection with the first
+  action blocked on a latch, and dispatch-failure gate release.
+- **Gates:** local `testDebugUnitTest` 470/470 (52 suites), `assembleDebug`, unsigned
+  `assembleRelease`, web tests 94/94; generated assets inspected and restored. Non-destructive
+  only; real receiver/Activity lifecycle, cached/frozen process, ANR and duplicate-trigger checks
+  are recorded in `TESTER_GUIDE.md` (D9/D14/OPEN-2). Commit/CI evidence is recorded in
+  `ROADMAP.md`/`VERIFICATION.md`; final CI run IDs are added after the push.

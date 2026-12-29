@@ -10,6 +10,39 @@ verification gate. The published `v4.0.0` pre-release is marked **OUTDATED** (it
 F1–F16) and must not be used for testing; a refreshed `v4.0.1` pre-release will follow after F20.
 Details: [`docs/orchestrator/REVIEWS.md`](docs/orchestrator/REVIEWS.md) and `ROADMAP.md`.
 
+## Unreleased — review-2 fix batch F18 (December 29, 2026)
+
+No app version, package, dependency, build-stack, or release artifact change; `v4.0.0` remains a
+pre-release marked **OUTDATED**. F18 addresses review-2 findings NEW-02 (local trigger process
+anchor), NEW-03 (P2P local reset off-main), and NEW-04 (local dispatch single-flight); F19 and the
+F20 verification gate remain pending.
+
+- **Local trigger process anchor (NEW-02):** added dedicated, non-exported, direct-boot-aware
+  `TriggerExecutionService` (`specialUse` foreground type on API 34+) that calls `startForeground`
+  before consuming a single prepared trigger task on its worker thread. It has no P2P/remote/UI
+  dependency. `AnchoredTriggerDispatcher`/`TriggerTaskRegistry`/`TriggerServiceRunner` provide the
+  framework-free handoff seam and a one-time background fallback only when the platform refuses
+  the foreground launch. Receivers/USB and `LockJobService` complete `goAsync()`/`jobFinished`
+  through `TriggerAction`'s new `onHandoff` callback right after handoff instead of after the
+  multi-minute budget; Activity triggers start the anchor and finish. Gates, lock isolation,
+  recast, and no P2P/remote object construction are preserved.
+- **Local dispatch single-flight (NEW-04):** `TriggerFlightGate` is acquired at dispatch in
+  `TriggerAction.executeAsync`; a second local trigger while one is active is rejected/coalesced
+  immediately (`Outcome.duplicateRejected`, `onHandoff`/`onComplete` promptly) and never queued
+  behind the first one, so no second lock/reset/recast sequence runs after the first completes.
+  The process-wide `ResetExecutor` lock is unchanged for non-local paths.
+- **P2P local reset off-main (NEW-03):** the explicit local Reset action in `P2PNetworkFragment`
+  runs `RemoteControlManager.executeLocalReset()` off the main thread through the JVM-testable
+  `P2PLocalResetRunner` (`lifecycleScope`/`Dispatchers.IO`), delivers the result on the main
+  thread, and shows the existing message only while the fragment is still added and has a view;
+  the confirmation dialog and messages are unchanged.
+- **Verification:** 470 non-destructive JVM unit tests (52 suites; 0 failures/errors/skips), 94 web
+  tests, `assembleDebug`, and unsigned `assembleRelease` passed locally; generated assets inspected
+  and restored. New coverage: `TriggerExecutionAnchorTest` (6), `P2PLocalResetRunnerTest` (3),
+  `TriggerActionTest` (+4 handoff/duplicate/dispatch-failure cases), `ForegroundSubsystemsTest`
+  (+1 trigger foreground mask). Device lifecycle/ANR/cached-process checks remain approved tester
+  gates (D9/D14/OPEN-2).
+
 ## Unreleased — review-2 fix batch F17 (December 29, 2026)
 
 No app version, package, dependency, build-stack, or release artifact change; `v4.0.0` remains a

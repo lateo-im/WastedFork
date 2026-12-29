@@ -60,7 +60,11 @@ class WipeStatusRefreshTest {
             val snapshot = runBlocking { refresh.load() }
 
             assertNotSame(callerThread, evaluateThread)
-            assertEquals("status-io", evaluateThread!!.name)
+            val evaluateName = evaluateThread!!.name
+            assertTrue(
+                "expected evaluation on status-io thread, got $evaluateName",
+                evaluateName.startsWith("status-io"),
+            )
             assertEquals(1, factoryCalls)
             assertEquals(1, doBackend.readinessCalls)
             assertEquals(1, shizuku.readinessCalls)

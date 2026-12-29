@@ -22,6 +22,7 @@ import me.lucky.wasted.trigger.shared.ForegroundRequirement
 import me.lucky.wasted.trigger.shared.ForegroundService
 import me.lucky.wasted.trigger.shared.RestartReceiver
 import me.lucky.wasted.trigger.shared.TriggerAction
+import me.lucky.wasted.trigger.shared.TriggerExecutionService
 import me.lucky.wasted.trigger.shortcut.ShortcutActivity
 import me.lucky.wasted.trigger.shortcut.ShortcutManager
 import me.lucky.wasted.trigger.tile.TileService
@@ -142,6 +143,8 @@ class Utils(private val ctx: Context) {
         )
 
     fun fire(trigger: Trigger, safe: Boolean = true, onComplete: () -> Unit = {}) {
+        val appCtx = ctx.applicationContext ?: ctx
+        val triggerUtils = if (appCtx === ctx) this else Utils(appCtx)
         val parameters = TriggerAction.parametersFromPreferences(
             preferences = { prefs },
             trigger = trigger,
@@ -157,14 +160,23 @@ class Utils(private val ctx: Context) {
         TriggerAction.executeAsync(
             trigger = trigger,
             parameters = parameters,
-            lock = { DeviceAdminManager(ctx).lockNow() },
-            reset = { ResetExecutor.create(ctx).execute() },
-            recast = { recast() },
+            lock = { DeviceAdminManager(appCtx).lockNow() },
+            reset = { ResetExecutor.create(appCtx).execute() },
+            recast = { triggerUtils.recast() },
+            dispatcher = TriggerExecutionService.dispatcher(appCtx),
             onResetResult = { result -> logResetResult(trigger, result) },
             onError = { stage, exc ->
                 Log.e(TAG, "Trigger action failed at $stage: ${exc.javaClass.simpleName}")
             },
-            onComplete = { onComplete() },
+            onHandoff = onComplete,
+            onComplete = { outcome ->
+                if (outcome?.duplicateRejected == true) {
+                    Log.w(
+                        TAG,
+                        "Local trigger $trigger dropped: another trigger action is in progress",
+                    )
+                }
+            },
         )
     }
 

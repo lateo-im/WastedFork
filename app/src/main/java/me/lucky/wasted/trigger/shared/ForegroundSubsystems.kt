@@ -51,4 +51,12 @@ object ForegroundTypes {
         }
         return 0
     }
+
+    /** Runtime mask for the dedicated local-trigger execution anchor (F18/NEW-02). */
+    fun triggerMask(sdk: Int): Int =
+        if (sdk >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+        } else {
+            0
+        }
 }

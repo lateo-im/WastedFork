@@ -30,7 +30,9 @@ privilege path.
   **NO-GO** for freezing v4.0.1: High blockers NEW-01/NEW-02 and regressions NEW-03–NEW-08 require
   fix batches F17–F19 and the F20 verification gate (see `ROADMAP.md` / `REVIEWS.md`). F17
   (Debug Mode startup/unlock reconciliation, NEW-07 unlocked storage robustness, NEW-08 storage/test
-  part) is complete (2026-12-29); F18–F19 and the F20 verification gate remain pending. The GitHub
+  part) and F18 (NEW-02 foreground-service trigger anchor, NEW-03 P2P local reset off-main, NEW-04
+  local dispatch single-flight) are complete (2026-12-29); F19 and the F20 verification gate remain
+  pending. The GitHub
   `v4.0.0` pre-release is marked **OUTDATED** (binaries predate F1–F16); do not use it for testing
   or installation. Do not bump/sign/publish v4.0.1 or promote stable until F20 and owner/tester
   sign-off (D9/D14/OPEN-2).

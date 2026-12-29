@@ -10,7 +10,7 @@
 | Database / SQL release | `3.0.0`, schema version `1`; no migrations, no update bundle, no dashboard redeploy |
 | Package / SDK | `me.lucky.wasted`; minSdk 24, compile/target SDK 36 |
 | License | GPL-3.0 |
-| Status | **OUTDATED pre-release (marked 2026-12-29). Do not use v4.0.0 APKs for testing/installation. Review-2 returned NO-GO for freezing v4.0.1; fix batches F17–F19 and F20 verification gate pending** |
+| Status | **OUTDATED pre-release (marked 2026-12-29). Do not use v4.0.0 APKs for testing/installation. Review-2 returned NO-GO for freezing v4.0.1; F17–F18 complete, fix batch F19 and F20 verification gate pending** |
 | Tag / commit | `v4.0.0` → `61c8f51cd7abbd38fcbf0a30e4b1c8f086080f89` |
 | Signed APK SHA-256 | `73b026afdef31827fc45403a18cd022b025d0b218a369d3e39af9ac03270f777` (20,748,416 bytes) |
 | Signer certificate SHA-256 | `ed9953edf912c616b4acdc4d12ee873522cc0aa202b6c6da250aa50d2e3caca5` |
@@ -21,7 +21,7 @@
 > the second independent delta review returned **NO-GO** for freezing v4.0.1 (see `REVIEWS.md` and
 > `ROADMAP.md` F17–F20). The GitHub release page is marked OUTDATED; do not use those binaries for
 > testing or installation. This runbook will be updated for the refreshed `v4.0.1` pre-release
-> after F17–F19 and the F20 verification gate.
+> after F19 and the F20 verification gate (F17–F18 are complete).
 
 4.0.0 is a major bump because wipe orchestration, P2P reset handling, remote `force_reset`
 semantics, and Debug Mode defaults (release builds start armed) are behavior changes; see the README

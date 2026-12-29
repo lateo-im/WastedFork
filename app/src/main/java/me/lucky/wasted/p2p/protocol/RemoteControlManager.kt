@@ -79,6 +79,9 @@ class RemoteControlManager(
 
     /**
      * Execute local reset for this device (manual local action or paired P2P command).
+     *
+     * Blocking; UI callers must run it off the main thread (the P2P screen uses
+     * `P2PLocalResetRunner` with lifecycle-aware main-thread delivery).
      */
     fun executeLocalReset(): P2PResetCommandHandler.ExecutionResult {
         Log.d(TAG, "Local action requested")
