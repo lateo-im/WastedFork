@@ -81,17 +81,19 @@ instructions; resolve them explicitly with the project owner.
   after the local attempt.
 
 ### D7 — Remote force reset idempotence and server notification (Milestone D)
-- Status: accepted.
-- Once a `force_reset` row exists locally, the local encrypted journal is authoritative. Debug Mode
-  is checked first; an attempt marker (`executing`) is persisted synchronously **before** calling
-  reset (if marker persistence fails, no reset call). Then reset runs once without requiring any
-  server transition.
+- Status: accepted (normal-mode exactly-once); direct-boot exception superseded by D13.
+- In normal credential-protected mode, once a `force_reset` row exists locally, the local
+  encrypted journal is authoritative. Debug Mode is checked first; an attempt marker (`executing`)
+  is persisted synchronously **before** calling reset (if marker persistence fails, no reset call).
+  Then reset runs once without requiring any server transition.
 - Server transitions/events (including `reset_initiated`) and ACK-like notifications are
   best-effort; their failure never blocks the wipe, marks the local command failed/pending, or
   causes retry.
-- A terminal non-retryable local state is persisted after the attempt. Startup recovery treats any
-  interrupted `executing` force-reset row as consumed/failed and never re-executes it. Redelivered
-  command IDs are ignored; no automatic resume. Direct boot keeps `bootPolicy.debugMode`.
+- A terminal non-retryable local state is persisted after the attempt. In normal mode, startup
+  recovery treats any interrupted `executing` force-reset row as consumed/failed and never
+  re-executes it. Redelivered command IDs are ignored; no automatic resume.
+- Direct boot keeps `bootPolicy.debugMode` as its fail-closed gate, but its command journal is
+  process-local/in-memory: see D13 for the accepted at-least-once re-execution limitation.
 - No remote server schema or migration changes are part of this work.
 
 ### D8 — Repository and documentation authority
@@ -110,10 +112,97 @@ instructions; resolve them explicitly with the project owner.
   operations during implementation. Destructive on-device validation is a separate future gate
   requiring explicit approval and sacrificial hardware.
 
+### D10 — Threat model, best-effort erasure priority, and direct-boot freshness (post-review, 2026-12-29)
+- Status: accepted (owner decision after review-1 triage; resolves choice 1 and LOW-01 disposition).
+- The primary goal is best-effort erasure of user data on a recognized trigger, using every
+  applicable backend. The primary adversary is someone who wants to read or retain user data, not
+  someone who tries to sabotage trigger configuration or extract the local trigger secret.
+- Trigger configuration and the trigger secret in the device-protected preference mirror are not
+  treated as confidential against device/forensic compromise (LOW-01 accepted risk, documented).
+  No mandatory dependency on protected/encrypted pre-unlock storage is added: an unreadable
+  protected store could block triggers or the gate exactly when an emergency wipe is needed. A
+  protected authoritative direct-boot store remains a future hardening candidate only, requiring
+  validation with testers on varied hardware before adoption.
+- To keep direct-boot triggers reliable and to fix CRIT-01, the device-protected plaintext mirror
+  is the pre-unlock configuration store and must be kept fresh by synchronous write-through on
+  every relevant write from every writer (`enabled`, `triggers`, `wipe_data`, `debug_mode`,
+  recast settings, secret). Reliance on a one-time copy or per-instance listeners is removed.
+  Direct-boot paths read this fresh mirror. Debug Mode ON or corrupt/unreadable still fails closed
+  per D3 and requirement 6.
+- The threat model and best-effort erasure priority must be documented in README, ARCHITECTURE,
+  and tester guidance.
+
+### D11 — Debug Mode policy unchanged (post-review, 2026-12-29)
+- Status: accepted (owner decision; preserves D3 and requirement 6).
+- Debug Mode is an upstream Wasted feature retained as the single global suppression gate. Current
+  behavior stays: ON or corrupt/unreadable means zero destructive calls (re-read at boundaries);
+  unset defaults to debug builds ON (wipe blocked) and release builds OFF; an explicit stored value
+  always wins; enabling Remote Management locally still forces Debug Mode ON.
+- Documentation must clearly distinguish the debug build (`debuggable`, default Debug Mode ON for
+  safe trigger testing) from Debug Mode (runtime safety/test switch present in all builds; release
+  default OFF). Testers use the debug build with Debug Mode ON; explicit ON remains a supported
+  runtime switch, including remote `debug_mode_on`/`debug_mode_off`.
+- Fail-closed store handling must continue to treat corrupt/unreadable state as ON, including
+  wrong-type and initialized-but-lost detection in the review follow-up; a fresh release install
+  still defaults OFF.
+
+### D12 — Device Owner setup legacy helpers retained as documented optional exception (post-review, 2026-12-29)
+- Status: accepted (owner decision; resolves MED-05 disposition).
+- The legacy upstream P2P-screen Device Owner setup helpers (`Remove Profile` via Shizuku
+  `pm remove-user`; `Disable Account Packages` via Shizuku `pm disable-user`) are retained as
+  optional, explicit, setup-only actions. They are never invoked automatically by
+  `DeviceOwnerProvisioner`, triggers, P2P reset, or remote commands; each requires explicit user
+  confirmation.
+- The new `DeviceOwnerProvisioner` (Milestone B, Déchaîner-inspired concepts, no code copying)
+  remains unchanged and does not delete accounts, managed profiles, or packages. Android still
+  requires those prerequisites to be resolved before Device Owner can be set; whether the user
+  resolves them manually or with an assisted helper does not change the provisioning concept.
+- Documentation must describe the exception precisely and give equivalent step-by-step manual
+  Android Settings instructions; document destructive effects and warnings (work-profile data
+  loss, package disabling and reboot) and keep the provisioner and trigger paths free of cleanup
+  calls.
+- Future enhancement candidate (not required for current scope or pre-stable promotion): optional
+  guided or automated prerequisite handling in the explicit setup flow; evaluate reference designs
+  without copying code. Déchaîner's audited provisioning flow does not automate account/profile
+  removal.
+
+### D13 — Direct-boot remote journal at-least-once limitation accepted (post-review, 2026-12-29)
+- Status: accepted (owner decision; supersedes D7 direct-boot exactly-once expectation and
+  disposes of HIGH-02).
+- In normal credential-protected mode, the local encrypted journal remains authoritative and the
+  `force_reset` marker/terminal/redelivery behavior in D7 stays exactly-once.
+- In direct boot, `DirectBootCommandDao` remains process-local/in-memory (Room/SQLCipher requires
+  credential storage unavailable before first unlock). If the process dies, the device reboots,
+  a new engine starts, or the server redelivers while transitions are unrecorded, the same
+  `force_reset` may be executed again until the server marks it terminal/expired. This
+  at-least-once direct-boot limitation is accepted for the emergency-erasure use case: repeated
+  best-effort wipe is preferable to a missed wipe and is not a bootloop. No durable direct-boot
+  journal is required now; a durable DPS tombstone/journal remains a future hardening candidate.
+- Document the limitation in README, ARCHITECTURE, and release/tester docs; keep normal-mode
+  idempotence tests and ensure docs do not promise direct-boot exactly-once.
+
+### D14 — Trigger execution, timeout policy, and tester validation program (post-review, 2026-12-29)
+- Status: accepted (owner decisions on choices 3, 4, and 5).
+- Local trigger wipe execution moves off the caller/main thread (preserving lock isolation,
+  recast, and no P2P/remote construction). Each backend attempt gets a timeout/watchdog and the
+  best-effort sequence an overall budget; a hung backend must not block later applicable backends.
+  A stronger full-reset call that completes later is fine and may still reset the device; timeouts
+  are not reported as accepted/confirmed, and duplicate overlapping destructive calls are avoided.
+  Process-per-backend isolation (former option C) is not adopted now; revisit only if device
+  testing shows process-level hangs or resource leaks.
+- Tester validation program: non-destructive checks on non-sacrificial hardware use the debug build
+  with Debug Mode ON (never disable it); destructive checks require sacrificial hardware, explicit
+  consent, no personal data/accounts/SIM, and follow the tester guide. Reports use the repository
+  template and redact secrets/personal data. The call for testers is active; stable promotion waits
+  for the review fix batches and the owner's agreed coverage/sign-off. Guides:
+  `TESTER_GUIDE.md`, `TESTER_REPORT_TEMPLATE.md`.
+
 ## Open questions
 
-No open product questions remain. See `Resolved questions log` for the Debug Mode default and
-on-device testing decisions; on-device destructive validation remains deferred to testers per D9.
+No open product questions remain after the post-review owner decisions (2026-12-29). See
+`Resolved questions log` for the Debug Mode defaults, on-device testing program, and review-1
+dispositions (D10–D14). On-device destructive validation remains restricted to approved tester
+hardware per D9/D14.
 
 ## Resolved questions log
 
@@ -129,6 +218,17 @@ on-device testing decisions; on-device destructive validation remains deferred t
   Existing behavior where enabling Remote Management forces Debug Mode ON stays unchanged. Owner
   decision: project owner; implemented via `DebugModePolicy` + `Preferences` + `RemoteBootPolicy`
   with JVM tests.
-- **OPEN-2 — On-device destructive validation (resolved/deferred 2026-12-28):** the project owner
-  decided device tests will be performed by testers when testers exist and choose to run them. No
-  destructive on-device validation is required for Milestones A–D; keep tests non-destructive.
+- **OPEN-2 — On-device destructive validation (resolved/deferred 2026-12-28; tester program
+  documented 2026-12-29):** the project owner decided device tests will be performed by testers
+  when testers exist and choose to run them. No destructive on-device validation is required for
+  Milestones A–D; keep implementation tests non-destructive. The active call for testers is split
+  into safe non-destructive debug-build checks on everyday hardware and destructive checks on
+  sacrificial hardware only; see `TESTER_GUIDE.md`, `TESTER_REPORT_TEMPLATE.md`, and D14. Stable
+  promotion waits for owner-approved tester coverage/sign-off.
+- **Post-review owner decisions (resolved 2026-12-29):** D10 threat model/best-effort priority and
+  direct-boot freshness (write-through DPS mirror; protected storage deferred; LOW-01 accepted
+  risk); D11 Debug Mode/D3/requirement 6 unchanged and documented; D12 legacy Device Owner setup
+  helpers retained and documented as optional setup-only exception (Déchaîner-style provisioner
+  unchanged; future guided automation candidate); D13 direct-boot remote journal at-least-once
+  limitation accepted and documented; D14 background/timeout policy (option A) and structured
+  tester program. Public-safe register: `REVIEWS.md`.

@@ -4,7 +4,7 @@
 [![Latest release](https://img.shields.io/github/v/release/lateo-im/WastedFork?include_prereleases&label=release)](https://github.com/lateo-im/WastedFork/releases)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
 
-**Quick links:** [Releases](https://github.com/lateo-im/WastedFork/releases) · [CI workflow](https://github.com/lateo-im/WastedFork/actions/workflows/android.yml) · [Roadmap](ROADMAP.md) · [Orchestrator docs](docs/orchestrator/README.md) · [Changelog](CHANGELOG.md) · [Contributing](#contributing) · [Donate](#supporting-the-project-optional)
+**Quick links:** [Releases](https://github.com/lateo-im/WastedFork/releases) · [CI workflow](https://github.com/lateo-im/WastedFork/actions/workflows/android.yml) · [Roadmap](ROADMAP.md) · [Orchestrator docs](docs/orchestrator/README.md) · [Tester guide](docs/orchestrator/TESTER_GUIDE.md) · [Changelog](CHANGELOG.md) · [Contributing](#contributing) · [Donate](#supporting-the-project-optional)
 
 WastedFork is a fork of [Wasted (Modded)](https://github.com/anonfaded/Wasted) v3.0.0, itself a modded version of the original [Wasted](https://github.com/x13a/Wasted) by [@x13a](https://github.com/x13a). It keeps Wasted's emergency lock-and-wipe features and turns the wipe path into an independent, fallback-safe emergency orchestrator.
 
@@ -19,6 +19,7 @@ In an emergency, the worst failure is not an overly aggressive wipe — it is a 
 1. **Maximize erasure on a recognized trigger.** Attempt every applicable path, with full factory reset first.
 2. **Never let one path block another.** Unsupported, failing, throwing, or slow backends are isolated; the remaining applicable backends still run.
 3. **Keep triggers independent.** Local triggers never depend on P2P, remote networking, or UI; recognized P2P and remote commands do not wait for local confirmation or a server round-trip. Debug Mode remains the single global fail-closed safety gate.
+4. **Best-effort erasure over configuration secrecy.** The threat model prioritizes destroying user data on a recognized trigger over keeping trigger configuration/secret confidential against device compromise. Pre-unlock settings live in a reliably readable device-protected mirror kept fresh on every write; no protected-storage dependency may block triggers or the wipe path (D10). Debug Mode remains the only global suppression gate (requirement 6/D3/D11).
 
 ## What changed from the upstream project, and why
 
@@ -27,14 +28,38 @@ Compared with upstream **Wasted (Modded) v3.0.0** (`anonfaded/Wasted`, `mod` at 
 | Area | What changed in WastedFork | Why |
 | --- | --- | --- |
 | **Wipe orchestration** | Every local, P2P, and remote trigger goes through one `ResetExecutor` / `WipeOrchestrator`. Full-reset backends are tried in order (Device Owner / org-owned profile owner, legacy Device Admin on Android 13 and below, Dhizuku); if none is accepted, every best-effort backend is tried (root, Shizuku/ADB, manual cleanup with Wasted's own data last). Results distinguish `Initiated` (full factory reset accepted) from `BestEffort`, with per-backend reports and duplicate suppression. | Upstream used one sequential chain that stopped on exceptions and aborted entirely when Device Admin was inactive. WastedFork treats failure of one path as the main danger and keeps every fallback reachable. |
-| **Device Owner provisioning** | Structured Shizuku shell, idempotent ownership check, privileged DPM binder attempt with version-guarded fallback to `dpm set-device-owner`, snapshot/restore of `user_setup_complete`, and authoritative DPM verification. No automatic account/profile/package deletion. | Upstream parsed CLI text with no setup-state restore or final verification. Device Owner is the preferred full-reset path, so provisioning must be reliable and reversible without becoming a trigger dependency. |
+| **Device Owner provisioning** | Structured Shizuku shell, idempotent ownership check, privileged DPM binder attempt with version-guarded fallback to `dpm set-device-owner`, snapshot/restore of `user_setup_complete`, and authoritative DPM verification. The provisioner never deletes accounts, managed profiles, or packages. The legacy P2P-screen setup wizard still offers optional, explicitly confirmed Shizuku-assisted `Remove Profile` / `Disable Account Packages` helpers; documentation gives equivalent manual Android Settings instructions and warnings (D12). | Upstream parsed CLI text with no setup-state restore or final verification. Device Owner is the preferred full-reset path, so provisioning must be reliable and reversible without becoming a trigger dependency. Prerequisite cleanup is a separate explicit setup step, never a trigger or automatic action. |
 | **Root and Dhizuku backends** | Added a root backend (libsu root service, UID 0 guard, non-prompting readiness, bounded best-effort operations) and a client-only Dhizuku backend (owner-component DPM binder, API-versioned `wipeDevice`/`wipeData`), plus explicit setup actions and status UI. Neither prompts during a wipe. | More independent privilege paths mean more data erased when Device Owner is unavailable. A permission prompt during an emergency trigger would block the wipe. |
 | **Shizuku shell** | Structured results (exit code, stdout, stderr, timeout), argv-safe commands, awaited `sm fstrim`, per-command error tracking, and continuation after individual failures. | Fire-and-forget TRIM and swallowed `pm clear` errors made the upstream path look successful even when nothing happened. |
 | **Local triggers and tile** | Screen lock is isolated from wipe/recast; the Quick Settings tile and protection status reflect any available wipe backend instead of only an active Device Admin. | A lock failure must never skip the wipe, and capability status should not hide usable fallback paths. |
 | **P2P reset command** | From an already paired and authenticated peer, `RESET_COMMAND` executes immediately without a mandatory local confirmation dialog. `RESET_ACK` is best-effort and never gates the wipe; pairing, authentication, and revocation gates are unchanged. | Upstream's optional local confirmation could leave a recognized remote wipe waiting indefinitely. Trust is enforced at the pairing/channel gate, not through an extra fragile dialog. |
-| **Remote `force_reset`** | Once recognized in the local encrypted journal, Debug Mode is checked first, an `executing` marker is persisted before calling reset once, then a terminal state is saved. Server transitions and notifications are best-effort; interrupted, redelivered, or terminal commands are never re-executed; direct boot keeps its Debug Mode gate. | Upstream required successful server transitions before wiping, so a network or server failure could block an already-recognized emergency command. The local journal is the right idempotency authority, and never auto-resuming avoids double wipes. |
+| **Remote `force_reset`** | In normal credential-protected mode, once recognized in the local encrypted journal, Debug Mode is checked first, an `executing` marker is persisted before calling reset once, then a terminal state is saved. Server transitions and notifications are best-effort; interrupted, redelivered, or terminal commands are never re-executed. Direct boot keeps its Debug Mode gate; its in-memory journal has an accepted at-least-once limitation, so `force_reset` may re-execute until the server marks it terminal/expired (D13). | Upstream required successful server transitions before wiping, so a network or server failure could block an already-recognized emergency command. The local journal is the right idempotency authority; in direct boot a repeated best-effort wipe is preferable to a missed wipe and is not a bootloop. |
 | **Debug Mode defaults** | Debug builds default **ON** (wipe blocked); release builds default **OFF** (armed). Explicit saved settings always win; corrupt or unreadable state fails closed (ON) in every build. Enabling Remote Management locally still forces Debug Mode ON. | Safe developer and tester builds without silently suppressing real emergency use in release. Fail-closed read behavior and existing remote-management safety remain intact. |
 | **Docs, roadmap, CI** | Added `AGENTS.md`, `ROADMAP.md`, and `docs/orchestrator/*` (architecture, baseline audit, decisions, verification, release runbook), plus CI gates for web tests, JVM tests, debug APK, and unsigned release APK. | Work should not depend on chat context: behavior, rationale, tests, and release steps stay in the repository. All implementation tests remain non-destructive. |
+
+### Device Owner setup on the P2P screen
+
+The P2P tab contains two distinct things: **P2P pairing** between two phones (settings sync and
+paired reset commands), and a **Device Owner setup** card/wizard (needed for full factory reset on
+Android 14+, also beside Dhizuku). The setup wizard uses Shizuku and the structured
+`DeviceOwnerProvisioner`, which never deletes accounts, managed profiles, or packages.
+
+Android still refuses Device Owner while accounts or a managed/work profile exist. You can resolve
+those prerequisites manually in Android Settings (recommended):
+
+1. Remove accounts under **Settings → Accounts** (including Google/email/work accounts).
+2. Remove any work/managed profile under **Settings → Apps** or **Settings → Passwords & accounts /
+   Work profile** (wording varies by OEM).
+3. Reboot if the wizard still reports accounts/profile present, then retry **Set up Device Owner**.
+
+The legacy setup wizard also offers optional Shizuku-assisted helpers when it detects those
+blockers: **Fix Accounts / Disable Account Packages** (`dumpsys account list`, then
+`pm disable-user --user 0 <package>`, including optional manual package entry) and **Remove Profile**
+(`pm remove-user <userId>`). These run **only after explicit confirmation** in the setup UI, never
+automatically, and are never called by `DeviceOwnerProvisioner`, triggers, P2P reset, or remote
+commands. Be aware: **Remove Profile deletes that profile and its data**; **Disable Package** can
+break that package's accounts/apps and requires a reboot. Use the manual Settings path instead if
+you do not want Wasted to perform those actions.
 
 **Why a major version bump (4.0.0)?** The wipe path, P2P reset behavior, remote Force Reset semantics, and Debug Mode defaults (especially release builds starting armed) are behavior changes that existing users and testers should review before upgrading. The original Wasted feature set remains available.
 
@@ -43,7 +68,7 @@ Compared with upstream **Wasted (Modded) v3.0.0** (`anonfaded/Wasted`, `mod` at 
 - **Release builds start with Debug Mode OFF** (armed); debug builds start with it ON (blocked). Check the Debug Mode switch after updating if you want wipes blocked.
 - **Which APK for testers:** `Wasted-v4.0.0.apk` is the release build and can really wipe; `Wasted-v4.0.0-debug.apk` starts with Debug Mode **ON**, so wipe paths are blocked for trigger, UI, provisioning, P2P, and remote testing. Debug Mode is a runtime switch: keep it ON if you do not want real wipes.
 - **P2P reset no longer waits for local confirmation** from a paired and authenticated peer.
-- **Remote Force Reset runs from the local journal** without waiting for server transitions; notifications remain best-effort.
+- **Remote Force Reset runs from the local journal** without waiting for server transitions; notifications remain best-effort. In normal mode it is exactly-once; in direct boot the in-memory journal accepts rare repeated `force_reset` execution until the server marks it terminal/expired (D13).
 - **The same signing key is required** to update over an existing install; unsigned release artifacts are never for distribution.
 - **Database/SQL and dashboard:** unchanged (SQL release 3.0.0, schema 1); no database update bundle or dashboard redeploy is required.
 
@@ -221,7 +246,7 @@ The publishable key is public by design and safe to expose. Never embed a secret
 * Device cards show reported state; Realtime only triggers a refetch and never executes payloads directly. The app uses one process-wide Supabase client/session so the foreground service, worker, and UI cannot race refresh-token rotation. A device counts as "Active" when it contacted the server within the fixed 150-second dashboard window; timers are extrapolated locally.
 * Lock trigger / Lock delay / USB Trigger have global defaults plus optional per-device overrides, both revision-protected. The dashboard and app resolve effective values from the server; a device override wins until cleared with “Inherit global”. A local phone change is reported as the device value and does not rewrite either target. Wipe data remains a phone-local setting; it is not a remote setting. When the local flag is ON, a completed Lock trigger starts the reset; Force Reset still runs its own explicit reset.
 * Device cards show reported battery percentage and charging state, plus whether the latest global/device settings revisions are current or pending. App and Android versions come directly from the phone; inactive devices show their last-known battery as stale rather than as live data. Each card can be folded and its ID hidden; both choices persist in the browser. Private device notes are stored owner-only in Supabase, never sent to the phone.
-* When the countdown completes, Wasted fires the Lock trigger: it locks the phone; if Wipe data is on, it starts the orchestrated reset, subject to Debug Mode. Lock failure never skips the wipe or recast. Reset Timer restarts the active countdown; it does nothing while the phone is unlocked or the Lock trigger is OFF. Lock Devices targets only the devices you select (or all enrolled devices) and locks the screen only, requires two confirmations, and waits for the configured offline time (default 5 minutes) if a device is offline. Force Reset sends a reset command to the selected targets (typed confirmation in the dashboard). Once a `force_reset` command is recognized in the device's local encrypted journal, Debug Mode is checked first; if OFF, Wasted persists an `executing` marker before calling reset once, then persists a non-retryable local terminal state. Server transitions and notifications are best-effort and never block the local attempt; interrupted, redelivered, or already-terminal commands are never re-executed automatically.
+* When the countdown completes, Wasted fires the Lock trigger: it locks the phone; if Wipe data is on, it starts the orchestrated reset, subject to Debug Mode. Lock failure never skips the wipe or recast. Reset Timer restarts the active countdown; it does nothing while the phone is unlocked or the Lock trigger is OFF. Lock Devices targets only the devices you select (or all enrolled devices) and locks the screen only, requires two confirmations, and waits for the configured offline time (default 5 minutes) if a device is offline. Force Reset sends a reset command to the selected targets (typed confirmation in the dashboard). In normal credential-protected mode, once a `force_reset` command is recognized in the device's local encrypted journal, Debug Mode is checked first; if OFF, Wasted persists an `executing` marker before calling reset once, then persists a non-retryable local terminal state. Server transitions and notifications are best-effort and never block the local attempt; interrupted, redelivered, or already-terminal commands are never re-executed automatically. In direct boot (before first unlock) the journal is in-memory, so `force_reset` may re-execute until the server marks it terminal/expired (accepted at-least-once limitation, D13).
 * Force Reset is reachable from three places that queue the identical command: **Controls → Targeted actions** (selected devices or all), a **Reset every device** block at the top of the **Devices** tab (all enrolled devices), and a **Reset** button on each device card (that one device). All three use the same typed `RESET` confirmation, the same expiry, and the same Debug Mode gate; only the entry point and the target scope differ. The **Reset every device** block can be hidden from the header menu (**Dashboard → Reset every device banner**, on by default); that switch is a per-browser display preference stored in `localStorage` and never changes what a device can do.
 * Debug Mode starts ON in debug builds and OFF in release builds; enabling Remote Management locally forces it ON. When ON it blocks destructive remote commands. The dashboard asks for confirmation in both directions; the device applies remote toggles without a local dialog. Turning it OFF waits for the configured offline time (default 10 minutes) if the device stays offline, and supersedes any pending Force Reset.
 * Local notifications (on by default, `remote_events` channel) cover settings applied, Reset Timer, Force Reset, blocked or failed commands, the first sync, and sync restored after a reconnect. Repeated notices replace each other instead of stacking, and ordinary 60-second heartbeats stay silent.
@@ -270,18 +295,23 @@ short rules below before opening an issue or pull request.
 
 ### Testing on a device (testers)
 
-Device testing is volunteer-driven and happens when testers are available. Destructive on-device
-testing is never required for CI or for a contribution. Pick the build that matches the risk:
+Device testing is volunteer-driven; the staged call for testers is defined in
+[`docs/orchestrator/TESTER_GUIDE.md`](docs/orchestrator/TESTER_GUIDE.md), with a required report
+format in [`docs/orchestrator/TESTER_REPORT_TEMPLATE.md`](docs/orchestrator/TESTER_REPORT_TEMPLATE.md).
+Destructive on-device testing is never required for CI or for a contribution. Pick the build and
+track that matches the risk:
 
-- **Debug APK (`Wasted-v<version>-debug.apk`) — use this for non-destructive checks.** Debug builds
-  start with Debug Mode **ON**, so wipe paths are blocked while triggers (tile, shortcut, broadcast,
-  application, lock, USB, PanicKit), lock/recast, UI, Device Owner/Shizuku setup, P2P pairing, and
-  remote sync/command flows can still be exercised. Keep Debug Mode ON. It is a runtime switch that
-  can be disabled with a danger confirmation: the debug build is **not** a hard wipe lock.
-- **Signed release APK (`Wasted-v<version>.apk`) — this build can really wipe.** Release builds
-  start with Debug Mode **OFF** by default. Use it for destructive testing only on sacrificial
-  hardware, with explicit owner consent and a documented test plan; never on a primary device or in
-  CI.
+- **Track A — non-sacrificial hardware, debug APK (`Wasted-v<version>-debug.apk`), Debug Mode ON
+  only.** Debug builds start with Debug Mode **ON**, so wipe paths are blocked while triggers (tile,
+  shortcut, broadcast, application, lock, USB, PanicKit), lock/recast, UI, P2P pairing, and remote
+  sync/command-blocked flows can be exercised. Keep Debug Mode ON. It is a runtime switch that can
+  be disabled with a danger confirmation: the debug build is **not** a hard wipe lock. Do not
+  perform final Device Owner provisioning on a primary device (Device Owner is intentionally not
+  removable without a factory reset).
+- **Track B — sacrificial hardware, signed release APK (`Wasted-v<version>.apk`) or approved
+  destructive debug checks.** Release builds start with Debug Mode **OFF** by default and can really
+  wipe. Use only on dedicated sacrificial hardware with no personal data/accounts/SIM, explicit
+  owner consent, and a documented test plan; never on a primary device or in CI.
 - **Verify downloads:** install only from the official GitHub Releases page and compare the
   SHA-256 checksum (and signer certificate fingerprint for release builds) published with the
   release. The debug APK is signed with the Android debug certificate and cannot update a release
@@ -289,14 +319,16 @@ testing is never required for CI or for a contribution. Pick the build that matc
 - **Updating:** installing a release APK over an existing Wasted/WastedFork install requires the
   same signing key; otherwise uninstall first (which removes local app data and
   ownership/enrollment state as applicable).
-- **What to report:** device model, Android version/API level, app version/build type/APK checksum,
-  privilege setup (Device Owner, Device Admin, Shizuku, root, Dhizuku, manual-only), trigger or flow
-  tested, expected vs actual behavior, and sanitized logs or screenshots. Never include keystores,
-  passwords, enrollment tokens, private keys, account credentials, or personal data.
+- **What to report:** use the template. At minimum: device model, Android version/API level, app
+  version/build type/APK checksum, privilege setup (Device Owner, Device Admin, Shizuku, root,
+  Dhizuku, manual-only), trigger or flow tested, expected vs actual behavior, result, sanitized logs
+  or screenshots. Never include trigger secrets, keystores, passwords, enrollment tokens, private
+  keys, account credentials, or personal data.
 - **Useful test matrix:** Android 7–16 (API 24–36); clean install and update with the same signing
   key; combinations of Device Owner, legacy Device Admin, Dhizuku, root, Shizuku, and manual-only;
-  local triggers, paired P2P reset, remote `force_reset` (including offline/server-error cases),
-  Debug Mode blocking, and Device Owner provisioning/restore.
+  local triggers, paired P2P reset, remote `force_reset` (including offline/server-error cases and
+  direct-boot repeated-execution behavior), Debug Mode blocking, and Device Owner
+  provisioning/restore.
 
 ### Reporting issues and requesting features
 

@@ -1,0 +1,127 @@
+# Tester Guide — WastedFork Emergency Wipe
+
+This guide defines the staged volunteer tester program decided in D14 (2026-12-29). It separates
+**safe non-destructive checks on everyday hardware** from **explicitly approved destructive checks
+on sacrificial hardware**. It complements the non-destructive JVM/CI gates in
+[`VERIFICATION.md`](VERIFICATION.md) and the release artifacts in [`RELEASE.md`](RELEASE.md).
+
+Use [`TESTER_REPORT_TEMPLATE.md`](TESTER_REPORT_TEMPLATE.md) for every report.
+
+## Safety rules (mandatory)
+
+1. Never disable Debug Mode on a primary/everyday device. Never use the release APK for
+   non-destructive checks on a device you care about: release builds start **armed** (Debug Mode
+   OFF) and can really wipe.
+2. Never run destructive checks on a non-sacrificial device. A destructive check requires a
+   dedicated sacrificial device, explicit owner consent, and acceptance that the device will be
+   erased (including Device Owner removal requiring factory reset).
+3. Use a sacrificial device with **no personal accounts, SIM, SD card, photos, or data**. Disconnect
+   backups/sync accounts first.
+4. Never test becoming Device Owner on a primary device: Device Owner is intentionally not
+   removable without a factory reset and cannot be uninstalled normally.
+5. Redact all secrets and personal data from logs, screenshots, and reports: trigger secret,
+   enrollment tokens, database URLs/keys, passwords, account names/emails, phone numbers, IMEI/serial
+   numbers, and private network details.
+6. If a device shows unexpected behavior (wipe without a trigger, repeated wipe/bootloop, encryption
+   or system errors), stop testing, record what happened, and report it privately if it looks
+   security-sensitive (see README security note).
+
+## Builds and Debug Mode
+
+- **Debug APK (`Wasted-v<version>-debug.apk`)** — for non-destructive checks. Debug Mode defaults
+  **ON**, so destructive calls are blocked while triggers, locks, recast, UI, P2P, and remote flows
+  can still be exercised. Debug Mode remains a runtime switch: do not turn it OFF on a
+  non-sacrificial device.
+- **Signed release APK (`Wasted-v<version>.apk`)** — the real armed build (Debug Mode defaults
+  **OFF**). Use only on sacrificial hardware for approved destructive tests.
+- Debug Mode is an upstream Wasted feature retained as the single global suppression gate
+  (D11/requirement 6). No build-type or Default Mode behavior change is implied by testing.
+
+## Track A — Non-sacrificial hardware (non-destructive, debug APK, Debug Mode ON)
+
+Run only checks that cannot destroy user data. Helpful coverage:
+
+- **Install/upgrade/identity:** clean install or upgrade with the same signing key; confirm version,
+  versionCode, package ID, APK SHA-256; launch, navigate all tabs, settings persistence across
+  restart.
+- **Trigger delivery with Debug Mode ON:** configure a test secret (never a real one), enable and
+  exercise local triggers where safe: Quick Settings tile delay/non-wipe mode, shortcut, application
+  trigger, broadcast with test secret, notification listener test notification with test secret,
+  lock timer, USB attach (if available), PanicKit if installed. Verify the trigger is recognized
+  and blocked by Debug Mode with no data loss (observe UI/log output; never disable Debug Mode).
+- **Direct boot/locked state:** configure a trigger, reboot the phone, and exercise a trigger before
+  first unlock (where the trigger is available). Confirm it is blocked by Debug Mode and that no
+  destructive work occurs; record whether the trigger was delivered before/after unlock. This is
+  the most important safe check for the D10/D11 direct-boot behavior.
+- **UI/status/readiness:** protection card, tier/support text, Quick Settings tile availability,
+  root/Shizuku/Dhizuku status displays without prompting; Debug Mode ON/OFF confirmation dialog can
+  be opened and cancelled without toggling OFF.
+- **P2P pairing (no real reset):** pair/unpair two test phones if available; send settings; verify
+  pairing/revocation gates; send a reset command between paired devices while the receiving device
+  has Debug Mode **ON** and verify the blocked result/ACK path. Never use a release build or turn
+  Debug Mode OFF for this check.
+- **Remote Management (if configured):** enrollment/sync/status and a remote `force_reset` to a
+  device with Debug Mode ON should return blocked with zero destructive work. Do not issue
+  `debug_mode_off` to a non-sacrificial device.
+- **Device Owner/privilege setup UI (without provisioning):** inspect setup cards/dialogs but do not
+  execute final Device Owner provisioning on a non-sacrificial phone.
+
+## Track B — Sacrificial hardware (destructive, explicit consent)
+
+Only on dedicated hardware with no personal data, after owner approval and a documented test plan.
+Record every wipe/reboot and stop if the device behaves unexpectedly.
+
+### Minimum matrix to agree with the owner
+
+- **Android versions:** 7–16 (API 24–36) with as much OEM coverage as available.
+- **Install/update:** clean install and upgrade from v3.x/v4.0.0 with the same signing key where
+  applicable.
+- **Privilege combinations:** manual-only; Device Owner (Android 14+ full reset; verify eUICC flag
+  behavior when enabled); legacy Device Admin (API < 34); Dhizuku (API 26+); root; Shizuku; and
+  combinations where one backend is unavailable/failing while others remain available.
+- **Debug Mode:** ON blocks with zero destructive calls in both debug and release builds; OFF allows
+  the armed path; corrupt/unreadable state fails closed (do not deliberately corrupt unrelated
+  system storage; use app-level documented steps only).
+- **Triggers:** each local trigger, paired P2P reset, remote `force_reset` (including offline/server
+  transition failure cases and Debug Mode blocked cases), lock isolation and recast.
+- **Outcomes:** full factory reset (`Initiated`) vs best-effort (`BestEffort`) vs `Failed` vs
+  `DebugBlocked`; verify P2P ACK and remote terminal state reflect the local outcome honestly.
+- **Remote/direct boot (D13):** direct-boot `force_reset` before first unlock; process death/reboot
+  or engine restart after transitions fail may lead to re-execution (accepted at-least-once
+  limitation; record occurrences and ensure no bootloop). Normal credential-protected mode must not
+  re-execute interrupted/redelivered/terminal commands.
+- **Device Owner provisioning:** binder vs CLI fallback paths, snapshot restore of
+  `user_setup_complete`, accounts/managed-profile error messaging, and the optional legacy setup
+  helpers (explicit confirmations, manual Settings alternative).
+- **Manual storage:** with/without All Files Access on API 29 and API 30+ (scoped storage), own data
+  and cache last, loose files in external root and directory coverage.
+- **Hidden API/binder:** Dhizuku and Device Owner binder paths on API 28–36; confirm fallback/failure
+  reporting; record OEM differences.
+- **Robustness:** a backend hanging/blocked should not prevent later fallbacks (within the agreed
+  timeout budget); main thread should not ANR; single-flight duplicate triggers are rejected.
+- **Provisioning interruption:** only if explicitly included in the approved plan and recoverable on
+  sacrificial hardware; record setup-state outcome and recovery.
+
+## Reporting
+
+Use [`TESTER_REPORT_TEMPLATE.md`](TESTER_REPORT_TEMPLATE.md). Every report must include:
+
+- device maker/model/codename, Android version/API, build fingerprint if available;
+- app version/versionCode, build type (debug/release), commit/tag if known, APK filename and SHA-256;
+- install type (clean/upgrade/from version), privilege setup and state, Debug Mode state and how it
+  was set;
+- test track (A non-sacrificial or B sacrificial), test area/ID, preconditions, steps, expected vs
+  actual behavior, result (`PASS`/`FAIL`/`BLOCKED`/`NOT RUN`);
+- observed UI messages, P2P ACK/remote command state, whether any destructive operation occurred,
+  device state afterward (usable/reset/bootloop), timestamps/duration and any anomalies;
+- sanitized logs/screenshots with a confirmation that secrets/personal data were removed;
+- for destructive tests, explicit confirmation of consent/sacrificial hardware and what was wiped.
+
+Reports with unresolved security details should follow the private reporting path in the README
+instead of a public issue with exploit steps.
+
+## Stable promotion
+
+The call for testers is active; stable promotion is not automatic. The owner decides when the
+review fix batches and tester coverage are sufficient, or explicitly records risk acceptance. Until
+then the release remains a pre-release (D14/OPEN-2).

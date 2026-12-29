@@ -19,7 +19,30 @@ privilege path.
   tag `v4.0.0`, signed APK and checksums attached) — see
   [`docs/orchestrator/RELEASE.md`](docs/orchestrator/RELEASE.md).
   On-device destructive validation remains deferred to testers per
-  [`docs/orchestrator/DECISIONS.md`](docs/orchestrator/DECISIONS.md) (D9/OPEN-2).
+  [`docs/orchestrator/DECISIONS.md`](docs/orchestrator/DECISIONS.md) (D9/OPEN-2); the staged tester
+  program is documented in [`docs/orchestrator/TESTER_GUIDE.md`](docs/orchestrator/TESTER_GUIDE.md).
+- Post-review owner decisions D10–D14 (2026-12-29) are recorded in `DECISIONS.md`: threat model and
+  best-effort erasure priority, direct-boot configuration freshness without a protected-storage
+  dependency, unchanged Debug Mode policy, legacy Device Owner setup helpers documented as an
+  optional setup-only exception, accepted direct-boot remote journal at-least-once limitation,
+  background/timeout policy, and the tester program. Release 4.0.0 stays pre-release until the
+  remaining review fix batches in `ROADMAP.md` close.
+
+## Threat model and priority
+
+- The primary goal is best-effort erasure of user data on a recognized trigger using every
+  applicable backend. The primary adversary is someone who wants to read or retain user data, not
+  someone who tries to sabotage trigger configuration or extract the local trigger secret.
+- Trigger configuration and the trigger secret in the device-protected preference mirror are not
+  treated as confidential against device/forensic compromise (LOW-01 accepted risk, documented).
+  The pre-unlock configuration mirror must stay fresh via write-through on every relevant write and
+  must remain reliably readable; no mandatory protected/encrypted storage dependency may block
+  trigger delivery or the wipe path. A protected direct-boot store is only a future hardening
+  candidate after tester validation (D10).
+- Debug Mode is an upstream Wasted feature retained as the single global suppression gate under
+  requirement 6/D3/D11. Documentation must distinguish the debug build (debuggable, default Debug
+  Mode ON for safe trigger testing) from Debug Mode (runtime safety/test switch present in all
+  builds; release default OFF).
 
 ## Read order (keep context small)
 
@@ -31,7 +54,9 @@ privilege path.
    test rules, baseline results; read before running or adding tests.
 5. [`docs/orchestrator/DECISIONS.md`](docs/orchestrator/DECISIONS.md) — settled decisions and open
    product questions.
-6. [`docs/orchestrator/BASELINE.md`](docs/orchestrator/BASELINE.md) — verified audit of the upstream
+6. [`docs/orchestrator/REVIEWS.md`](docs/orchestrator/REVIEWS.md) — public-safe review register,
+   dispositions, and fix batches.
+7. [`docs/orchestrator/BASELINE.md`](docs/orchestrator/BASELINE.md) — verified audit of the upstream
    baseline; read when touching baseline internals or reviewing provenance.
 
 Do **not** load `plan.md`, `HANDOFF.md`, `docs/backend/*`, `docs/architecture.md`, `docs/README.md`,
@@ -58,6 +83,10 @@ are archived upstream context, not active instructions for the orchestrator work
    Do not change these defaults or the fail-closed read behavior silently.
 7. **Outcome honesty.** Report full factory reset accepted separately from best-effort/partial
    wipe or failure. Never present best-effort cleanup as a factory reset.
+8. **Best-effort erasure priority.** Outside Debug Mode, no optional storage-protection or
+   confidentiality hardening may veto trigger delivery or a wipe attempt. The device-protected
+   pre-unlock configuration mirror must stay fresh and reliably readable; its configuration/secret
+   confidentiality is not a security goal against device compromise (D10).
 
 ## Safety, scope, and repository constraints
 
@@ -105,7 +134,13 @@ Rules (details and contracts in `ARCHITECTURE.md`):
 - Single-flight duplicate suppression stays. Locking the screen is isolated from the wipe attempt;
   a lock failure must not skip the wipe.
 - Provisioning (`DeviceOwnerProvisioner`) and privilege setup UI are explicit user actions, never
-  part of the trigger path, and never prompt during a wipe.
+  part of the trigger path, and never prompt during a wipe. The provisioner never deletes
+  accounts/profiles/packages; legacy P2P-screen setup helpers (`Remove Profile`, `Disable Account
+  Packages`) remain optional, explicitly confirmed setup-only actions and are documented as an
+  exception with manual Android Settings instructions (D12).
+- Direct boot keeps `bootPolicy.debugMode` as its fail-closed gate; its remote command journal is
+  in-memory, so `force_reset` has an accepted at-least-once re-execution limitation until the
+  server marks it terminal/expired. Normal credential-protected mode remains exactly-once (D13).
 - Support/status queries (`getResetSupport`, `getProtectionTier`) must reflect any applicable
   backend, not only an active Device Admin.
 
@@ -148,6 +183,9 @@ Rules (details and contracts in `ARCHITECTURE.md`):
 | `docs/orchestrator/ARCHITECTURE.md` | Target architecture, backend contracts, sequencing, remote/P2P semantics. |
 | `docs/orchestrator/BASELINE.md` | Verified baseline code map, defects, reference concepts, audit results. |
 | `docs/orchestrator/DECISIONS.md` | Settled decisions and open product questions. |
+| `docs/orchestrator/REVIEWS.md` | Public-safe review register, dispositions, fix-batch mapping, owner resolutions. |
+| `docs/orchestrator/TESTER_GUIDE.md` | Staged tester program: safe debug-build checks and sacrificial destructive matrix. |
+| `docs/orchestrator/TESTER_REPORT_TEMPLATE.md` | Required fields and redaction checklist for tester reports. |
 | `docs/orchestrator/VERIFICATION.md` | Commands, environment, test matrix, definition of done. |
 | `docs/orchestrator/RELEASE.md` | Release 4.0.0 runbook: signing, artifact naming, publication checklist, tester builds. |
 | `README.md` | User-facing upstream Wasted guide plus fork-status banner. |

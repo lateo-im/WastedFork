@@ -10,8 +10,11 @@ needed to continue the work without prior chat context is in this repository.
 3. [`ARCHITECTURE.md`](ARCHITECTURE.md) — target design and behavioral contracts.
 4. [`BASELINE.md`](BASELINE.md) — verified audit of upstream v3.0.0 and reference concepts.
 5. [`DECISIONS.md`](DECISIONS.md) — settled decisions and open product questions.
-6. [`VERIFICATION.md`](VERIFICATION.md) — commands, environment, non-destructive test matrix.
-7. [`RELEASE.md`](RELEASE.md) — release 4.0.0 runbook, signing/publish checklist, tester builds.
+6. [`REVIEWS.md`](REVIEWS.md) — public-safe review register, owner dispositions, fix-batch mapping.
+7. [`VERIFICATION.md`](VERIFICATION.md) — commands, environment, non-destructive test matrix.
+8. [`RELEASE.md`](RELEASE.md) — release 4.0.0 runbook, signing/publish checklist, tester builds.
+9. [`TESTER_GUIDE.md`](TESTER_GUIDE.md) and [`TESTER_REPORT_TEMPLATE.md`](TESTER_REPORT_TEMPLATE.md)
+   — staged tester program and required report format.
 
 ## Source of truth
 
@@ -33,5 +36,8 @@ needed to continue the work without prior chat context is in this repository.
 - Current status: **Milestones A–D complete and CI green**; OPEN-1 resolved (debug builds default
   Debug Mode ON, release builds OFF; unreadable state fails closed). **Release 4.0.0 published as a
   pre-release** (`versionCode 45`, tag `v4.0.0`, app-only: SQL/schema unchanged at 3.0.0/schema 1);
-  signed APK, checksums, and verification evidence are in [`RELEASE.md`](RELEASE.md). On-device
-  destructive validation remains deferred to testers (OPEN-2).
+  signed APK, checksums, and verification evidence are in [`RELEASE.md`](RELEASE.md). Post-review
+  triage and owner decisions D10–D14 are recorded in [`REVIEWS.md`](REVIEWS.md) and
+  [`DECISIONS.md`](DECISIONS.md); remaining fix batches F1–F16 are in `ROADMAP.md`. Stable promotion
+  remains gated by those batches and owner-approved tester coverage/sign-off (D14/OPEN-2); see
+  [`TESTER_GUIDE.md`](TESTER_GUIDE.md).

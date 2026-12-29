@@ -10,7 +10,7 @@
 | Database / SQL release | `3.0.0`, schema version `1`; no migrations, no update bundle, no dashboard redeploy |
 | Package / SDK | `me.lucky.wasted`; minSdk 24, compile/target SDK 36 |
 | License | GPL-3.0 |
-| Status | **Pre-release published 2026-12-28** |
+| Status | **Pre-release published 2026-12-28; post-review triage 2026-12-29 — remains pre-release** |
 | Tag / commit | `v4.0.0` → `61c8f51cd7abbd38fcbf0a30e4b1c8f086080f89` |
 | Signed APK SHA-256 | `73b026afdef31827fc45403a18cd022b025d0b218a369d3e39af9ac03270f777` (20,748,416 bytes) |
 | Signer certificate SHA-256 | `ed9953edf912c616b4acdc4d12ee873522cc0aa202b6c6da250aa50d2e3caca5` |
@@ -43,8 +43,16 @@ comparison table and `CHANGELOG.md`. It remains an app-only release with no data
 - The signing keystore and `keystore.properties` are intentionally absent from the repository and
   from the release assets; the release owner moved them out before publication.
 - On-device destructive validation is deferred to testers when available (see
-  [`DECISIONS.md`](DECISIONS.md), OPEN-2) and is not performed by CI; the release remains a
+  [`DECISIONS.md`](DECISIONS.md), OPEN-2/D14) and is not performed by CI; the release remains a
   pre-release until tester feedback is available.
+
+> **Post-review triage (2026-12-29):** review findings, dispositions, and remaining fix batches are
+> tracked in [`REVIEWS.md`](REVIEWS.md), [`DECISIONS.md`](DECISIONS.md) (D10–D14), and `ROADMAP.md`
+> (F1–F16). Stable promotion is gated by the remaining fix batches and owner-approved tester
+> coverage/sign-off. The staged tester program is in [`TESTER_GUIDE.md`](TESTER_GUIDE.md) with
+> reports in [`TESTER_REPORT_TEMPLATE.md`](TESTER_REPORT_TEMPLATE.md). Accepted limitations under
+> D13: direct-boot `force_reset` may re-execute until the server marks it terminal/expired; normal
+> mode remains exactly-once.
 
 ## What ships
 
@@ -143,18 +151,25 @@ Only after the signed APK is verified and the owner approves publication:
 
 ## 4. Tester builds and device testing
 
-- **Debug build (`Wasted-v4.0.0-debug.apk`):** default Debug Mode ON blocks wipe paths. Use for
-  non-destructive smoke checks: install/upgrade, UI, setup/provisioning flows, tile/protection
-  status, P2P pairing, remote enrollment/sync where configured, and verifying Debug Mode blocks
-  reset commands.
-- **Release build (`Wasted-v4.0.0.apk`):** default Debug Mode OFF makes it armed. Provide only to
-  testers using sacrificial hardware with explicit owner consent and a documented test plan. Never
-  run destructive wipe checks on primary devices or in CI.
+Follow [`TESTER_GUIDE.md`](TESTER_GUIDE.md) and report with
+[`TESTER_REPORT_TEMPLATE.md`](TESTER_REPORT_TEMPLATE.md).
+
+- **Track A — non-sacrificial hardware, debug build (`Wasted-v4.0.0-debug.apk`):** default Debug
+  Mode ON blocks wipe paths. Use only for non-destructive smoke checks: install/upgrade, UI,
+  tile/protection status, trigger delivery blocked by Debug Mode (including pre-unlock/direct-boot
+  checks where safe), P2P pairing and blocked reset flow, remote enrollment/sync/blocked commands
+  where configured. Keep Debug Mode ON; never toggle it OFF on a primary device; do not perform
+  final Device Owner provisioning on a primary device.
+- **Track B — sacrificial hardware, release build (`Wasted-v4.0.0.apk`) or approved destructive
+  debug checks:** default Debug Mode OFF makes it armed. Provide only to testers using sacrificial
+  hardware with no personal data/accounts/SIM, explicit owner consent, and a documented test plan.
+  Never run destructive wipe checks on primary devices or in CI.
 - Suggested device matrix (when testers run it): Android 7–16 (API 24–36), clean install vs upgrade
   from v3.0.0 with the same signing key, Device Owner / legacy Device Admin / Dhizuku / root /
   Shizuku / manual-only privilege combinations, Local triggers / P2P paired command / Remote
-  `force_reset` (including server-unavailable behavior). Record device/OS/privilege/outcome and logs;
-  do not attach secrets or personal data.
+  `force_reset` (including server-unavailable behavior and accepted direct-boot repeat behavior
+  D13), provisioning/restore, manual storage API 29+ scoped storage. Record device/OS/privilege/
+  outcome and sanitized logs; do not attach secrets or personal data.
 - Updating over an existing Wasted v3.0.0 install requires the **same signing key**. If the existing
   install used a different key, Android rejects the update; uninstall first and clean install
   (which removes local app data and ownership/enrollment state as applicable).
@@ -180,4 +195,7 @@ Prepared in the repository:
       `ed9953ed...`; signing files moved out before publication.
 - [x] Tag `v4.0.0` and GitHub Release published as pre-release with signed APK + checksum, plus the
       debug APK + checksum for non-destructive tester checks.
-- [ ] Tester feedback / optional on-device validation recorded (deferred per OPEN-2).
+- [x] Post-review triage register, owner decisions D10–D14, fix batches, and staged tester
+      guide/report template documented (2026-12-29); `v4.0.0` remains pre-release.
+- [ ] Tester feedback / on-device validation recorded per `TESTER_GUIDE.md` and remaining review
+      fix batches closed before stable promotion (OPEN-2/D14).

@@ -160,6 +160,32 @@ classes or real privileges.
 - Existing JVM suite (`./gradlew testDebugUnitTest`) and web tests (`web`: 94+) stay green;
   `assembleDebug` succeeds in an equipped environment.
 
+### Post-review fix batches F1–F16 (2026-12-29)
+
+Use [`ROADMAP.md`](../../ROADMAP.md) for batch details and [`REVIEWS.md`](REVIEWS.md) for
+dispositions. Required non-destructive JVM coverage includes:
+
+- F1: write-through direct-boot mirror freshness across every writer (unlocked toggle → locked read
+  → `DebugBlocked`, zero destructive calls); no protected-storage dependency in the pre-unlock path.
+- F2/F3: Debug Mode write failures (`commit() == false`, throw, read-back mismatch), wrong type,
+  initialized-but-empty/corrupt/lost state, absent store, fresh-install default, fail-closed ON;
+  Debug Mode policy/D3/requirement 6 unchanged.
+- F4: remote `force_reset` with a suspending/never-returning transition still calls reset once,
+  persists terminal state, and uses bounded outbox/notification behavior.
+- F6: journal race (`expireMissingPending` vs marker) and conditional state updates.
+- F7: hung/sleeping fake backend proves later backends run within the overall budget; local trigger
+  dispatch is off the main thread; lock-failure/recast behavior unchanged.
+- F8: fake nested reflection targets/prefix selection/exemption failure; no device run in tests.
+- F9: best-effort `COMPLETED` then Debug Mode ON preserves partial outcome; P2P/remote/ACK mapping;
+  `debug_blocked` ACK handled.
+- F10: provisioning process-death recovery from durable pending snapshot; restore failure surfaced;
+  no account/profile/package cleanup in provisioner/trigger paths.
+- F12: manual port filesystem tests with injectable temporary/fake directories and API branches.
+- F13: root bind failure/timeout/disconnect/retry readiness tests.
+- F14/F15: account log redaction; UI/tile readiness off the main thread.
+- F16: full P2P ingress-gate cases (revoked/unpaired/unauthenticated transport), remaining test
+  gaps, documentation alignment, and equipped/CI gates.
+
 ## 5. Milestone completion checklist
 
 Before marking a milestone complete in `ROADMAP.md`:
@@ -176,10 +202,21 @@ Before marking a milestone complete in `ROADMAP.md`:
       any semantic change.
 - [ ] `git diff --stat` reviewed; generated build artifacts/local paths/secrets not staged.
 
-## 6. On-device destructive verification (future, separately approved)
+## 6. On-device verification and tester program (approved tracks only)
 
-No on-device wipe verification is part of Milestones A–D. When planned, it requires explicit owner
-approval, sacrificial hardware, a documented backup/consent procedure, and a matrix across Android
-7–16 (API 24–36) and privilege combinations (Device Owner, legacy admin, Dhizuku, root, Shizuku,
-manual). Until then, all device-specific confidence comes from fakes/unit tests plus
-`assembleDebug` compilation in CI.
+No on-device wipe verification is part of Milestones A–D implementation/CI. The staged tester
+program is defined in [`TESTER_GUIDE.md`](TESTER_GUIDE.md) and
+[`TESTER_REPORT_TEMPLATE.md`](TESTER_REPORT_TEMPLATE.md) (D14/OPEN-2):
+
+- **Track A — non-sacrificial hardware, non-destructive:** debug APK only, keep Debug Mode **ON**;
+  verify triggers are blocked, direct-boot/locked-state behavior, UI/status, P2P pairing/blocked
+  reset, remote blocked/status flows, and sanitized reports. Never become Device Owner on a primary
+  device; do not disable Debug Mode.
+- **Track B — sacrificial hardware, destructive:** explicit owner approval, dedicated device with no
+  personal data/accounts/SIM, documented consent/plan, and the matrix across Android 7–16
+  (API 24–36) and privilege combinations (Device Owner, legacy admin, Dhizuku, root, Shizuku,
+  manual), including normal-mode idempotence and the accepted direct-boot at-least-once limitation
+  (D13). Reports use the template and redact secrets/personal data.
+- Until approved tester results are recorded, all device-specific confidence comes from fakes/unit
+  tests plus `assembleDebug` compilation in CI. Stable promotion requires the remaining review fix
+  batches and owner-approved tester coverage/sign-off.

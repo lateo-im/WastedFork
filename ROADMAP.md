@@ -15,6 +15,14 @@ readiness, immediate paired P2P reset with best-effort ACK, journal-authoritativ
 `force_reset`; JVM tests, debug build, and web tests verified). All planned milestones A–D are
 complete; on-device destructive validation remains deferred per `DECISIONS.md` (D9/OPEN-2).
 
+**Review triage (2026-12-29):** review-1 findings verified statically at HEAD `fe78663` (docs-only
+delta from code tag `v4.0.0` / `61c8f51`): 17 findings confirmed (16 from review-1 plus LOW-05),
+0 false positives. Owner decisions D10–D14 recorded in `DECISIONS.md`; public-safe register in
+[`docs/orchestrator/REVIEWS.md`](docs/orchestrator/REVIEWS.md). Two findings are accepted
+risk/limitations (`LOW-01`, `HIGH-02`); the remaining fix batches are tracked below. **Release
+4.0.0 remains a pre-release**; stable promotion is gated by the remaining batches and tester
+coverage/sign-off.
+
 ## Operating rules
 
 - Execute milestones in order: **A → B → C → D**. Do not start a later milestone while an earlier
@@ -396,3 +404,190 @@ App-only release; runbook, artifact checksums, and full checklist: [`docs/orches
       `bdfe6d502d58f79cff83d25791f72c6a4b12a312f577f20386fded49e5ae928c`, plus `.sha256`.
 - [ ] Optional tester on-device validation (deferred per OPEN-2; promote from pre-release when
       feedback is available).
+
+---
+
+## Post-release review triage (2026-12-29)
+
+Source: [`docs/orchestrator/REVIEWS.md`](docs/orchestrator/REVIEWS.md) and review-1 evidence. Triage
+was static and non-destructive; no source changes were made during triage. Owner decisions are in
+`DECISIONS.md` (D10–D14). Fix batches are small, independently verifiable slices. **Keep `v4.0.0`
+as pre-release until the pre-stable gate closes.** Suggested order: F1–F3 (gate/storage), F4–F6
+(remote), F7–F8 (runtime/bridges), F9–F12, F13–F15, then F16 verification/tester closure. Recommended
+pre-stable gate: F1–F4, F6–F11, F12–F16 (F5 documentation limitation completed 2026-12-29).
+
+### F1 — Direct-boot configuration freshness and threat-model documentation (CRIT-01, LOW-01; D10/D11)
+
+- Owner decisions: D10 (write-through DPS mirror, LOW-01 accepted risk, no mandatory protected
+  storage) and D11 (Debug Mode policy/fail-closed unchanged).
+- [ ] Replace the one-time `copyTo` and per-instance listener mirroring with one synchronous
+      write-through path: every write of `enabled`, `triggers`, `wipe_data`, `debug_mode`, recast
+      settings, and secret from UI/`LocalSettingsApplier`/remote/P2P sync/engine/boot policy updates
+      the DPS mirror before returning.
+- [ ] Make direct-boot trigger/gate reads use the fresh DPS mirror; keep Debug Mode ON/corrupt/
+      unreadable fail-closed; document threat model (configuration/secret confidentiality accepted,
+      best-effort erasure priority) and the debug-build vs Debug Mode distinction.
+- [ ] Tests: fake storage/user-lock seam covering writes through every writer → locked read sees
+      fresh values; Debug Mode ON via each writer blocks with zero destructive calls; no
+      protected-storage dependency in the pre-unlock path.
+- Future branch candidate (not a gate): protected authoritative DPS store only after tester
+  validation on varied Android versions/OEMs.
+
+### F2 — Verified Debug Mode persistence (HIGH-05)
+
+- [ ] Make `Preferences.isDebugMode` and `RemoteBootPolicy.debugMode` writes report success
+      (commit result and/or read-back) and propagate failure; surface Tink `commit()` failure
+      instead of silently swallowing it for this flag.
+- [ ] `RemoteEngine.setDebugMode` and `RemoteCommandProcessor.executeSetDebugMode` may mark a
+      `debug_mode_*` command applied only after confirmed persistence; otherwise report
+      `debug_mode_write_failed` with no applied/state claim and no partial silent success.
+- [ ] Tests: fake editor with `commit() == false`, throwing, and read-back mismatch; verify failed
+      command state/events and no false applied state.
+
+### F3 — Debug Mode fail-closed state model (MED-04; D11)
+
+- [ ] Add an explicit initialization/version marker distinguishing a fresh install from an
+      initialized-but-missing/corrupt state; unexpected value type or decode/read failure must
+      fail closed (ON) in every build type.
+- [ ] Align `Preferences` and `RemoteBootPolicy`; explicit stored values still win; fresh release
+      install remains build default OFF.
+- [ ] Tests: wrong type, initialized-then-empty store, decode exception, absent store, fresh
+      install, corrupt fallback.
+
+### F4 — Remote `force_reset` non-blocking notifications (HIGH-01, review §5 item 4)
+
+- [ ] Call `reset()` immediately after the durable local marker; persist terminal local state
+      before any server notification; remove the awaited `notifyExecutingBestEffort` from the
+      destructive path.
+- [ ] Move transition/event notifications to a bounded best-effort/queued outbox path with
+      production callers (`queueTransition`/`drainOutbox`) and no coupling to reset completion;
+      update documentation claims accordingly.
+- [ ] Tests: transition fake that suspends/never returns → reset called once without waiting;
+      terminal local state persisted; outbox timeout/error never blocks or alters local result.
+
+### F5 — Direct-boot journal limitation documented (HIGH-02; D13)
+
+- Owner decision D13 accepts the in-memory direct-boot journal and at-least-once `force_reset`
+  re-execution; normal credential-protected mode remains exactly-once.
+- [x] Update D7/DECISIONS, README, ARCHITECTURE, VERIFICATION, and release/tester docs to state the
+      direct-boot limitation and remove exactly-once claims for direct boot (2026-12-29).
+- [ ] Confirm in F16 verification review that normal-mode idempotence/redelivery tests remain green
+      and no doc promises direct-boot exactly-once.
+
+### F6 — Conditional journal updates and reconcile/processor serialization (MED-03)
+
+- [ ] Make journal state updates conditional on expected states (`queued`/`received`/`executing`)
+      and check affected row count; serialize reconcile and processor or use a shared lock/
+      transaction; re-read the row before writing the marker.
+- [ ] Tests: `expireMissingPending` between read and marker leaves the row expired and reset
+      uncalled; concurrent terminal update/redelivery; existing journal tests updated.
+
+### F7 — Off-main trigger execution and backend timeout/isolation (HIGH-03; D14 option A)
+
+- Owner decision D14: option A (background execution + timeout/watchdog + overall budget); former
+  option C (process-per-backend isolation) is not adopted now.
+- [ ] Dispatch local trigger reset off the caller/main thread (goAsync/executor/foreground service
+      preserving lock isolation, recast, and no P2P/remote construction) with single-flight
+      preserved.
+- [ ] Add per-backend timeout/watchdog and an overall best-effort budget so a hung backend cannot
+      block remaining applicable backends; avoid overlapping destructive calls and report timed-out
+      attempts honestly (never as accepted/confirmed).
+- [ ] Tests: blocking/sleeping fake backend proves later backends run and the sequence is bounded;
+      trigger dispatch is not on the main thread; lock-failure/recast behavior unchanged.
+
+### F8 — Hidden-API exemptions and DPM binder bridges (HIGH-04)
+
+- [ ] Fix exemption prefixes to cover nested binder classes (`$Stub`/package scope) and apply
+      exemptions in both the Dhizuku and Device Owner binder bridges; do not mark exemptions
+      applied on failure; surface explicit Unsupported/Failed and keep CLI fallback for
+      provisioning.
+- [ ] JVM tests with fake nested reflection targets for prefix selection and exemption failure;
+      record API 28–36 device-matrix validation as a tester gate (no device run during
+      implementation).
+
+### F9 — Partial outcome honesty and P2P ACK mapping (MED-01, LOW-05)
+
+- [ ] When Debug Mode turns ON mid best-effort after any `COMPLETED` attempt, return a partial
+      outcome preserving completion and the blocked-before-completion report; map P2P ACK, remote
+      terminal state, and notifications honestly (never "not executed" after destructive work).
+- [ ] Handle `debug_blocked` ACK status in `P2PController` with user-visible feedback.
+- [ ] Tests: best-effort `COMPLETED` then Debug Mode ON; orchestrator + P2P/remote mapping; ACK
+      receiver covers all statuses.
+
+### F10 — Crash-safe Device Owner provisioning snapshot recovery (MED-02)
+
+- [ ] Persist a pending snapshot marker in durable storage before writing setup state; recover and
+      restore a pending snapshot on the next provisioner start/UI flow, clearing the marker only
+      after verified restore; keep snapshot-null and restore-failure handling.
+- [ ] Tests: simulated process death between write and restore with a new provisioner instance;
+      restore failure surfaced; no account/profile/package cleanup.
+
+### F11 — Device Owner setup helper policy and documentation (MED-05; D12)
+
+- Owner decision D12: keep legacy `Remove Profile` / `Disable Account Packages` helpers as an
+  optional, explicit, setup-only exception; `DeviceOwnerProvisioner` stays unchanged and never
+  deletes accounts/profiles/packages.
+- [x] Document the policy and exception in DECISIONS/README/ARCHITECTURE/REVIEWS and include
+      equivalent manual Android Settings instructions and destructive-effect warnings
+      (2026-12-29).
+- [ ] Align UI warning/manual-entry copy if needed; add a guard/static test that
+      `DeviceOwnerProvisioner` and trigger paths never call `removeManagedProfile`/`disablePackage`;
+      redact account diagnostics logs (also F14). Optional guided setup automation remains a future
+      enhancement candidate (D12).
+
+### F12 — Manual wipe port correctness and filesystem tests (MED-06)
+
+- [ ] Delete the contents of app data/cache rather than the root directory itself and report
+      per-item outcomes truthfully; define an API 29 scoped-storage strategy within minSdk 24 /
+      compileSdk 36 (no dependency/build-stack upgrades); include loose files in the external root
+      and document directory coverage.
+- [ ] Extract an injectable filesystem/port seam; JVM tests with temporary/fake directories for
+      partial failures, empty/missing dirs, and API branches; defer device checks to the approved
+      matrix.
+
+### F13 — Root readiness reflects connection errors (LOW-02)
+
+- [ ] Return `UNAVAILABLE` when bind failed/timed out or the service disconnected/died; reset
+      error state on close/retry; keep readiness non-prompting.
+- [ ] Tests with an injectable bind/connection seam: bind failure, timeout, disconnect, retry,
+      close.
+
+### F14 — Redact account diagnostics logging (LOW-03)
+
+- [ ] Log only account counts/redacted package identifiers; never full `dumpsys account list`
+      output; add a formatter/redaction test and static grep check.
+
+### F15 — Async support/tier status refresh (LOW-04)
+
+- [ ] Compute one support+tier snapshot off the main thread and reuse it for Home and the Quick
+      Settings tile; avoid duplicate `WipeBackends` construction/readiness calls; keep lifecycle
+      cancellation safe.
+- [ ] Test seam/threading proving UI/tile readiness is not invoked on main; behavior unchanged.
+
+### F16 — Verification closure, tester program, and pre-stable gate (all remaining findings)
+
+- [x] Create tester guidance and report template (`docs/orchestrator/TESTER_GUIDE.md`,
+      `docs/orchestrator/TESTER_REPORT_TEMPLATE.md`): non-destructive debug-build checks on
+      non-sacrificial hardware (Debug Mode ON only), destructive sacrificial-hardware matrix,
+      required report fields, and redaction rules (D14; 2026-12-29).
+- [ ] Close remaining test gaps from `REVIEWS.md`: direct-boot freshness/no protected-storage
+      dependency, hanging backend, hidden-API bridge, Debug Mode store failure/corruption, partial
+      outcome, provisioning interruption, journal race/multi-engine, Android manual port, full
+      P2P ingress gate (revoked/unpaired/unauthenticated transport), root/Shizuku bind/readiness.
+- [ ] Align remaining documentation inconsistencies (outbox retry, manual test claims, README/
+      DECISIONS after owner decisions); update `REVIEWS.md` status/evidence.
+- [ ] Run equipped/CI gates: web tests, `testDebugUnitTest`, `assembleDebug`, unsigned
+      `assembleRelease`; record evidence. Keep `v4.0.0` pre-release until the owner approves stable
+      promotion and tester coverage/sign-off (D9/D14/OPEN-2).
+
+## Future enhancements (not pre-stable gates)
+
+- **Guided/automated Device Owner setup prerequisites (D12):** optional explicit UI automation or
+  guided handling of accounts/managed profiles using setup-only helpers; must remain explicit,
+  confirmed, decoupled from triggers/wipe, and free of copied reference code. Déchaîner's audited
+  provisioning flow does not automate account/profile removal.
+- **Protected authoritative direct-boot store (D10):** revisit only in a separate branch after
+  tester validation on varied Android versions/OEMs; must never risk blocking emergency triggers
+  if protected storage is unreadable.
+- **Durable direct-boot journal / stronger process isolation (D13/D14):** optional future hardening
+  only if tester evidence justifies it; not required for stable under current owner decisions.

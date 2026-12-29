@@ -1,5 +1,26 @@
 # Changelog
 
+## Unreleased — post-review documentation (December 29, 2026)
+
+Documentation-only update; no app version, code, or release artifact change. `v4.0.0` remains a
+pre-release until the remaining review fix batches and tester coverage close.
+
+- Added the public-safe review register (`docs/orchestrator/REVIEWS.md`) with triage dispositions,
+  accepted risks/limitations, verification gaps, and owner resolutions D10–D14.
+- Documented the threat model and best-effort erasure priority: configuration/trigger secret in the
+  device-protected mirror is not treated as confidential against device compromise; no mandatory
+  protected-storage dependency may block pre-unlock triggers or wipe paths (D10); Debug Mode/D3/
+  requirement 6 remain unchanged and debug build vs Debug Mode is clarified (D11).
+- Clarified that `DeviceOwnerProvisioner` never deletes accounts/profiles/packages, while the
+  legacy P2P-screen setup wizard retains optional explicitly confirmed Shizuku-assisted helpers as a
+  documented setup-only exception with manual Android Settings instructions (D12).
+- Documented the accepted direct-boot remote journal limitation: `force_reset` may re-execute in
+  direct boot until the server marks it terminal/expired; normal credential-protected mode remains
+  exactly-once (D13).
+- Added staged tester guidance and report template (`docs/orchestrator/TESTER_GUIDE.md`,
+  `docs/orchestrator/TESTER_REPORT_TEMPLATE.md`): non-destructive debug-build checks on
+  non-sacrificial hardware and approved destructive checks on sacrificial hardware only (D14).
+
 ## WastedFork v4.0.0 - December 28, 2026
 
 App-only release: `versionCode` 45, `versionName` 4.0.0. Database schema and SQL release are
@@ -30,11 +51,13 @@ required.
 - Local triggers isolate screen locking from the wipe: a lock failure never skips reset or recast.
 - P2P `RESET_COMMAND` from an already paired and authenticated peer executes immediately without a
   mandatory local confirmation dialog; `RESET_ACK` is best-effort and never gates the wipe.
-- Remote `force_reset`: once recognized in the local encrypted journal, Debug Mode is checked first,
-  an `executing` attempt marker is persisted before the reset call, and the reset runs once without
-  waiting for server transitions. Server transitions/notifications are best-effort; interrupted,
-  redelivered, or terminal commands are never re-executed automatically. Direct-boot behavior uses
-  the boot-policy Debug Mode gate.
+- Remote `force_reset`: in normal credential-protected mode, once recognized in the local encrypted
+  journal, Debug Mode is checked first, an `executing` attempt marker is persisted before the reset
+  call, and the reset runs once without waiting for server transitions. Server
+  transitions/notifications are best-effort; interrupted, redelivered, or terminal commands are
+  never re-executed automatically. Direct boot uses the boot-policy Debug Mode gate and an
+  in-memory journal, so `force_reset` may re-execute until the server marks it terminal/expired
+  (accepted at-least-once limitation, D13).
 - Remote Management and P2P UI copy updated for the new reset behavior.
 
 ### Behavior Changes

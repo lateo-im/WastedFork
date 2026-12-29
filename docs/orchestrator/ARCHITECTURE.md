@@ -7,6 +7,38 @@ semantics and test obligations remain unchanged.
 Read [`AGENTS.md`](../../AGENTS.md) for non-negotiable requirements and [`ROADMAP.md`](../../ROADMAP.md)
 for milestone order and acceptance criteria.
 
+## Threat model and post-review policy (2026-12-29)
+
+Owner decisions D10–D14 in [`DECISIONS.md`](DECISIONS.md) define the current policy:
+
+- **Best-effort erasure priority (D10):** the primary adversary is someone who wants to read or
+  retain user data, not someone who tries to sabotage trigger configuration or extract the local
+  trigger secret. Trigger configuration and secret in the device-protected preference mirror are
+  not treated as confidential against device/forensic compromise (LOW-01 accepted risk).
+- **Pre-unlock configuration freshness (D10/D11):** the device-protected plaintext mirror is the
+  pre-unlock configuration store; it must be updated synchronously (write-through) on every
+  relevant write from every writer (`enabled`, `triggers`, `wipe_data`, `debug_mode`, recast
+  settings, secret). Do not rely on a one-time copy or per-instance listeners. No mandatory
+  protected/encrypted pre-unlock storage dependency may block trigger delivery or the wipe path; a
+  protected authoritative store is a future hardening candidate only after tester validation.
+  Direct-boot paths read the fresh mirror.
+- **Debug Mode (D11):** upstream Wasted feature retained as the single global suppression gate.
+  ON or corrupt/unreadable state means zero destructive calls, re-read at boundaries; unset defaults
+  to debug builds ON and release builds OFF; explicit stored value wins; Remote Management enable
+  still forces ON. Documentation must distinguish the debug build from the runtime Debug Mode
+  switch.
+- **Device Owner setup exception (D12):** `DeviceOwnerProvisioner` never deletes accounts, managed
+  profiles, or packages. Legacy P2P-screen setup helpers (`Remove Profile`, `Disable Account
+  Packages`) remain optional, explicitly confirmed setup-only actions documented with equivalent
+  manual Android Settings instructions; never called by triggers, P2P reset, remote commands, or
+  the provisioner.
+- **Direct-boot remote journal (D13):** the normal credential-protected journal is exactly-once;
+  the direct-boot journal is process-local/in-memory and `force_reset` may re-execute until the
+  server marks it terminal/expired (accepted at-least-once limitation, not a bootloop).
+- **Runtime robustness (D14/F7):** planned follow-up moves local trigger wipe execution off the
+  caller/main thread, adds per-backend timeout/watchdog and an overall best-effort budget, and
+  continues after a hung backend while reporting outcomes honestly.
+
 ## 1. Component map
 
 ```text
@@ -30,6 +62,7 @@ Local triggers (Utils.fire): Application, Broadcast, Notification, PanicKit, Sho
 
 Separate explicit setup flows (never invoked by a trigger):
         DeviceOwnerProvisioner (B)      Privilege setup UI: root / Dhizuku permission (C)
+        Optional legacy P2P-screen Device Owner setup helpers (explicit confirmation only, D12)
 ```
 
 P2P, pairing, channel authentication, remote enrollment/network/server, UI dialogs, and remote
@@ -156,6 +189,11 @@ Additional requirements:
   `ManualWipeBackend` is always last. A full reset accepted earlier ends the sequence.
 - The single-flight lock remains process-wide (as in baseline `ResetExecutor.companion.executionLock`).
   The orchestrator itself may stay lock-free so concurrency is tested through the facade.
+- Planned post-review hardening (D14/F7): local triggers dispatch the wipe off the main thread
+  and the orchestrator enforces per-backend timeout/watchdog plus an overall best-effort budget so
+  a hung backend cannot block later applicable backends; timed-out attempts are reported honestly
+  (never as accepted/confirmed). Mid-sequence Debug Mode blocking after a completed best-effort
+  attempt must preserve the partial outcome honestly (F9).
 
 ### 2.3 Backend catalog and order
 
@@ -246,8 +284,12 @@ Flow:
    exceptions; best-effort call `forceUpdateUserSetupComplete` through the privileged DPM bridge
    (version-guarded) so the platform observes the restored value. A restore failure must be logged
    and surfaced (result message/warning), not swallowed.
-8. **No destructive cleanup:** never remove accounts, managed profiles, or packages automatically.
-   Account/profile errors map to actionable user-readable messages; the user resolves them.
+8. **No destructive cleanup in the provisioner:** never remove accounts, managed profiles, or
+   packages automatically. Account/profile errors map to actionable user-readable messages; the
+   user resolves them. The legacy P2P-screen setup UI may expose optional, explicitly confirmed
+   Shizuku-assisted `Remove Profile` / `Disable Account Packages` helpers (documented in D12);
+   they are setup-only, never called by this provisioner, triggers, P2P reset, or remote commands,
+   and documentation must give equivalent manual Android Settings instructions and warnings.
 9. Binder reflection/private API differences across Android versions are confined to
    `DeviceOwnerBinderBridge`; unsupported versions return a typed fallback signal to run the CLI
    path instead of crashing.
@@ -327,8 +369,10 @@ All local triggers converge on `Utils.fire(trigger, safe)`:
 
 ### 5.3 Remote `force_reset`
 
-The local encrypted command journal is authoritative for idempotency once a `force_reset` row exists
-locally. Enrollment/network is still how new commands arrive; it is not a gate after recognition.
+In normal credential-protected mode, the local encrypted command journal is authoritative for
+idempotency once a `force_reset` row exists locally. Enrollment/network is still how new commands
+arrive; it is not a gate after recognition. Direct boot uses the in-memory
+`DirectBootCommandDao` and has the accepted at-least-once re-execution limitation in item 8/D13.
 
 Target `RemoteCommandProcessor.executeForceReset` behavior:
 
@@ -358,8 +402,13 @@ Target `RemoteCommandProcessor.executeForceReset` behavior:
    `interrupted_before_reset`) and notify server best-effort; never call `reset()` for it.
 7. **Redelivery/idempotence.** A repeated server delivery of the same command ID must be ignored by
    the local journal (`insertCommand` IGNORE + terminal/non-pending state), never re-executed.
-8. **Direct boot.** Keep the direct-boot composition and `bootPolicy.debugMode` as the fail-closed
-   gate in that mode; remove only the server/support pre-gates. Other remote command types
+8. **Direct boot (D13 accepted limitation).** Keep the direct-boot composition and
+   `bootPolicy.debugMode` as the fail-closed gate in that mode; remove only the server/support
+   pre-gates. Because the direct-boot journal is process-local in memory, a `force_reset` may be
+   re-reconciled and re-executed after process death, reboot, a new engine instance, or redelivery
+   until the server marks it terminal/expired. This is at-least-once by design under the emergency
+   threat model and is not a bootloop. Normal credential-protected mode remains exactly-once; a
+   durable direct-boot journal is only a future hardening candidate. Other remote command types
    (`reset_timer`, `lock_now`, `debug_mode_on/off`) keep their current behavior and tests.
 
 `RemoteCommandProcessorTest` updates: force reset executes once with all server transitions failing;
