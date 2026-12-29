@@ -630,7 +630,9 @@ release asset changed.
   `RemoteCommandProcessorTest` +4 (BestEffort timeout terminal/event, misleading BestEffort report
   fallback, real mixed Partial remote event, misleading Partial reason filter).
 - **Gates:** local `testDebugUnitTest` 506/506 (54 suites, 0 failures/errors/skips), `assembleDebug`,
-  unsigned `assembleRelease`, web tests 94/94; generated assets inspected and restored.
-  Non-destructive only; F20 independent re-verification remains pending; `v4.0.0` remains OUTDATED
-  and no version bump/tag/release was performed. Commit/CI evidence is recorded in the follow-up
-  verification docs commit after push.
+  unsigned `assembleRelease`, web tests 94/94; generated assets inspected and restored. Commit
+  `d02d7d4`;
+  [Android CI run 52579110989](https://github.com/lateo-im/WastedFork/actions/runs/52579110989) and
+  [wrapper validation run 52579111132](https://github.com/lateo-im/WastedFork/actions/runs/52579111132)
+  succeeded. Non-destructive only; F20 independent re-verification remains pending; `v4.0.0` remains
+  OUTDATED and no version bump/tag/release was performed.

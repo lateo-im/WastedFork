@@ -253,8 +253,8 @@ device, emulator, ADB, or destructive operation used. Commands were run from the
 | `.\gradlew.bat assembleDebug --no-daemon --console=plain` | **PASS** | Debug APK assembled; generated assets inspected and restored because they were incidental line-ending/hash churn only. |
 | `.\gradlew.bat assembleRelease --no-daemon --console=plain` | **PASS** | Unsigned release APK assembled for verification only (not published). |
 | `node --test tests/*.test.js` (`web/`) | **PASS** | 94 tests, 94 passed, 0 failed, 0 skipped. |
-| GitHub Actions Android CI | **RECORDED AFTER PUSH** | Run ID/URL recorded in the follow-up verification docs commit after push. |
-| GitHub Actions wrapper validation | **RECORDED AFTER PUSH** | Run ID/URL recorded in the follow-up verification docs commit after push. |
+| GitHub Actions Android CI on commit `d02d7d4` ([run `52579110989`](https://github.com/lateo-im/WastedFork/actions/runs/52579110989)) | **PASS** | Web tests, JVM unit tests, `assembleDebug`, and unsigned `assembleRelease` succeeded. |
+| GitHub Actions wrapper validation on commit `d02d7d4` ([run `52579111132`](https://github.com/lateo-im/WastedFork/actions/runs/52579111132)) | **PASS** | Gradle wrapper validation succeeded. |
 | On-device checks | **NOT RUN** | Prohibited during implementation; device/tester gates remain approved gates (`TESTER_GUIDE.md`, D9/D14/OPEN-2). |
 
 ## 4. Required test coverage by milestone

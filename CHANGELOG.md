@@ -44,7 +44,8 @@ pending.
   Partial event, misleading Partial reason filter); 506 JVM tests total across 54 suites;
   `ARCHITECTURE.md` and status docs aligned (D10–D15 unchanged). Local gates:
   `testDebugUnitTest` 506/506, `assembleDebug`, unsigned `assembleRelease`, web tests 94/94;
-  generated assets inspected and restored. Commit/CI evidence recorded after push.
+  generated assets inspected and restored. Commit `d02d7d4` passed Android CI (run `52579110989`)
+  and Gradle wrapper validation (run `52579111132`).
   Non-destructive only; F20 independent re-verification pending.
 
 ## Unreleased — review-3 fix batch F20-fix (December 29, 2026)
