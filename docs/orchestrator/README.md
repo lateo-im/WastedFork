@@ -47,8 +47,11 @@ needed to continue the work without prior chat context is in this repository.
   lifecycle/tests) are complete (2026-12-29). The third independent verification review (review-3)
   returned **NO-GO** with residual findings R-1–R-5; **F20-fix** (Recast per-field debounce,
   trigger-service start/submit/idle-stop serialization, P2P partial timeout ACK wording,
-  reconciliation warning wording, architecture wording) is complete (2026-12-29, F20 independent
-  re-verification pending). The `v4.0.0`
+  reconciliation warning wording, architecture wording) is complete (2026-12-29). The fourth
+  independent verification review (review-4) verified R-1/R-2/R-4/R-5 but returned **NO-GO** with
+  residuals N-1/N-2 (timeout outcome wording) and documentation note N-3, all fixed in **F20-fix2**
+  (2026-12-29); F20 independent re-verification remains pending (R-3/NEW-06 partial until then).
+  The `v4.0.0`
   pre-release is marked **OUTDATED** on GitHub and
   its APKs predate F1–F16; do not use them for testing. A refreshed `v4.0.1` pre-release will
   follow only after F20. Stable promotion remains gated by project-owner approval and tester

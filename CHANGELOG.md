@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased — second/third review fixes pending (December 29, 2026)
+## Unreleased — second/third/fourth review fixes pending (December 29, 2026)
 
 No app version, package, dependency, build-stack, or release artifact change yet. The second
 independent delta review of `v4.0.0..204d345` (`evidence/review-2.md`, local) returned **NO-GO** for
@@ -8,10 +8,44 @@ freezing v4.0.1: two High blockers (NEW-01 startup Debug Mode reconciliation, NE
 process anchoring) and regressions NEW-03–NEW-08 required fix batches **F17–F19** and the **F20**
 verification gate. F17–F19 (including F18-corr/D15) are complete. The third independent verification
 review of `204d345..412b0dc` (`evidence/review-3.md`, local) returned **NO-GO** with residual
-findings R-1–R-5, all fixed in **F20-fix**. The **F20** independent verification gate remains
-pending. The published `v4.0.0` pre-release is marked **OUTDATED** (its binaries predate F1–F16) and
-must not be used for testing; a refreshed `v4.0.1` pre-release will follow after F20. Details:
+findings R-1–R-5, all fixed in **F20-fix**. The fourth independent verification review of
+`412b0dc..950c6d4` (`evidence/review-4.md`, local) verified R-1/R-2/R-4/R-5 but returned **NO-GO**
+with residuals N-1/N-2 (timeout outcome wording) and documentation note N-3, all fixed in
+**F20-fix2** (see below). The **F20** independent verification gate remains pending. The published
+`v4.0.0` pre-release is marked **OUTDATED** (its binaries predate F1–F16) and must not be used for
+testing; a refreshed `v4.0.1` pre-release will follow after F20. Details:
 [`docs/orchestrator/REVIEWS.md`](docs/orchestrator/REVIEWS.md) and `ROADMAP.md`.
+
+## Unreleased — review-4 fix batch F20-fix2 (December 29, 2026)
+
+No app version, package, dependency, build-stack, or release artifact change; `v4.0.0` remains a
+pre-release marked **OUTDATED**. F20-fix2 addresses the residual findings N-1/N-2 and documentation
+note N-3 from the fourth independent review (review-4). F20 independent re-verification remains
+pending.
+
+- **N-1 (mixed timeout partial wording):** `WipeOrchestrator.debugBlockedMidSequence` now selects
+  timeout-safe wording whenever any attempt is `TIMED_OUT`; a mixed full-reset `TIMED_OUT` +
+  best-effort `COMPLETED` sequence reports completed best-effort work, the timeout/possibly
+  destructive work, and "full factory reset was not confirmed" instead of "not initiated".
+  `P2PResetCommandHandler.resetAckMessage` filters partial reasons containing "not initiated"/"not
+  executed"/"no destructive work" when report/attempts are timeout or possibly destructive, and
+  `RemoteCommandProcessor.partialWipeMessage` applies the same filter.
+- **N-2 (remote BestEffort timeout event):** `RemoteCommandProcessor.emitForceResetOutcome` for
+  `ResetResult.BestEffort` now uses a timeout-aware message derived from `result.message`/report
+  ("timed out"/"full factory reset was not confirmed", never "not initiated"/"not executed"/"no
+  destructive work"), with a timeout-safe fallback for misleading messages; terminal `failed`
+  state and `best_effort` result code are unchanged.
+- **N-3 (release runbook alignment):** `docs/orchestrator/RELEASE.md` status table, banner and
+  closure notes now reference review-3/R-1–R-5, F20-fix, review-4/N-1–N-3 and F20-fix2 while F20
+  remains pending and `v4.0.0` remains OUTDATED; no version bump, signing, tag, or release.
+- **Tests/docs:** new tests in `WipeOrchestratorTest` (+1 mixed timeout/completion wording),
+  `P2PResetCommandHandlerTest` (+2 real mixed mapping/ACK and misleading-reason filter), and
+  `RemoteCommandProcessorTest` (+4 BestEffort timeout event/terminal and fallback, real mixed
+  Partial event, misleading Partial reason filter); 506 JVM tests total across 54 suites;
+  `ARCHITECTURE.md` and status docs aligned (D10–D15 unchanged). Local gates:
+  `testDebugUnitTest` 506/506, `assembleDebug`, unsigned `assembleRelease`, web tests 94/94;
+  generated assets inspected and restored. Commit/CI evidence recorded after push.
+  Non-destructive only; F20 independent re-verification pending.
 
 ## Unreleased — review-3 fix batch F20-fix (December 29, 2026)
 

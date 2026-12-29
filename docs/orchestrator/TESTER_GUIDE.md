@@ -9,10 +9,12 @@ Use [`TESTER_REPORT_TEMPLATE.md`](TESTER_REPORT_TEMPLATE.md) for every report.
 
 > **v4.0.0 is OUTDATED (2026-12-29): do not use its APKs for testing.** Those binaries predate the
 > F1–F16 fixes, and the second independent review (review-2) returned NO-GO for freezing v4.0.1.
-> F17–F19 (including F18-corr/D15) are complete; the third independent review (review-3) also
-> returned NO-GO with residual findings R-1–R-5, which are fixed in F20-fix. The F20 independent
-> verification gate remains pending; wait for the refreshed `v4.0.1` pre-release after F20, and
-> the tester instructions below apply to that refreshed build.
+> F17–F19 (including F18-corr/D15) are complete; the third independent review (review-3) returned
+> NO-GO with residual findings R-1–R-5 fixed in F20-fix, and the fourth independent review
+> (review-4) returned NO-GO with residuals N-1–N-3 (timeout outcome wording and release-doc
+> alignment) fixed in F20-fix2. The F20 independent verification gate remains pending; wait for the
+> refreshed `v4.0.1` pre-release after F20, and the tester instructions below apply to that
+> refreshed build.
 
 ## Safety rules (mandatory)
 
@@ -114,8 +116,10 @@ Record every wipe/reboot and stop if the device behaves unexpectedly.
 - **Outcomes:** full factory reset (`Initiated`) vs best-effort (`BestEffort`) vs `Partial`
   (best-effort completed or a timed-out possibly destructive attempt before Debug Mode blocked
   remaining backends) vs `Failed` vs `DebugBlocked`; verify P2P ACK and remote terminal state
-  reflect the local outcome honestly and never report "not executed"/"no destructive work" after
-  destructive work completed or a timeout occurred.
+  reflect the local outcome honestly and never report "not initiated"/"not executed"/"no
+  destructive work" after a full-reset timeout, destructive work completed, or a timeout occurred.
+  Include the mixed full-reset timeout + best-effort completion partial path and remote
+  `BestEffort` with a timed-out full reset (N-1/N-2).
 - **Remote/direct boot (D13):** direct-boot `force_reset` before first unlock; process death/reboot
   or engine restart after transitions fail may lead to re-execution (accepted at-least-once
   limitation; record occurrences and ensure no bootloop). Normal credential-protected mode must not
@@ -170,15 +174,17 @@ instead of a public issue with exploit steps.
 
 ## Stable promotion
 
-**Pre-stable gate (2026-12-29, updated after review-3 F20-fix):** the second independent delta
-review and the third verification review (review-3) returned **NO-GO** for freezing v4.0.1; F17
-(Debug Mode startup reconciliation and unlocked storage robustness), F18 (local trigger
-foreground-service anchor, P2P local reset off-main), F18-corr (NEW-04 reclassified — not a defect —
-under owner D15: duplicate local triggers are accepted and queued sequentially), F19 (timeout
-outcome honesty, outbox chain blocking, tile lifecycle/test closure), and F20-fix (review-3
-residuals R-1–R-5: Recast per-field debounce, trigger-service start/submit/idle-stop serialization,
-P2P partial timeout ACK wording, reconciliation warning wording, architecture wording) are
-complete; the F20 independent verification gate is pending. The `v4.0.0`
+**Pre-stable gate (2026-12-29, updated after review-4 F20-fix2):** the second independent delta
+review, the third verification review (review-3) and the fourth verification review (review-4)
+returned **NO-GO** for freezing v4.0.1; F17 (Debug Mode startup reconciliation and unlocked storage
+robustness), F18 (local trigger foreground-service anchor, P2P local reset off-main), F18-corr
+(NEW-04 reclassified — not a defect — under owner D15: duplicate local triggers are accepted and
+queued sequentially), F19 (timeout outcome honesty, outbox chain blocking, tile lifecycle/test
+closure), F20-fix (review-3 residuals R-1–R-5: Recast per-field debounce, trigger-service
+start/submit/idle-stop serialization, P2P partial timeout ACK wording, reconciliation warning
+wording, architecture wording), and F20-fix2 (review-4 residuals N-1–N-3: mixed timeout partial
+wording, remote BestEffort timeout event, RELEASE.md alignment) are complete; the F20 independent
+verification gate is pending (R-3/NEW-06 remain partial until re-verification). The `v4.0.0`
 pre-release is **OUTDATED** - do not use its APKs for testing. Wait for the refreshed `v4.0.1`
 pre-release after F20, then use it for the staged tester program.
 

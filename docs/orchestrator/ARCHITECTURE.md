@@ -188,8 +188,11 @@ sealed class ResetResult {
   `blockedBackendIds` (remaining full-reset + best-effort backends if the boundary is in the
   full-reset phase, remaining best-effort backends otherwise), names the blocked remainder in
   `message`, and must never be mapped to "not executed"/`debug_blocked` in P2P ACK, remote state,
-  or notifications. Timeout-only partial outcomes use neutral wording stating that timed-out
-  attempts may have performed destructive work and the factory reset was not confirmed.
+  or notifications. When any attempt is `TIMED_OUT` (including a mixed full-reset timeout +
+  best-effort completion sequence), the wording reports the completed best-effort work if any,
+  states that timed-out attempts may have performed destructive work, and says the factory reset
+  was not confirmed; it never claims "not initiated"/"not executed"/"no destructive work". Only
+  non-timeout completed-best-effort partials may say the full factory reset was not initiated.
 - `DebugBlocked` is returned when Debug Mode is ON/unreadable at entry or before any backend (or
   after only `FAILED`/`NOT_APPLICABLE` attempts, i.e. no completed or timed-out possibly destructive
   attempt); it contains zero destructive calls for the blocked boundary (and any earlier attempts in
@@ -278,10 +281,11 @@ Additional requirements:
   duplicate overlapping attempt of the same backend while continuing other backends.
   Mid-sequence Debug Mode blocking after a completed best-effort attempt or a timed-out
   (possibly destructive) attempt returns `ResetResult.Partial` with the report and blocked
-  remainder (F9/F19); timeout-only partial wording never claims "not executed"/"no destructive
-  work". Best-effort outcomes that include a timed-out full reset report the factory reset as
-  unconfirmed, and failure messages prefer timeout details. The Debug Mode gate still guarantees
-  zero destructive calls for every blocked boundary.
+  remainder (F9/F19); timeout partial wording (including mixed full-reset timeout + best-effort
+  completion) never claims "not initiated"/"not executed"/"no destructive work" and says the
+  factory reset was not confirmed (F20-fix2). Best-effort outcomes that include a timed-out full
+  reset report the factory reset as unconfirmed, and failure messages prefer timeout details. The
+  Debug Mode gate still guarantees zero destructive calls for every blocked boundary.
 
 ### 2.3 Backend catalog and order
 
@@ -534,9 +538,11 @@ All local triggers converge on `Utils.fire(trigger, safe)`:
   contains a timed-out/completed attempt maps to an honest `partial` ACK instead of
   `debug_blocked`. The `partial` ACK wording says the full factory reset was not confirmed (never
   "not initiated") when a full-reset attempt timed out and may have been initiated late, matching
-  the orchestrator/remote timeout wording (R-3). The ACK receiver maps every status (`confirmed`,
-  `best_effort`, `partial`, `debug_blocked`, `declined`, `failed`) to visible UI feedback, including
-  `debug_blocked` (LOW-05).
+  the orchestrator/remote timeout wording (R-3); in addition, the `partial` branch drops any
+  appended reason that claims "not initiated"/"not executed"/"no destructive work" when the
+  report/attempts are timeout or possibly destructive (N-1/F20-fix2). The ACK receiver maps every
+  status (`confirmed`, `best_effort`, `partial`, `debug_blocked`, `declined`, `failed`) to visible
+  UI feedback, including `debug_blocked` (LOW-05).
 - Send `RESET_ACK` after the local attempt as best-effort; a failed/slow/absent ACK must not change
   the local result or delay the next trigger. Extract a pure/testable handler seam (e.g.
   `P2PResetCommandHandler`) taking execute + ack callbacks so JVM tests can assert single execution
@@ -581,7 +587,13 @@ Target `RemoteCommandProcessor.executeForceReset` behavior:
    `best_effort_partial` and an honest partial notification, never `debug_blocked`/not executed
    after destructive work already completed or a timeout may have performed destructive work; a
    defensive `DebugBlocked` report containing a timed-out/completed attempt maps the same way
-   (F19). The row must never return to `queued`/`received`/
+   (F19). The partial event wording filters misleading "not initiated"/"not executed"/"no
+   destructive work" claims when the report/message signals a timeout or possibly destructive work
+   (N-1/F20-fix2). `BestEffort` maps to terminal `failed` with result code `best_effort`; its
+   notification event uses `result.message`/report with timeout-aware wording ("timed out"/"full
+   factory reset was not confirmed", never "not initiated"/"not executed"/"no destructive work"
+   when a full-reset attempt timed out; N-2/F20-fix2). The row must never return to
+   `queued`/`received`/
    `executing` for another destructive attempt. Force-reset server transitions are queued in the
    encrypted outbox via `queueTransition` only after the local terminal state is persisted and are
    drained separately by `drainOutbox` with bounded attempts and a per-call timeout. Outbox retries
@@ -622,7 +634,10 @@ command is never executed; marker persistence failure prevents reset; `expireMis
 row read and marker leaves the row expired with no reset; concurrent terminal update/redelivery and
 multi-engine runs execute once; reconcile waits on the shared journal lock; direct boot uses the
 correct debug gate; timeout partial results and timeout reports under Debug Mode map honestly to
-`failed`/`best_effort_partial` without "not executed"/"no destructive work" wording; other command
-tests remain unchanged. `RemoteSyncCoordinator`/DAO tests cover bounded outbox retry/timeout,
+`failed`/`best_effort_partial` without "not executed"/"no destructive work" wording; mixed
+full-reset timeout + best-effort partial results and the defensive misleading-reason fallback emit
+timeout-safe events; `BestEffort` with a timed-out full-reset report keeps terminal
+`failed`/`best_effort` and emits "timed out"/"not confirmed" wording without "not
+initiated"/"not executed"/"no destructive work"; other command tests remain unchanged. `RemoteSyncCoordinator`/DAO tests cover bounded outbox retry/timeout,
 ordered chains, deferred later transitions, and F19 chain cancellation/blocking after fatal `Drop`
 or exhausted `maxAttempts` (no out-of-order sends); no server schema/migration changes are required.

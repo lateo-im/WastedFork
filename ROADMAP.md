@@ -44,10 +44,21 @@ lifecycle/test closure) is complete (2026-12-29).
 R-1 Recast per-field debounce regression (F17), R-2 trigger-service start/submit/idle-stop
 concurrency race (F18/D15), R-3 P2P partial ACK timeout wording residue (F19), R-4 reconciliation
 warning UI wording, R-5 architecture wording. All five are fixed in **F20-fix** (2026-12-29; see
-below). The **F20 verification gate** remains pending until independent re-verification of
-F17–F19 + F20-fix and closure of R-1–R-5; `v4.0.0` remains **OUTDATED**; no version bump, tag, or
-release was performed. Stable promotion still requires project-owner approval and tester
-coverage/sign-off (D9/D14/OPEN-2).
+below).
+
+**Fourth review (review-4, 2026-12-29):** independent verification review of `412b0dc` → `950c6d4`
+(`evidence/review-4.md`, local gitignored) returned **NO-GO** with two Low outcome-honesty
+residuals and one documentation note: R-1, R-2, R-4 and R-5 were verified and the review-2
+closures NEW-01/NEW-02/NEW-03/NEW-04(D15)/NEW-05/NEW-07/NEW-08 remained closed, but N-1 (mixed
+full-reset `TIMED_OUT` + best-effort `COMPLETED` partial wording still claimed "full factory reset
+was not initiated" in orchestrator/P2P/remote outputs), N-2 (remote `BestEffort` event with a
+timed-out full reset used hardcoded "not initiated" wording) and N-3 (`RELEASE.md` not aligned to
+review-3/F20-fix) remained. N-1/N-2/N-3 are fixed in **F20-fix2** (2026-12-29; see below);
+R-3/NEW-06 stay partial until the F20 independent re-verification confirms the fixes. The **F20
+verification gate** remains pending until independent re-verification of F17–F19 + F18-corr +
+F20-fix + F20-fix2 and closure of R-1–R-5 and N-1–N-3; `v4.0.0` remains **OUTDATED**; no version
+bump, tag, or release was performed. Stable promotion still requires project-owner approval and
+tester coverage/sign-off (D9/D14/OPEN-2).
 
 ## Operating rules
 
@@ -1020,15 +1031,52 @@ pre-release marked OUTDATED; no version bump, tag, or release.
   [wrapper validation run 52570607005](https://github.com/lateo-im/WastedFork/actions/runs/52570607005)
   succeeded.
 
-### F20 — Review-2/review-3 verification gate and v4.0.1 readiness (NEW-01–NEW-08, R-1–R-5)
+### F20-fix2 — Review-4 residual fixes (N-1–N-3)
 
-**Status:** Pending independent re-verification (F17–F19 and F20-fix are complete). `v4.0.0`
-remains a pre-release marked OUTDATED; no version bump, tag, or release.
+**Status:** Complete (2026-12-29); F20 independent re-verification pending. `v4.0.0` remains a
+pre-release marked OUTDATED; no version bump, tag, or release.
 
-- [ ] Run an independent focused verification review of F17–F19 + F20-fix against
-      `evidence/review-2.md` and `evidence/review-3.md`; triage any residual/new finding; all
-      blockers, regressions, and residual findings R-1–R-5 closed or explicitly accepted by the
-      owner and recorded in REVIEWS/DECISIONS.
+- [x] **N-1 (timeout-aware mixed partial wording):** in `WipeOrchestrator.debugBlockedMidSequence`,
+      never use the "full factory reset was not initiated" partial wording when attempts contain a
+      `TIMED_OUT` (in particular a full-reset timeout); a mixed `TIMED_OUT` + `COMPLETED` sequence
+      reports the completed best-effort work, the timeout/possibly destructive work, and "full
+      factory reset was not confirmed". In `P2PResetCommandHandler.resetAckMessage` the `partial`
+      branch filters misleading "not initiated"/"not executed"/"no destructive work" reasons when
+      report/attempts are timeout or possibly destructive; `RemoteCommandProcessor.partialWipeMessage`
+      applies the same filter. Tests cover the real mixed orchestrator path, P2P `mapResult` + ACK
+      mapping, and the remote `COMMAND_FAILED` event.
+- [x] **N-2 (remote BestEffort timeout wording):** `RemoteCommandProcessor.emitForceResetOutcome`
+      for `ResetResult.BestEffort` now derives the event message from `result.message`/report via a
+      timeout-aware helper so a best-effort result with a timed-out full reset says "timed
+      out"/"full factory reset was not confirmed" and never "not initiated"/"not executed"/"no
+      destructive work"; misleading messages fall back to timeout-safe wording. Terminal local state
+      `failed` and outbox result code `best_effort` are preserved and documented. Tests cover the
+      timeout event/terminal mapping and the misleading-message fallback.
+- [x] **N-3 (documentation alignment):** `RELEASE.md` status table/banner/notes aligned to
+      review-3/R-1–R-5, F20-fix, review-4/N-1–N-3 and F20-fix2 while `v4.0.0` remains OUTDATED and
+      the F20 gate stays pending; no version/tag/release change.
+- Evidence (2026-12-29): `WipeOrchestrator` timeout-aware mixed partial constant/selection; P2P
+  partial ACK reason filtering; remote `partialWipeMessage` filter + `bestEffortWipeMessage`
+  helper; `ARCHITECTURE.md` contracts and status docs aligned (D10–D15 unchanged). New/extended
+  tests: `WipeOrchestratorTest` +1 (mixed full-reset timeout + best-effort completion + Debug Mode
+  ON wording), `P2PResetCommandHandlerTest` +2 (real mixed orchestrator `mapResult`/ACK wording,
+  misleading partial reason filter), `RemoteCommandProcessorTest` +4 (BestEffort timeout
+  event/terminal, misleading BestEffort report fallback, real mixed Partial remote event,
+  misleading Partial reason filter). 506 JVM tests (54 suites), 0 failures/errors/skips,
+  `assembleDebug`, unsigned `assembleRelease`, and 94 web tests passed locally; generated assets
+  inspected and restored. Non-destructive only; device/tester gates remain per `TESTER_GUIDE.md`
+  (D9/D14/OPEN-2). Commit/CI evidence is recorded in the follow-up verification docs commit after
+  push (see `REVIEWS.md`/`VERIFICATION.md`).
+
+### F20 — Review-2/review-3/review-4 verification gate and v4.0.1 readiness (NEW-01–NEW-08, R-1–R-5, N-1–N-3)
+
+**Status:** Pending independent re-verification (F17–F19, F18-corr, F20-fix and F20-fix2 are
+complete). `v4.0.0` remains a pre-release marked OUTDATED; no version bump, tag, or release.
+
+- [ ] Run an independent focused verification review of F17–F19 + F18-corr + F20-fix + F20-fix2
+      against `evidence/review-2.md`, `evidence/review-3.md` and `evidence/review-4.md`; triage any
+      residual/new finding; all blockers, regressions, and residual findings R-1–R-5 and N-1–N-3
+      closed or explicitly accepted by the owner and recorded in REVIEWS/DECISIONS.
 - [ ] Verify alignment with D15/F18-corr: duplicate local triggers are accepted and queued
       sequentially with no `TriggerFlightGate`/`duplicateRejected`, while the process-wide
       `ResetExecutor` lock and `WipeAttemptRegistry` remain for genuinely simultaneous or

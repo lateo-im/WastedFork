@@ -951,6 +951,49 @@ class WipeOrchestratorTest {
     }
 
     @Test
+    fun `mixed full reset timeout and best effort completion then debug mode on uses timeout safe wording`() {
+        var debug = false
+        val full = backend(
+            "do_mixed_timeout",
+            WipeCapability.FULL_RESET,
+            WipeOutcome.TIMED_OUT,
+            message = "Backend timed out after 100 ms; result not accepted or confirmed",
+        )
+        val root = FakeWipeBackend(
+            id = "root_mixed_completed",
+            capability = WipeCapability.BEST_EFFORT,
+            outcome = WipeOutcome.COMPLETED,
+            onAttempt = { debug = true },
+        )
+        val manual = backend(
+            "manual_mixed_blocked",
+            WipeCapability.BEST_EFFORT,
+            WipeOutcome.COMPLETED,
+        )
+
+        val result = WipeOrchestrator(listOf(full, root, manual)) { debug }.execute()
+
+        assertTrue(result is ResetResult.Partial)
+        val partial = result as ResetResult.Partial
+        assertEquals(
+            listOf("do_mixed_timeout", "root_mixed_completed"),
+            partial.report.attempts.map { it.backendId },
+        )
+        assertEquals(
+            listOf(WipeOutcome.TIMED_OUT, WipeOutcome.COMPLETED),
+            partial.report.attempts.map { it.outcome },
+        )
+        assertEquals(listOf("manual_mixed_blocked"), partial.blockedBackendIds)
+        assertEquals(0, manual.attemptCalls)
+        assertTrue(partial.message.contains("timed out", ignoreCase = true))
+        assertTrue(partial.message.contains("not confirmed", ignoreCase = true))
+        assertTrue(partial.message.contains("completed", ignoreCase = true))
+        assertFalse(partial.message.contains("not initiated", ignoreCase = true))
+        assertFalse(partial.message.contains("not executed", ignoreCase = true))
+        assertFalse(partial.message.contains("no destructive work", ignoreCase = true))
+    }
+
+    @Test
     fun `timed out full reset followed by best effort completion reports unconfirmed reset`() {
         val full = backend(
             "do_timeout_then_best_effort",

@@ -4,7 +4,7 @@ Public-safe tracking register for code review findings. It records confirmed tri
 severity, area, owner dispositions, and the fix batch owned by [`ROADMAP.md`](../../ROADMAP.md).
 Owner decisions are canonical in [`DECISIONS.md`](DECISIONS.md) (D10–D15, 2026-12-29).
 
-**Pre-stable gate (2026-12-29, updated after review-3 F20-fix):** **NO-GO for freezing v4.0.1.**
+**Pre-stable gate (2026-12-29, updated after review-4 F20-fix2):** **NO-GO for freezing v4.0.1.**
 Batches F1–F16 from review-1 are complete and verified. The second independent delta review
 (`evidence/review-2.md`, local and gitignored) found two High blockers (NEW-01, NEW-02) and other
 regressions in the F1–F16 delta; F17 (NEW-01, NEW-07, NEW-08 storage/tests), F18 (NEW-02, NEW-03),
@@ -12,12 +12,18 @@ F18-corr (D15 duplicate local triggers accepted and queued sequentially) and F19
 remaining NEW-08 tile lifecycle/tests) are complete (2026-12-29), and NEW-04 was reclassified —
 not a defect — by owner decision D15. The third independent verification review (review-3,
 `evidence/review-3.md`, local and gitignored) of `412b0dc` returned **NO-GO** with residual findings
-R-1–R-5; all five are fixed in **F20-fix** (R-1 Recast per-field debounce, R-2 trigger-service
+R-1–R-5; all five were fixed in **F20-fix** (R-1 Recast per-field debounce, R-2 trigger-service
 start/submit/idle-stop race, R-3 P2P partial timeout ACK wording, R-4 reconciliation warning wording,
-R-5 architecture wording). The F20 independent verification gate remains pending: it must
-re-verify F17–F19 + F20-fix and close R-1–R-5 before any `v4.0.1` freeze. The GitHub `v4.0.0`
-pre-release is marked **OUTDATED**. Stable promotion remains gated by project-owner approval and
-tester coverage/sign-off (D9/D14/OPEN-2).
+R-5 architecture wording). The fourth independent verification review (review-4,
+`evidence/review-4.md`, local and gitignored) of `950c6d4` verified R-1, R-2, R-4 and R-5 and the
+review-2 closures, but returned **NO-GO** with two Low outcome-honesty residuals (N-1 mixed
+full-reset timeout + best-effort partial wording, N-2 remote `BestEffort` timeout event) and
+documentation note N-3 (`RELEASE.md` alignment). N-1/N-2/N-3 are fixed in **F20-fix2**
+(2026-12-29); R-3/NEW-06 remain partial until verification. The F20 independent verification gate
+remains pending: it must re-verify F17–F19 + F18-corr + F20-fix + F20-fix2 and close R-1–R-5 and
+N-1–N-3 before any `v4.0.1` freeze. The GitHub `v4.0.0` pre-release is marked **OUTDATED**.
+Stable promotion remains gated by project-owner approval and tester coverage/sign-off
+(D9/D14/OPEN-2).
 
 ## Scope and method
 
@@ -49,8 +55,9 @@ tester coverage/sign-off (D9/D14/OPEN-2).
 | Confirmed verification gaps open | 0 (all closed by F1–F15 + F16; device/binder gates tracked in `TESTER_GUIDE.md`) |
 | Automated post-review batches complete | F1–F16 (2026-12-29) |
 | Review-2 fix batches complete | F17–F19, F18-corr (2026-12-29); F20 verification pending |
-| Review-3 residual findings | 5 (`R-1`–`R-5`), all fixed in F20-fix (2026-12-29); F20 re-verification pending |
-| Pre-stable gate | Automated batches complete; F20 independent verification pending; project-owner approval and tester coverage/sign-off pending (D9/D14/OPEN-2) |
+| Review-3 residual findings | 5 (`R-1`–`R-5`); R-1/R-2/R-4/R-5 verified in review-4 and R-3 residual N-1 fixed in F20-fix2; R-3/NEW-06 partial until F20 re-verification |
+| Review-4 residual findings | 3 (`N-1`–`N-3`), fixed in F20-fix2 (N-3 docs-only); F20 re-verification pending |
+| Pre-stable gate | Automated batches complete through F20-fix2; F20 independent verification pending; project-owner approval and tester coverage/sign-off pending (D9/D14/OPEN-2) |
 | Rejected as false positive | 0 |
 | Unresolved security-sensitive findings with details withheld | 0 |
 
@@ -71,7 +78,7 @@ tester coverage/sign-off (D9/D14/OPEN-2).
 | NEW-03 | Medium | P2P local reset / UI thread | Fixed in F18; F20 verification pending | Explicit local reset from the P2P screen runs off the main thread via `P2PLocalResetRunner`/`lifecycleScope`+IO; result delivery and message update occur on the main thread only while the fragment is added and has a view, preserving the confirmation dialog/messages. Covered by `P2PLocalResetRunnerTest`. | F18 |
 | NEW-04 | Medium | Local trigger dispatcher / duplicate triggers | Reclassified — not a defect (owner D15); F18 rejection removed in F18-corr; F20 verification pending | The earlier finding treated queued duplicate local triggers as a single-flight bypass. Owner D15 clarifies that an accidental double wipe is acceptable and preferable to a missed wipe: a recognized local trigger must not be rejected/coalesced because another is active. F18-corr removes `TriggerFlightGate`/`duplicateRejected`; a second local trigger is accepted and queued on the foreground/fallback single-thread anchor and runs its own complete lock/reset/recast sequence after the first (two sequential attempts). The process-wide `ResetExecutor` lock and `WipeAttemptRegistry` remain (D14). Covered by `TriggerActionTest`/`TriggerExecutionAnchorTest`. | F18-corr |
 | NEW-05 | Low | Remote outbox ordering | Fixed in F19; F20 verification pending | Outbox transition chain is stopped and removed for a command after fatal `Drop`, malformed entry, or exhausted `maxAttempts`; later transitions are blocked instead of sent out of order (server notification only; never retries the wipe). Covered by `RemoteSyncCoordinatorTest` and `DirectBootCommandDaoTest`. | F19 |
-| NEW-06 | Low | Outcome honesty after timeout | Fixed in F19; R-3 P2P partial ACK wording fixed in F20-fix; F20 verification pending | `TIMED_OUT` attempts are treated as possibly destructive: timeout followed by Debug Mode ON returns an honest `Partial` with report and coherent blocked backend IDs and timeout-safe wording, never "not executed"/"no destructive work". P2P ACK mapping propagates the report/attempt summaries and possibly-destructive flag through `RESET_ACK`; partial/timeout ACK wording now says the full factory reset was not confirmed instead of "not initiated" when a full-reset attempt timed out (R-3). Remote `force_reset` maps timeout partial outcomes to terminal `failed` + `best_effort_partial` with honest events. Covered by `WipeOrchestratorTest`, `ResetExecutorTest`, `P2PResetCommandHandlerTest`, and `RemoteCommandProcessorTest`. | F19, F20-fix |
+| NEW-06 | Low | Outcome honesty after timeout | Fixed in F19; R-3 P2P partial ACK wording fixed in F20-fix; residuals N-1/N-2 fixed in F20-fix2; partial through review-4; F20 verification pending | `TIMED_OUT` attempts are treated as possibly destructive: timeout followed by Debug Mode ON returns an honest `Partial` with report and coherent blocked backend IDs and timeout-safe wording, never "not executed"/"no destructive work". P2P ACK mapping propagates the report/attempt summaries and possibly-destructive flag through `RESET_ACK`; partial/timeout ACK wording says the full factory reset was not confirmed instead of "not initiated" when a full-reset attempt timed out (R-3). F20-fix2 makes the mixed full-reset timeout + best-effort completion partial wording timeout-safe in the orchestrator, P2P ACK and remote event (never "not initiated"/"not executed"/"no destructive work" after timeout) and makes the remote `BestEffort` event timeout-aware while keeping terminal `failed`/`best_effort` result code (N-1/N-2). Remote `force_reset` maps timeout partial outcomes to terminal `failed` + `best_effort_partial` with honest events. Covered by `WipeOrchestratorTest`, `ResetExecutorTest`, `P2PResetCommandHandlerTest`, and `RemoteCommandProcessorTest`. | F19, F20-fix, F20-fix2 |
 | NEW-07 | Low | Unlocked storage read robustness | Fixed in F17; F20 verification pending | Unlocked non-Debug reads fall back to the fresh DPS mirror when the credential store throws; Debug Mode remains fail-closed ON; credential-open failures are handled without crashing startup; trigger parameter read failures become controlled fail-closed parameters routed through the Debug Mode gate. Covered by `RobustPreferencesTest`. | F17 |
 | NEW-08 | Info/Low | Storage performance, Tile lifecycle, tests | Fixed in F17 (storage/tests) and F19 (tile lifecycle/tests); R-1 Recast per-field debounce fixed in F20-fix; F20 verification pending | F17 adds mirror-only/marker-only rollback tests, verifies/surfaces non-Debug mirror write failures, and debounces/flushed Recast text writes without weakening synchronous write-through freshness. F20-fix fixes the debounce regression (R-1): per-field pending writes via `KeyedTextWriteDebouncer` preserve edits to multiple Recast fields within 250 ms and flush all pending fields on pause/destroy in order. F19 adds the `TileStatusRefreshCoordinator` lifecycle seam, cancels tile status refresh in `onStopListening`/`onDestroy`, suppresses late results, gates apply on active listening lifecycle, null-checks `qsTile`, and closes the related test gaps. Covered by `RecastTextWriteDebounceTest`, `TileStatusRefreshCoordinatorTest`, and `WipeStatusRefreshTest`. | F17, F19, F20-fix |
 
@@ -98,13 +105,40 @@ pre-release. Tester/device gates remain per `TESTER_GUIDE.md`.
 | --- | --- | --- | --- | --- | --- |
 | R-1 | Low (F17 regression) | Recast UI / text write debounce | Fixed in F20-fix; F20 verification pending | The single pending text-write runnable could drop one field's write when another Recast field was edited within the 250 ms debounce window, including pause/destroy flush. F20-fix extracts pure `KeyedTextWriteDebouncer` with per-field pending writes and ordered `flushAll`; Recast uses distinct keys for the four fields, keeps flush on pause/destroy, and each write remains a synchronous DPS write-through. Covered by `RecastTextWriteDebounceTest` (order, coalescing, flush, DPS freshness, static wiring guard). | F20-fix |
 | R-2 | Low/Medium (F18/D15 race) | TriggerExecutionService foreground anchor | Fixed in F20-fix; F20 verification pending | Start-id update could overlap with task completion and `onIdle` → `stopSelf(newStartId)`, stopping/removing foreground while a second queued trigger (D15) was starting or active. F20-fix extracts pure `TriggerServiceLifecycle` that serializes start-id registration, task submission, and idle `stopSelf` with one lock shared with `TriggerServiceRunner`; failed submission reports the error and stops only when idle; duplicate local triggers remain accepted/queued sequentially and the FGS anchor is preserved. Covered by `TriggerExecutionAnchorTest` (queued second task, finish-first/start-second boundary, submission failures, unknown start) and updated tester gate. | F20-fix |
-| R-3 | Low (F19 residue) | P2P ACK outcome wording | Fixed in F20-fix; F20 verification pending | Partial ACK wording could claim "full factory reset was not initiated" even when a full-reset attempt was `TIMED_OUT` and might have been initiated later. F20-fix uses "full factory reset was not confirmed" and names timed-out possibly-destructive attempts (also for timeout best-effort ACKs), consistent with orchestrator/remote wording; never "not initiated"/"not executed"/"no destructive work" after timeout. Covered by `P2PResetCommandHandlerTest`. | F20-fix |
+| R-3 | Low (F19 residue) | P2P ACK outcome wording | Fixed in F20-fix; mixed-path residual N-1 fixed in F20-fix2; partial through review-4; F20 verification pending | Partial ACK wording could claim "full factory reset was not initiated" even when a full-reset attempt was `TIMED_OUT` and might have been initiated later. F20-fix uses "full factory reset was not confirmed" and names timed-out possibly-destructive attempts (also for timeout best-effort ACKs), consistent with orchestrator/remote wording; never "not initiated"/"not executed"/"no destructive work" after timeout. F20-fix2 extends the timeout-safe wording to the mixed full-reset timeout + best-effort completion partial path and filters misleading partial reasons in the P2P ACK and remote event (N-1). Covered by `P2PResetCommandHandlerTest`. | F20-fix, F20-fix2 |
 | R-4 | Info | Reconciliation warning UI wording | Fixed in F20-fix; F20 verification pending | Reconciliation failure toast always said "Debug Mode stays ON" even for non-Debug failures (e.g. only mirror sync failed with Debug Mode reconciled OFF). F20-fix adds pure `UnlockReconciliationWarning.message`: claims fail-closed ON only when Debug Mode actually remained ON; other failures use differentiated/neutral wording, and MainFragment uses the helper. Covered by `UnlockReconciliationTest` + static guard. | F20-fix |
 | R-5 | Info | Architecture documentation wording | Fixed in F20-fix; F20 verification pending | ARCHITECTURE.md still described local-trigger handoff as "ignored/rejected" after D15 removed dispatch rejection. F20-fix updates it to "ignored (disabled/bit off) or dispatch failed" and reviews related D15/F18-corr wording. No runtime change. | F20-fix |
 
-**Review-3 fix gate:** R-1–R-5 are fixed in F20-fix (2026-12-29); the independent F20
-re-verification remains pending and must confirm the fixes and unchanged D15/FGS/timeout-honesty
-contracts before version bump, signing, or the refreshed `v4.0.1` pre-release.
+**Review-3 fix gate:** R-1–R-5 were fixed in F20-fix (2026-12-29); review-4 later verified R-1,
+R-2, R-4 and R-5 and confirmed the R-3 mixed-path residual N-1, which is fixed in F20-fix2. The
+independent F20 re-verification remains pending and must confirm the fixes and unchanged
+D15/FGS/timeout-honesty contracts before version bump, signing, or the refreshed `v4.0.1`
+pre-release.
+
+## Fourth independent review (review-4, 2026-12-29)
+
+- **Evidence:** `evidence/review-4.md` (gitignored, local only); reviewed delta `412b0dc` →
+  `950c6d4` (F20-fix `fd5e0f0` plus verification docs); static, read-only review with no source
+  changes, device/ADB, or build/test execution in that review.
+- **Verdict:** **NO-GO** to freeze `950c6d4` and prepare the `v4.0.1` pre-release. F20-fix closures
+  for R-1, R-2, R-4 and R-5 were verified, no new Critical/High/Medium finding emerged, and the
+  review-2 closures remained verified. Two Low outcome-honesty residuals (N-1, N-2) on timeout
+  wording and one documentation note (N-3) remained; all three are addressed in F20-fix2.
+  R-3/NEW-06 remain partial until the F20 independent re-verification confirms the fixes; the F20
+  gate remains pending.
+- **Public-safe policy:** summaries below omit reproduction details; full details remain in the
+  local evidence report.
+
+| ID | Severity | Area | Status | Public-safe summary | Batch |
+| --- | --- | --- | --- | --- | --- |
+| N-1 | Low (R-3/NEW-06 residual) | Outcome honesty / mixed timeout partial wording | Fixed in F20-fix2; R-3/NEW-06 partial through review-4; F20 verification pending | After a full-reset `TIMED_OUT` plus best-effort `COMPLETED` and a mid-sequence Debug Mode ON, the partial wording could still claim "full factory reset was not initiated" in orchestrator, P2P ACK and remote outcomes. F20-fix2 selects timeout-safe wording in `WipeOrchestrator.debugBlockedMidSequence` (completed best-effort work, timeout/possibly destructive work, "full factory reset was not confirmed") and filters misleading "not initiated"/"not executed"/"no destructive work" reasons from partial P2P ACKs and remote partial events when the report/attempts are timeout or possibly destructive. Covered by real mixed-path tests in `WipeOrchestratorTest`, `P2PResetCommandHandlerTest`, and `RemoteCommandProcessorTest`. | F20-fix2 |
+| N-2 | Low (NEW-06 residual) | Remote `force_reset` / BestEffort timeout event | Fixed in F20-fix2; R-3/NEW-06 partial through review-4; F20 verification pending | Remote `force_reset` for `ResetResult.BestEffort` ignored the timeout-aware result message/report and emitted a hardcoded "full factory reset was not initiated" event. F20-fix2 derives the event from `result.message`/report via a timeout-aware helper ("timed out"/"full factory reset was not confirmed", never "not initiated"/"not executed"/"no destructive work") while preserving terminal `failed` state and `best_effort` result code; misleading messages fall back to timeout-safe wording. Covered by `RemoteCommandProcessorTest`. | F20-fix2 |
+| N-3 | Info | Release documentation alignment | Fixed in F20-fix2; F20 verification pending | `RELEASE.md` status table/banner referenced only review-2 and F17–F19/F20 pending, omitting review-3/R-1–R-5 and F20-fix. F20-fix2 aligns `RELEASE.md` with review-3, F20-fix, review-4/N-1–N-3 and F20-fix2 while keeping `v4.0.0` OUTDATED and F20 pending; no version/tag/release change. | F20-fix2 |
+
+**Review-4 fix gate:** N-1–N-3 are fixed in F20-fix2 (2026-12-29); the F20 independent verification
+gate remains pending and must re-verify F17–F19 + F18-corr + F20-fix + F20-fix2, confirm R-1–R-5 and
+N-1–N-3 closed and NEW-01–NEW-08 closed (or explicitly accepted/reclassified by the owner), before
+version bump, signing, or the refreshed `v4.0.1` pre-release.
 
 ## Findings
 
@@ -567,3 +601,36 @@ release asset changed.
   [wrapper validation run 52570607005](https://github.com/lateo-im/WastedFork/actions/runs/52570607005)
   succeeded. Non-destructive only; F20 independent re-verification remains pending; `v4.0.0` remains
   OUTDATED and no version bump/tag/release was performed.
+
+### F20-fix2 (2026-12-29)
+
+- **N-1 (mixed timeout partial wording):** `WipeOrchestrator.debugBlockedMidSequence` now selects
+  timeout-safe wording whenever any attempt is `TIMED_OUT`; a mixed full-reset `TIMED_OUT` +
+  best-effort `COMPLETED` sequence reports the completed best-effort work, the timeout/possibly
+  destructive work, and "full factory reset was not confirmed" instead of "not initiated".
+  `P2PResetCommandHandler.resetAckMessage` filters partial reason text containing "not
+  initiated"/"not executed"/"no destructive work" when the report/attempts are timeout or possibly
+  destructive, and `RemoteCommandProcessor.partialWipeMessage` applies the same filter. Tests cover
+  the real mixed orchestrator path, P2P `mapResult` + ACK mapping and the remote
+  `COMMAND_FAILED` event, plus defensive misleading-reason filters.
+- **N-2 (remote BestEffort timeout event):** `RemoteCommandProcessor.emitForceResetOutcome` for
+  `ResetResult.BestEffort` now derives the event message via `bestEffortWipeMessage(result.message,
+  report)`: timeout-aware wording ("timed out"/"full factory reset was not confirmed") without
+  "not initiated"/"not executed"/"no destructive work", with a timeout-safe fallback for
+  misleading messages. Terminal local state `failed` and outbox result code `best_effort` are
+  unchanged and documented; tests cover the timeout terminal/event and fallback.
+- **N-3 (release runbook alignment):** updated `docs/orchestrator/RELEASE.md` status table,
+  OUTDATED banner and closure notes for review-3/R-1–R-5, F20-fix, review-4/N-1–N-3 and F20-fix2,
+  keeping F20 pending and `v4.0.0` OUTDATED; no version bump, signing, tag, or release.
+- **Docs/state:** `ARCHITECTURE.md` contracts and P2P/remote timeout wording updated; `AGENTS.md`,
+  `README.md`, `CHANGELOG.md`, `ROADMAP.md`, `TESTER_GUIDE.md`, `VERIFICATION.md`,
+  `docs/orchestrator/README.md`, and `DECISIONS.md` status records aligned (D10–D15 unchanged).
+  New tests: `WipeOrchestratorTest` +1 mixed timeout/completion partial wording;
+  `P2PResetCommandHandlerTest` +2 (real mixed `mapResult`/ACK, misleading partial reason filter);
+  `RemoteCommandProcessorTest` +4 (BestEffort timeout terminal/event, misleading BestEffort report
+  fallback, real mixed Partial remote event, misleading Partial reason filter).
+- **Gates:** local `testDebugUnitTest` 506/506 (54 suites, 0 failures/errors/skips), `assembleDebug`,
+  unsigned `assembleRelease`, web tests 94/94; generated assets inspected and restored.
+  Non-destructive only; F20 independent re-verification remains pending; `v4.0.0` remains OUTDATED
+  and no version bump/tag/release was performed. Commit/CI evidence is recorded in the follow-up
+  verification docs commit after push.

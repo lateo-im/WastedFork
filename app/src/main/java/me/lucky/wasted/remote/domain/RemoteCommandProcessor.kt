@@ -745,15 +745,17 @@ class RemoteCommandProcessor(
 
     private fun partialWipeMessage(message: String, report: WipeReport): String {
         val clean = message.trim()
-        if (clean.isNotEmpty() &&
-            !clean.contains("not executed", ignoreCase = true) &&
-            !clean.contains("no destructive work", ignoreCase = true)
-        ) {
-            return clean
-        }
         val timedOutIds = report.attempts
             .filter { it.outcome == WipeOutcome.TIMED_OUT }
             .map { it.backendId }
+        val hasTimedOutAttempt = timedOutIds.isNotEmpty() ||
+            clean.contains("timed out", ignoreCase = true)
+        val misleadingNoWorkClaim = clean.contains("not executed", ignoreCase = true) ||
+            clean.contains("no destructive work", ignoreCase = true) ||
+            (hasTimedOutAttempt && clean.contains("not initiated", ignoreCase = true))
+        if (clean.isNotEmpty() && !misleadingNoWorkClaim) {
+            return clean
+        }
         val detail = if (timedOutIds.isNotEmpty()) {
             "timed-out attempts: ${timedOutIds.joinToString(", ")}"
         } else if (report.attempts.isNotEmpty()) {
@@ -763,6 +765,31 @@ class RemoteCommandProcessor(
         }
         return "Partial wipe attempt stopped before completing ($detail); remaining backends " +
             "were blocked and full factory reset was not confirmed."
+    }
+
+    private fun bestEffortWipeMessage(message: String, report: WipeReport): String {
+        val clean = message.trim()
+        val timedOutIds = report.attempts
+            .filter { it.outcome == WipeOutcome.TIMED_OUT }
+            .map { it.backendId }
+        val hasTimedOutAttempt = timedOutIds.isNotEmpty() ||
+            clean.contains("timed out", ignoreCase = true)
+        val misleadingNoWorkClaim = clean.contains("not executed", ignoreCase = true) ||
+            clean.contains("no destructive work", ignoreCase = true) ||
+            (hasTimedOutAttempt && clean.contains("not initiated", ignoreCase = true))
+        if (clean.isNotEmpty() && !misleadingNoWorkClaim) {
+            return clean
+        }
+        val detail = if (timedOutIds.isNotEmpty()) {
+            "one or more attempts timed out: ${timedOutIds.joinToString(", ")}"
+        } else {
+            "one or more attempts timed out"
+        }
+        return if (hasTimedOutAttempt) {
+            "Best-effort wipe completed; full factory reset was not confirmed ($detail)."
+        } else {
+            "Best-effort wipe completed; full factory reset was not confirmed."
+        }
     }
 
     private fun emitInterruptedForceResetFailed(commandId: String) {
@@ -791,7 +818,7 @@ class RemoteCommandProcessor(
                     kind = RemoteEvent.Kind.COMMAND_FAILED,
                     key = commandId,
                     title = "Force Reset partial",
-                    message = "Best-effort wipe completed; full factory reset was not initiated.",
+                    message = bestEffortWipeMessage(result.message, result.report),
                 ),
             )
             is ResetResult.Partial -> events.emit(

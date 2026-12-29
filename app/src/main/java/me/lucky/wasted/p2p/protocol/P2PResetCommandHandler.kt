@@ -139,15 +139,20 @@ class P2PResetCommandHandler(
             possiblyDestructiveAttempt: Boolean = false,
         ): String? {
             val cleanReason = reason?.trim()?.takeIf { it.isNotEmpty() }
-            val reasonHasMisleadingNoWorkClaim = cleanReason != null && attempts.isNotEmpty() && (
-                cleanReason.contains("not executed", ignoreCase = true) ||
-                    cleanReason.contains("no destructive work", ignoreCase = true)
-                )
             val reasonMentionsTimeout =
                 cleanReason?.contains("timed out", ignoreCase = true) == true
             val hasTimedOutAttempt = attempts.any {
                 it.substringAfterLast(':').trim().equals("timed_out", ignoreCase = true)
             } || reasonMentionsTimeout
+            val hasPossiblyDestructiveContext =
+                hasTimedOutAttempt || possiblyDestructiveAttempt || attempts.isNotEmpty()
+            val reasonHasMisleadingNoWorkClaim = cleanReason != null &&
+                hasPossiblyDestructiveContext &&
+                isMisleadingNoWorkClaim(cleanReason, hasTimedOutAttempt)
+            val reasonSuffix = cleanReason
+                ?.takeUnless { reasonHasMisleadingNoWorkClaim }
+                ?.let { " ($it)" }
+                .orEmpty()
             return when (status) {
                 "confirmed" -> "$deviceName confirmed the reset request"
                 "best_effort" -> if (hasTimedOutAttempt) {
@@ -166,13 +171,9 @@ class P2PResetCommandHandler(
                         "$deviceName partially wiped data before Debug Mode blocked the " +
                             "remaining backends; full factory reset was not confirmed"
                     }
-                    base + cleanReason?.let { " ($it)" }.orEmpty()
+                    base + reasonSuffix
                 }
                 "debug_blocked" -> {
-                    val reasonSuffix = cleanReason
-                        ?.takeUnless { reasonHasMisleadingNoWorkClaim }
-                        ?.let { " ($it)" }
-                        .orEmpty()
                     when {
                         possiblyDestructiveAttempt -> {
                             val attemptsSuffix = if (attempts.isEmpty()) {
@@ -196,5 +197,10 @@ class P2PResetCommandHandler(
                 else -> null
             }
         }
+
+        private fun isMisleadingNoWorkClaim(text: String, hasTimedOutAttempt: Boolean): Boolean =
+            text.contains("not executed", ignoreCase = true) ||
+                text.contains("no destructive work", ignoreCase = true) ||
+                (hasTimedOutAttempt && text.contains("not initiated", ignoreCase = true))
     }
 }

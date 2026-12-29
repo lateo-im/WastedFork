@@ -241,6 +241,22 @@ device, emulator, ADB, or destructive operation used. Commands were run from the
 | GitHub Actions wrapper validation on commit `fd5e0f0` ([run `52570607005`](https://github.com/lateo-im/WastedFork/actions/runs/52570607005)) | **PASS** | Gradle wrapper validation succeeded. |
 | On-device checks | **NOT RUN** | Prohibited during implementation; device/tester gates remain approved gates (`TESTER_GUIDE.md`, D9/D14/OPEN-2). |
 
+## 3.12 Post-review F20-fix2 local verification (2026-12-29)
+
+Equipped local environment: portable JDK 17, Android SDK platform 36, Node 24, pnpm 12.18.0; no
+device, emulator, ADB, or destructive operation used. Commands were run from the repository root
+(web tests from `web/`).
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| `.\gradlew.bat testDebugUnitTest --no-daemon --console=plain` | **PASS** | 506 tests, 0 failures/errors/skips (54 suites), including review-4 residual fixes: `WipeOrchestratorTest` +1 (real mixed full-reset `TIMED_OUT` + best-effort `COMPLETED` + Debug Mode ON partial wording), `P2PResetCommandHandlerTest` +2 (real mixed orchestrator `mapResult`/ACK wording, misleading partial reason filter), `RemoteCommandProcessorTest` +4 (BestEffort full-reset timeout event/terminal, misleading BestEffort report fallback, real mixed Partial remote event, misleading Partial reason filter); existing F1–F20-fix/F18-corr and all orchestration/trigger/P2P/remote/provisioning/manual-wipe tests remained green. |
+| `.\gradlew.bat assembleDebug --no-daemon --console=plain` | **PASS** | Debug APK assembled; generated assets inspected and restored because they were incidental line-ending/hash churn only. |
+| `.\gradlew.bat assembleRelease --no-daemon --console=plain` | **PASS** | Unsigned release APK assembled for verification only (not published). |
+| `node --test tests/*.test.js` (`web/`) | **PASS** | 94 tests, 94 passed, 0 failed, 0 skipped. |
+| GitHub Actions Android CI | **RECORDED AFTER PUSH** | Run ID/URL recorded in the follow-up verification docs commit after push. |
+| GitHub Actions wrapper validation | **RECORDED AFTER PUSH** | Run ID/URL recorded in the follow-up verification docs commit after push. |
+| On-device checks | **NOT RUN** | Prohibited during implementation; device/tester gates remain approved gates (`TESTER_GUIDE.md`, D9/D14/OPEN-2). |
+
 ## 4. Required test coverage by milestone
 
 Use pure JVM JUnit tests with fakes; existing helpers (`InMemorySharedPreferences`,
@@ -420,6 +436,13 @@ dispositions. Required non-destructive JVM coverage includes:
   helper tests (fail-closed ON vs neutral/differentiated non-Debug failure, static MainFragment
   guard); ARCHITECTURE wording update and residual D15/F18-corr wording search. Tester guide adds
   the duplicate-trigger first-finish/second-start boundary gate.
+- F20-fix2 (review-4 N-1–N-3): real mixed full-reset `TIMED_OUT` + best-effort `COMPLETED` +
+  Debug Mode ON partial wording test (`WipeOrchestratorTest`); P2P `mapResult` + ACK mapping on the
+  real mixed `Partial` and misleading partial reason filter (`P2PResetCommandHandlerTest`); remote
+  `COMMAND_FAILED` event on the real mixed `Partial`, misleading partial reason filter,
+  `BestEffort` with timed-out full-reset report event/terminal (`failed`/`best_effort`, "timed
+  out"/"not confirmed", never "not initiated"/"not executed"/"no destructive work") and misleading
+  BestEffort report fallback (`RemoteCommandProcessorTest`); RELEASE.md/status docs alignment.
 
 ## 5. Milestone completion checklist
 
@@ -454,6 +477,7 @@ program is defined in [`TESTER_GUIDE.md`](TESTER_GUIDE.md) and
   (D13). Reports use the template and redact secrets/personal data.
 - Until approved tester results are recorded, all device-specific confidence comes from fakes/unit
   tests plus `assembleDebug` compilation in CI. Automated post-review fix batches F1–F16, review-2
-  F17–F19/F18-corr, and review-3 F20-fix are complete; the F20 independent verification gate remains
-  pending. Stable promotion remains gated by the project owner's approval and owner-approved tester
-  coverage/sign-off (D9/D14/OPEN-2). `v4.0.0` remains a pre-release until then.
+  F17–F19/F18-corr, review-3 F20-fix, and review-4 F20-fix2 are complete; the F20 independent
+  verification gate remains pending (R-3/NEW-06 partial until re-verification). Stable promotion
+  remains gated by the project owner's approval and owner-approved tester coverage/sign-off
+  (D9/D14/OPEN-2). `v4.0.0` remains a pre-release until then.

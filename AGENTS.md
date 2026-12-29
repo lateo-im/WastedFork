@@ -39,8 +39,12 @@ privilege path.
   (2026-12-29). The third independent verification review (review-3) returned **NO-GO** with
   residual findings R-1–R-5; **F20-fix** (Recast per-field debounce, trigger-service
   start/submit/idle-stop serialization, P2P partial timeout ACK wording, reconciliation warning
-  wording, architecture wording) is complete (2026-12-29), and the F20 verification gate remains
-  pending independent re-verification of F17–F19 + F20-fix and closure of R-1–R-5. The GitHub
+  wording, architecture wording) is complete (2026-12-29). The fourth independent verification
+  review (review-4) verified R-1/R-2/R-4/R-5 and the review-2 closures but returned **NO-GO** with
+  two Low outcome-honesty residuals (N-1 mixed timeout partial wording, N-2 remote BestEffort
+  timeout event) and documentation note N-3; **F20-fix2** fixes N-1–N-3 (2026-12-29). The F20
+  verification gate remains pending independent re-verification of F17–F19 + F18-corr + F20-fix +
+  F20-fix2 and closure of R-1–R-5 and N-1–N-3. The GitHub
   `v4.0.0` pre-release is marked **OUTDATED** (binaries predate F1–F16); do not use it for testing
   or installation. Do not bump/sign/publish v4.0.1 or promote stable until F20 and owner/tester
   sign-off (D9/D14/OPEN-2).

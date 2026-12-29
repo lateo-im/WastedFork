@@ -10,7 +10,7 @@
 | Database / SQL release | `3.0.0`, schema version `1`; no migrations, no update bundle, no dashboard redeploy |
 | Package / SDK | `me.lucky.wasted`; minSdk 24, compile/target SDK 36 |
 | License | GPL-3.0 |
-| Status | **OUTDATED pre-release (marked 2026-12-29). Do not use v4.0.0 APKs for testing/installation. Review-2 returned NO-GO for freezing v4.0.1; F17–F19 complete, F20 verification gate pending** |
+| Status | **OUTDATED pre-release (marked 2026-12-29). Do not use v4.0.0 APKs for testing/installation. Review-2, review-3 (R-1–R-5 fixed in F20-fix) and review-4 (N-1–N-3 fixed in F20-fix2) returned NO-GO for freezing v4.0.1; F17–F19, F18-corr, F20-fix and F20-fix2 complete, F20 verification gate pending** |
 | Tag / commit | `v4.0.0` → `61c8f51cd7abbd38fcbf0a30e4b1c8f086080f89` |
 | Signed APK SHA-256 | `73b026afdef31827fc45403a18cd022b025d0b218a369d3e39af9ac03270f777` (20,748,416 bytes) |
 | Signer certificate SHA-256 | `ed9953edf912c616b4acdc4d12ee873522cc0aa202b6c6da250aa50d2e3caca5` |
@@ -18,10 +18,13 @@
 | Debug certificate | Android debug certificate (`CN=Android Debug`), not the release key |
 
 > **OUTDATED PRE-RELEASE (2026-12-29):** the published v4.0.0 APKs predate the F1–F16 fixes, and
-> the second independent delta review returned **NO-GO** for freezing v4.0.1 (see `REVIEWS.md` and
-> `ROADMAP.md` F17–F20). The GitHub release page is marked OUTDATED; do not use those binaries for
-> testing or installation. This runbook will be updated for the refreshed `v4.0.1` pre-release
-> after the F20 verification gate (F17–F19 are complete).
+> successive independent reviews returned **NO-GO** for freezing v4.0.1: review-2 (NEW-01–NEW-08),
+> review-3 (R-1–R-5 fixed in F20-fix) and review-4 (N-1–N-3 fixed in F20-fix2; see `REVIEWS.md` and
+> `ROADMAP.md` F17–F20). F17–F19, F18-corr, F20-fix and F20-fix2 are complete; the F20 independent
+> verification gate remains pending. The GitHub release page is marked OUTDATED; do not use those
+> binaries for testing or installation. This runbook will be updated for the refreshed `v4.0.1`
+> pre-release only after the F20 verification gate; F20-fix2 performs no version bump, signing,
+> tag, or release.
 
 4.0.0 is a major bump because wipe orchestration, P2P reset handling, remote `force_reset`
 semantics, and Debug Mode defaults (release builds start armed) are behavior changes; see the README
@@ -53,13 +56,15 @@ comparison table and `CHANGELOG.md`. It remains an app-only release with no data
   pre-release until the project owner approves stable promotion and tester coverage/sign-off
   (D9/D14/OPEN-2).
 
-> **Post-review closure (2026-12-29):** review findings, dispositions, and fix batches F1–F16 are
-> tracked in [`REVIEWS.md`](REVIEWS.md), [`DECISIONS.md`](DECISIONS.md) (D10–D14), and `ROADMAP.md`
-> (F1–F16). Automated fix batches F1–F16 are complete and verified in local gates and CI on commit
-> `40426d9` (Android CI run `52479500994`, wrapper validation run `52479500990`). Stable promotion
-> remains gated by project-owner approval and owner-approved tester coverage/sign-off
-> (D9/D14/OPEN-2). `v4.0.0` remains a pre-release; no release tag or asset was changed by F16. The
-> staged tester program is in [`TESTER_GUIDE.md`](TESTER_GUIDE.md) with reports in
+> **Post-review closure (2026-12-29):** review findings, dispositions, and fix batches are tracked
+> in [`REVIEWS.md`](REVIEWS.md), [`DECISIONS.md`](DECISIONS.md) (D10–D15), and `ROADMAP.md`
+> (F1–F20). Automated fix batches F1–F16 are complete and verified in local gates and CI on commit
+> `40426d9` (Android CI run `52479500994`, wrapper validation run `52479500990`); review-2 F17–F19
+> + F18-corr, review-3 F20-fix (R-1–R-5), and review-4 F20-fix2 (N-1–N-3) are complete too, while
+> the independent F20 verification gate remains pending. Stable promotion remains gated by
+> project-owner approval and owner-approved tester coverage/sign-off (D9/D14/OPEN-2). `v4.0.0`
+> remains a pre-release; no release tag or asset was changed by F1–F20-fix2. The staged tester
+> program is in [`TESTER_GUIDE.md`](TESTER_GUIDE.md) with reports in
 > [`TESTER_REPORT_TEMPLATE.md`](TESTER_REPORT_TEMPLATE.md). Accepted limitations under D13:
 > direct-boot `force_reset` may re-execute until the server marks it terminal/expired; normal mode
 > remains exactly-once.
@@ -214,5 +219,9 @@ Prepared in the repository:
 - [x] Automated post-review fix batches F1–F16 complete and verified in local gates/CI (2026-12-29;
       commit `40426d9`, Android CI run `52479500994`, wrapper validation run `52479500990`); no tag,
       release, or release asset changed by F16.
+- [x] Review-2 F17–F19/F18-corr, review-3 F20-fix (R-1–R-5), and review-4 F20-fix2 (N-1–N-3)
+      automated fixes complete with non-destructive local gates (2026-12-29); F20 independent
+      verification remains pending, `v4.0.0` stays OUTDATED, and no version bump/tag/release was
+      performed.
 - [ ] Tester coverage/sign-off recorded per `TESTER_GUIDE.md` and project owner approves stable
       promotion (D9/D14/OPEN-2); `v4.0.0` remains pre-release until then.

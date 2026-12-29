@@ -5,6 +5,7 @@ import me.lucky.wasted.admin.ResetResult
 import me.lucky.wasted.admin.wipe.FakeWipeBackend
 import me.lucky.wasted.admin.wipe.WipeAttemptResult
 import me.lucky.wasted.admin.wipe.WipeCapability
+import me.lucky.wasted.admin.wipe.WipeOrchestrator
 import me.lucky.wasted.admin.wipe.WipeOutcome
 import me.lucky.wasted.admin.wipe.WipeReport
 
@@ -297,6 +298,65 @@ class P2PResetCommandHandlerTest {
         assertFalse(ackMessage.contains("no destructive work", ignoreCase = true))
         assertTrue(ackMessage.contains("timed out", ignoreCase = true))
         assertTrue(ackMessage.contains("not confirmed", ignoreCase = true))
+    }
+
+    @Test
+    fun `mixed full reset timeout and best effort partial ack omits misleading no work claims`() {
+        var debug = false
+        val full = FakeWipeBackend(
+            id = "device_owner_mixed",
+            capability = WipeCapability.FULL_RESET,
+            outcome = WipeOutcome.TIMED_OUT,
+            message = "Backend timed out after 100 ms; result not accepted or confirmed",
+        )
+        val root = FakeWipeBackend(
+            id = "root_mixed",
+            capability = WipeCapability.BEST_EFFORT,
+            outcome = WipeOutcome.COMPLETED,
+            onAttempt = { debug = true },
+        )
+        val manual = FakeWipeBackend(
+            id = "manual_mixed",
+            capability = WipeCapability.BEST_EFFORT,
+            outcome = WipeOutcome.COMPLETED,
+        )
+        val reset = WipeOrchestrator(listOf(full, root, manual)) { debug }.execute()
+
+        assertTrue(reset is ResetResult.Partial)
+        val mapped = P2PResetCommandHandler.mapResult(reset)
+        assertTrue(mapped.success)
+        assertTrue(mapped.possiblyDestructiveAttempt)
+        assertEquals("partial", mapped.ackStatus)
+
+        val ackMessage = P2PResetCommandHandler.resetAckMessage(
+            status = mapped.ackStatus,
+            deviceName = "Phone B",
+            reason = mapped.ackReason,
+            attempts = mapped.attemptSummaries,
+            possiblyDestructiveAttempt = mapped.possiblyDestructiveAttempt,
+        )!!
+        assertTrue(ackMessage.contains("timed out", ignoreCase = true))
+        assertTrue(ackMessage.contains("not confirmed", ignoreCase = true))
+        assertFalse(ackMessage.contains("not initiated", ignoreCase = true))
+        assertFalse(ackMessage.contains("not executed", ignoreCase = true))
+        assertFalse(ackMessage.contains("no destructive work", ignoreCase = true))
+    }
+
+    @Test
+    fun `partial ack filters misleading reason when report is timeout or possibly destructive`() {
+        val ackMessage = P2PResetCommandHandler.resetAckMessage(
+            status = "partial",
+            deviceName = "Phone B",
+            reason = "Partial best-effort wipe completed before Debug Mode turned ON; " +
+                "remaining backends were blocked and full factory reset was not initiated.",
+            attempts = listOf("device_owner:timed_out", "root:completed"),
+            possiblyDestructiveAttempt = true,
+        )!!
+        assertTrue(ackMessage.contains("not confirmed", ignoreCase = true))
+        assertTrue(ackMessage.contains("timed out", ignoreCase = true))
+        assertFalse(ackMessage.contains("not initiated", ignoreCase = true))
+        assertFalse(ackMessage.contains("not executed", ignoreCase = true))
+        assertFalse(ackMessage.contains("no destructive work", ignoreCase = true))
     }
 
     @Test

@@ -222,10 +222,13 @@ class WipeOrchestrator(
         val blockedIds = remainingBackends.map { backendMetadata(it).first }
         val blocked = blockedIds.joinToString(", ")
         val suffix = if (blocked.isEmpty()) "" else " Remaining blocked: $blocked."
-        val baseMessage = if (attempts.any { it.outcome == WipeOutcome.COMPLETED }) {
-            PARTIAL_DEBUG_BLOCKED_MESSAGE
-        } else {
-            PARTIAL_TIMEOUT_DEBUG_BLOCKED_MESSAGE
+        val hasCompletedAttempt = attempts.any { it.outcome == WipeOutcome.COMPLETED }
+        val hasTimedOutAttempt = attempts.any { it.outcome == WipeOutcome.TIMED_OUT }
+        val baseMessage = when {
+            hasTimedOutAttempt && hasCompletedAttempt ->
+                PARTIAL_COMPLETED_TIMEOUT_DEBUG_BLOCKED_MESSAGE
+            hasTimedOutAttempt -> PARTIAL_TIMEOUT_DEBUG_BLOCKED_MESSAGE
+            else -> PARTIAL_DEBUG_BLOCKED_MESSAGE
         }
         return ResetResult.Partial(
             message = baseMessage + suffix,
@@ -276,6 +279,10 @@ class WipeOrchestrator(
             "Partial wipe attempt: one or more backends timed out and may have performed " +
                 "destructive work before Debug Mode turned ON; remaining backends were blocked " +
                 "and full factory reset was not confirmed."
+        const val PARTIAL_COMPLETED_TIMEOUT_DEBUG_BLOCKED_MESSAGE =
+            "Partial best-effort wipe completed and one or more backends timed out and may have " +
+                "performed destructive work before Debug Mode turned ON; remaining backends " +
+                "were blocked and full factory reset was not confirmed."
         const val NOT_SUPPORTED_MESSAGE = "No wipe backend is available on this device"
         const val DEFAULT_FAILED_MESSAGE = "Reset failed — no wipe backend completed"
     }
