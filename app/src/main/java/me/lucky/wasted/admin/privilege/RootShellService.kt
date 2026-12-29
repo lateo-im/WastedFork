@@ -32,11 +32,92 @@ interface RootPort : PrivilegedShell {
 
     fun close() {}
 
+    /** Clears a previous connection error so the next operation may bind again. */
+    fun retry() {}
+
     override fun readiness(): ShellReadiness =
         when (rootReadiness()) {
             RootReadiness.READY -> ShellReadiness.READY
             else -> ShellReadiness.UNAVAILABLE
         }
+}
+
+/** A connected root shell endpoint exposed by the bind/connection seam. */
+interface RootShellSession {
+    val uid: Int
+    fun execute(argv: Array<out String>?, timeoutMs: Long): ShellResult
+}
+
+/** Callbacks fired by a [RootShellBinder] for one bind attempt. */
+interface RootShellBindListener {
+    fun onConnected(session: RootShellSession)
+    fun onDisconnected()
+    fun onBindingDied()
+    fun onBindFailed(error: Throwable)
+}
+
+/** Handle for an active bind attempt; [unbind] releases the service connection. */
+fun interface RootShellConnection {
+    fun unbind()
+}
+
+/**
+ * Injectable bind/connection seam for [RootShellClient]. Production binds libsu's [RootService];
+ * JVM tests use a fake to drive connect, bind failure, timeout, disconnect, and binding death.
+ */
+interface RootShellBinder {
+    /** Starts binding. May throw synchronously or report failure via [listener]. */
+    fun bind(listener: RootShellBindListener): RootShellConnection
+}
+
+/** Production libsu implementation of [RootShellBinder]. */
+private class AndroidRootShellBinder(private val appContext: Context) : RootShellBinder {
+    override fun bind(listener: RootShellBindListener): RootShellConnection {
+        val conn = object : ServiceConnection {
+            override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
+                if (binder == null) {
+                    listener.onBindFailed(IllegalStateException("Root service binder is null"))
+                    return
+                }
+                try {
+                    val iface = IRootShell.Stub.asInterface(binder)
+                    if (iface == null) {
+                        listener.onBindFailed(IllegalStateException("Root service binder is null"))
+                        return
+                    }
+                    listener.onConnected(object : RootShellSession {
+                        override val uid: Int
+                            get() = iface.uid
+
+                        override fun execute(argv: Array<out String>?, timeoutMs: Long): ShellResult =
+                            iface.execute(argv, timeoutMs)
+                    })
+                } catch (t: Throwable) {
+                    listener.onBindFailed(t)
+                }
+            }
+
+            override fun onServiceDisconnected(name: ComponentName?) {
+                listener.onDisconnected()
+            }
+
+            override fun onBindingDied(name: ComponentName?) {
+                listener.onBindingDied()
+            }
+
+            override fun onNullBinding(name: ComponentName?) {
+                listener.onBindFailed(IllegalStateException("Root service returned null binding"))
+            }
+        }
+        val intent = Intent(appContext, RootShellService::class.java)
+        RootService.bind(intent, Executor { it.run() }, conn)
+        return RootShellConnection {
+            try {
+                RootService.unbind(conn)
+            } catch (_: Throwable) {
+            }
+        }
+    }
 }
 
 /**
@@ -130,18 +211,29 @@ object RootAccess {
  *
  * Readiness never binds or prompts: root must already be granted (`isAppGrantedRoot() == true`).
  * Binding happens only from an actual wipe attempt after that check, and the service must
- * report UID 0 or the connection is rejected.
+ * report UID 0 or the connection is rejected. A failed bind, timeout, disconnect, or binding
+ * death marks the connection as failed; readiness stays UNAVAILABLE until [close] or [retry]
+ * resets the error state for a fresh attempt.
  */
 class RootShellClient(
-    context: Context,
+    private val binder: RootShellBinder,
     private val rootGrantedCheck: () -> Boolean = { RootAccess.isGranted() },
     private val bindTimeoutMs: Long = DEFAULT_BIND_TIMEOUT_MS,
 ) : RootPort {
-    private val appContext = context.applicationContext ?: context
+    constructor(
+        context: Context,
+        rootGrantedCheck: () -> Boolean = { RootAccess.isGranted() },
+        bindTimeoutMs: Long = DEFAULT_BIND_TIMEOUT_MS,
+    ) : this(
+        binder = AndroidRootShellBinder(context.applicationContext ?: context),
+        rootGrantedCheck = rootGrantedCheck,
+        bindTimeoutMs = bindTimeoutMs,
+    )
+
     private val bindLock = Any()
 
     @Volatile
-    private var service: IRootShell? = null
+    private var service: RootShellSession? = null
 
     @Volatile
     private var rejectedNonRoot = false
@@ -150,9 +242,10 @@ class RootShellClient(
     private var connectionError: String? = null
 
     @Volatile
-    private var bindFailed = false
+    private var connectionFailed = false
 
-    private var connection: ServiceConnection? = null
+    private var activeAttempt: BindAttempt? = null
+    private var activeConnection: RootShellConnection? = null
 
     override fun rootReadiness(): RootReadiness {
         val granted = try {
@@ -163,14 +256,31 @@ class RootShellClient(
         if (!granted) return RootReadiness.NOT_GRANTED
         val current = service
         if (current != null) {
-            val uid = try {
-                current.uid
+            return try {
+                if (current.uid == 0) {
+                    RootReadiness.READY
+                } else {
+                    synchronized(bindLock) {
+                        if (service === current) service = null
+                        rejectedNonRoot = true
+                        connectionFailed = true
+                        connectionError = "Root service is not running as UID 0"
+                    }
+                    RootReadiness.NOT_ROOT
+                }
             } catch (_: Throwable) {
-                return RootReadiness.UNAVAILABLE
+                synchronized(bindLock) {
+                    if (service === current) {
+                        service = null
+                        connectionFailed = true
+                        connectionError = "Root service UID check failed"
+                    }
+                }
+                RootReadiness.UNAVAILABLE
             }
-            return if (uid == 0) RootReadiness.READY else RootReadiness.NOT_ROOT
         }
         if (rejectedNonRoot) return RootReadiness.NOT_ROOT
+        if (connectionFailed || connectionError != null) return RootReadiness.UNAVAILABLE
         return RootReadiness.READY
     }
 
@@ -193,13 +303,17 @@ class RootShellClient(
         val uid = try {
             shell.uid
         } catch (t: Throwable) {
+            markConnectionFailed(
+                shell,
+                "Root service UID check failed: ${t.describe()}",
+            )
             return ShellResult(
                 exitCode = null,
                 processError = "Root service UID check failed: ${t.describe()}",
             )
         }
         if (uid != 0) {
-            rejectedNonRoot = true
+            markNonRoot(shell, uid)
             return ShellResult(
                 exitCode = null,
                 processError = "Root service is not running as UID 0 (UID $uid)",
@@ -208,6 +322,7 @@ class RootShellClient(
         return try {
             shell.execute(argv.toTypedArray(), timeoutMs)
         } catch (t: Throwable) {
+            markConnectionFailed(shell, "Root shell IPC failed: ${t.describe()}")
             ShellResult(
                 exitCode = null,
                 processError = "Root shell IPC failed: ${t.describe()}",
@@ -215,87 +330,154 @@ class RootShellClient(
         }
     }
 
-    override fun close() {
-        val conn = synchronized(bindLock) {
-            val old = connection
-            connection = null
+    override fun close() = resetConnection()
+
+    override fun retry() = resetConnection()
+
+    private fun resetConnection() {
+        val handle = synchronized(bindLock) {
+            val old = activeConnection
+            activeConnection = null
+            activeAttempt = null
             service = null
-            bindFailed = false
+            rejectedNonRoot = false
+            connectionFailed = false
+            connectionError = null
             old
         }
-        if (conn != null) {
-            try {
-                RootService.unbind(conn)
-            } catch (_: Throwable) {
-            }
+        try {
+            handle?.unbind()
+        } catch (_: Throwable) {
         }
     }
 
-    private fun ensureService(): IRootShell? {
+    private fun ensureService(): RootShellSession? {
         service?.let { return it }
-        if (bindFailed) return null
+        val granted = try {
+            rootGrantedCheck()
+        } catch (_: Throwable) {
+            false
+        }
+        if (!granted) return null
+
+        val attempt: BindAttempt
+        val handle: RootShellConnection
         synchronized(bindLock) {
             service?.let { return it }
-            if (rejectedNonRoot || bindFailed) return null
-            val granted = try {
-                rootGrantedCheck()
-            } catch (_: Throwable) {
-                false
-            }
-            if (!granted) {
-                connectionError = "Root access has not been granted"
+            if (rejectedNonRoot || connectionFailed) return null
+            connectionError = null
+            attempt = BindAttempt()
+            activeAttempt = attempt
+            try {
+                handle = binder.bind(attempt)
+                activeConnection = handle
+            } catch (t: Throwable) {
+                activeAttempt = null
+                connectionFailed = true
+                connectionError = "Root service bind failed: ${t.describe()}"
                 return null
             }
+        }
 
-            val latch = CountDownLatch(1)
-            val conn = object : ServiceConnection {
-                override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
-                    try {
-                        val iface = IRootShell.Stub.asInterface(binder)
-                        val uid = iface.uid
-                        if (uid == 0) {
-                            service = iface
-                        } else {
-                            rejectedNonRoot = true
-                            connectionError = "Root service is not running as UID 0 (UID $uid)"
-                        }
-                    } catch (t: Throwable) {
-                        connectionError = "Root service connection failed: ${t.describe()}"
-                    } finally {
-                        latch.countDown()
+        val connected = try {
+            attempt.latch.await(bindTimeoutMs, TimeUnit.MILLISECONDS)
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+            false
+        }
+        if (!connected) {
+            var handleToUnbind: RootShellConnection? = null
+            synchronized(bindLock) {
+                if (activeAttempt === attempt) {
+                    activeAttempt = null
+                    activeConnection = null
+                    service = null
+                    connectionFailed = true
+                    connectionError = "Root service connection timed out"
+                    handleToUnbind = handle
+                }
+            }
+            try {
+                handleToUnbind?.unbind()
+            } catch (_: Throwable) {
+            }
+            return null
+        }
+        return service
+    }
+
+    private fun markNonRoot(session: RootShellSession, uid: Int) {
+        synchronized(bindLock) {
+            if (service === session) service = null
+            rejectedNonRoot = true
+            connectionFailed = true
+            connectionError = "Root service is not running as UID 0 (UID $uid)"
+        }
+    }
+
+    private fun markConnectionFailed(session: RootShellSession, message: String) {
+        synchronized(bindLock) {
+            if (service === session) service = null
+            connectionFailed = true
+            connectionError = message
+        }
+    }
+
+    private inner class BindAttempt : RootShellBindListener {
+        val latch = CountDownLatch(1)
+
+        override fun onConnected(session: RootShellSession) {
+            try {
+                val uid = session.uid
+                synchronized(bindLock) {
+                    if (activeAttempt !== this) return
+                    if (uid == 0) {
+                        service = session
+                        rejectedNonRoot = false
+                        connectionFailed = false
+                        connectionError = null
+                    } else {
+                        service = null
+                        rejectedNonRoot = true
+                        connectionFailed = true
+                        connectionError = "Root service is not running as UID 0 (UID $uid)"
                     }
                 }
-
-                override fun onServiceDisconnected(name: ComponentName?) {
-                    service = null
-                }
-
-                override fun onBindingDied(name: ComponentName?) {
-                    service = null
-                }
-            }
-            connection = conn
-            try {
-                val intent = Intent(appContext, RootShellService::class.java)
-                RootService.bind(intent, Executor { it.run() }, conn)
             } catch (t: Throwable) {
-                connectionError = "Root service bind failed: ${t.describe()}"
-                bindFailed = true
+                onBindFailed(t)
+            } finally {
                 latch.countDown()
             }
-            if (!latch.await(bindTimeoutMs, TimeUnit.MILLISECONDS)) {
-                connectionError = "Root service connection timed out"
-                bindFailed = true
-                try {
-                    RootService.unbind(conn)
-                } catch (_: Throwable) {
-                }
-                connection = null
+        }
+
+        override fun onDisconnected() {
+            synchronized(bindLock) {
+                if (activeAttempt !== this) return
+                service = null
+                connectionFailed = true
+                connectionError = "Root service disconnected"
             }
-            if (service == null && !bindFailed && connectionError != null) {
-                bindFailed = true
+            latch.countDown()
+        }
+
+        override fun onBindingDied() {
+            synchronized(bindLock) {
+                if (activeAttempt !== this) return
+                service = null
+                connectionFailed = true
+                connectionError = "Root service binding died"
             }
-            return service
+            latch.countDown()
+        }
+
+        override fun onBindFailed(error: Throwable) {
+            synchronized(bindLock) {
+                if (activeAttempt !== this) return
+                service = null
+                connectionFailed = true
+                connectionError = "Root service connection failed: ${error.describe()}"
+            }
+            latch.countDown()
         }
     }
 

@@ -260,7 +260,7 @@ class ShizukuManager(private val ctx: Context) : PrivilegedShell {
             throw Exception("dumpsys account list failed: ${result.diagnostic}")
         }
         val output = result.combinedOutput()
-        Log.d(TAG, "dumpsys output length: ${output.length}")
+        Log.d(TAG, "dumpsys account list read: chars=${output.length}")
 
         val packages = mutableSetOf<String>()
         
@@ -295,7 +295,9 @@ class ShizukuManager(private val ctx: Context) : PrivilegedShell {
             }
         }
 
-        return packages.filter { it.isNotEmpty() }.sorted()
+        val resultPackages = packages.filter { it.isNotEmpty() }.sorted()
+        Log.d(TAG, AccountDiagnosticsFormatter.formatProviderPackages(resultPackages))
+        return resultPackages
     }
 
     /**
@@ -303,7 +305,10 @@ class ShizukuManager(private val ctx: Context) : PrivilegedShell {
      * Returns true if successful.
      */
     fun disablePackage(packageName: String): Boolean {
-        Log.i(TAG, "Running: pm disable-user --user 0 $packageName")
+        Log.i(
+            TAG,
+            "Running: pm disable-user --user 0 ${AccountDiagnosticsFormatter.redactPackageName(packageName)}",
+        )
         val result = runSetupCommand("pm", "disable-user", "--user", "0", packageName)
         Log.d(TAG, "pm disable result: exit=${result.exitCode} error=${result.diagnostic}")
         return result.isSuccess
@@ -314,7 +319,10 @@ class ShizukuManager(private val ctx: Context) : PrivilegedShell {
      * Returns true if successful.
      */
     fun enablePackage(packageName: String): Boolean {
-        Log.i(TAG, "Running: pm enable --user 0 $packageName")
+        Log.i(
+            TAG,
+            "Running: pm enable --user 0 ${AccountDiagnosticsFormatter.redactPackageName(packageName)}",
+        )
         val result = runSetupCommand("pm", "enable", "--user", "0", packageName)
         Log.d(TAG, "pm enable result: exit=${result.exitCode} error=${result.diagnostic}")
         return result.isSuccess
@@ -358,16 +366,22 @@ class ShizukuManager(private val ctx: Context) : PrivilegedShell {
                             
                             // Flag 0x20 = MANAGED_PROFILE, 0x30 = managed profile type
                             if ((flags and 0x20) != 0 || (flags and 0x30) == 0x30) {
-                                Log.w(TAG, "Found managed profile: userId=$userId name=$userName flags=$flags")
+                                Log.w(
+                                    TAG,
+                                    "Found managed profile: userId=$userId " +
+                                        "name=${AccountDiagnosticsFormatter.redactProfileName(userName)} " +
+                                        "flags=$flags",
+                                )
                                 profiles.add(Pair(userId, userName))
                             }
                         }
                     }
                 } catch (e: Exception) {
-                    Log.d(TAG, "Error parsing UserInfo line: $line")
+                    Log.d(TAG, "Error parsing UserInfo line: ${e.javaClass.simpleName}")
                 }
             }
         }
+        Log.d(TAG, "Managed profiles detected: ${profiles.size}")
 
         return profiles
     }
@@ -393,7 +407,11 @@ class ShizukuManager(private val ctx: Context) : PrivilegedShell {
         Log.i(TAG, "Running: dumpsys account list")
         val result = runSetupCommand("dumpsys", "account", "list")
         val output = result.combinedOutput()
-        Log.d(TAG, "dumpsys success=${result.isSuccess} output length=${output.length}")
+        Log.d(
+            TAG,
+            "dumpsys account list success=${result.isSuccess} " +
+                AccountDiagnosticsFormatter.formatAccountListSummary(output),
+        )
         if (!result.isProcessSuccess) {
             "Error checking accounts: ${result.diagnostic}"
         } else {
@@ -404,13 +422,16 @@ class ShizukuManager(private val ctx: Context) : PrivilegedShell {
                     "✓ No accounts detected. You can now set Device Owner."
                 }
                 else -> {
-                    Log.w(TAG, "Found accounts: $output")
+                    Log.w(
+                        TAG,
+                        "Found accounts: " + AccountDiagnosticsFormatter.formatAccountListSummary(output),
+                    )
                     "⚠️ ACCOUNTS DETECTED:\n\n$output\n\nRemove them before setting Device Owner."
                 }
             }
         }
     } catch (e: Exception) {
-        Log.e(TAG, "checkHiddenAccounts failed: ${e.message}")
+        Log.e(TAG, "checkHiddenAccounts failed: ${e.javaClass.simpleName}")
         "Error checking accounts: ${e.message}"
     }
 

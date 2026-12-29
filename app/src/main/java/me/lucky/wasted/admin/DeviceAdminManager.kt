@@ -11,7 +11,9 @@ import me.lucky.wasted.Preferences
 import me.lucky.wasted.admin.wipe.ManualStoragePolicy
 import me.lucky.wasted.admin.wipe.WipeBackends
 import me.lucky.wasted.admin.wipe.WipeFlags
+import me.lucky.wasted.admin.wipe.WipeStatusProvider
 import me.lucky.wasted.admin.wipe.WipeSupport
+import me.lucky.wasted.admin.wipe.WipeSupportStatus
 
 class DeviceAdminManager(private val ctx: Context) {
     data class ResetSupport(
@@ -22,6 +24,12 @@ class DeviceAdminManager(private val ctx: Context) {
     private val dpm = ctx.getSystemService(DevicePolicyManager::class.java)
     private val deviceAdmin by lazy { ComponentName(ctx, DeviceAdminReceiver::class.java) }
     private val prefs by lazy { Preferences.new(ctx) }
+    private val statusProvider by lazy {
+        WipeStatusProvider(
+            createBackends = { WipeBackends.create(ctx) },
+            hasExternalStoragePermission = { hasManageExternalStoragePermission() },
+        )
+    }
 
     fun remove() = dpm?.removeActiveAdmin(deviceAdmin)
     fun isActive() = dpm?.isAdminActive(deviceAdmin) ?: false
@@ -41,14 +49,18 @@ class DeviceAdminManager(private val ctx: Context) {
     fun lockNow() { if (!lockPrivilegedNow()) dpm?.lockNow() }
 
     /**
+     * One read-only support+tier snapshot derived from backend readiness. Device Admin active
+     * state alone never makes reset unsupported: Shizuku and the always-present manual backend
+     * are included. UI and tile consumers load this once off the main thread and reuse it.
+     */
+    fun getWipeStatusSnapshot(): WipeSupportStatus = statusProvider.snapshot()
+
+    /**
      * Read-only support summary derived from backend readiness. Device Admin active state alone
      * never makes reset unsupported: Shizuku and the always-present manual backend are included.
      */
     fun getResetSupport(): ResetSupport {
-        val status = WipeSupport.evaluate(
-            backends = WipeBackends.create(ctx),
-            hasExternalStoragePermission = hasManageExternalStoragePermission(),
-        )
+        val status = getWipeStatusSnapshot()
         return ResetSupport(
             isSupported = status.isSupported,
             userMessage = status.userMessage,
@@ -62,10 +74,7 @@ class DeviceAdminManager(private val ctx: Context) {
      * 3 = MANAGE_EXTERNAL_STORAGE/file deletion is ready
      * 4 = own app data only
      */
-    fun getProtectionTier(): Int = WipeSupport.evaluate(
-        backends = WipeBackends.create(ctx),
-        hasExternalStoragePermission = hasManageExternalStoragePermission(),
-    ).tier
+    fun getProtectionTier(): Int = getWipeStatusSnapshot().tier
 
     private fun lockPrivilegedNow(): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return false

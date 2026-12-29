@@ -1,5 +1,30 @@
 # Changelog
 
+## Unreleased — post-review fixes F13–F15 (December 29, 2026)
+
+No app version, package, dependency, build-stack, or release artifact change; `v4.0.0` remains a
+pre-release until the remaining review fix batch and tester coverage close.
+
+- **F13 — root readiness reflects connection errors (LOW-02):** `RootShellClient` now uses an
+  injectable bind/connection seam (libsu production binder preserved) and tracks connection error
+  state. Non-prompting readiness returns `UNAVAILABLE` after bind failure, timeout, disconnect,
+  binding death, or UID/IPC failure, and `close()`/`retry()` reset the error state for a fresh
+  attempt. `RootShellClientTest` covers all cases with a fake binder/session.
+- **F14 — account diagnostics log redaction (LOW-03):** added `AccountDiagnosticsFormatter` so
+  setup diagnostics log only counts and redacted/reduced package identifiers (and redacted profile
+  names); raw `dumpsys account list`/`dumpsys user` output is never written to logcat. Legacy
+  setup helper return values/commands are unchanged (D12). `AccountDiagnosticsFormatterTest`
+  includes redaction/count tests and a static grep guard.
+- **F15 — async support/tier status refresh (LOW-04):** one support+tier snapshot is captured off
+  the main thread via `WipeStatusProvider`/`WipeStatusRefresh` (single `WipeBackends` construction
+  and readiness pass) and reused by Home and the Quick Settings tile with shared
+  `WipeStatusPresentation` rules and lifecycle-cancellation-safe delivery. `WipeStatusRefreshTest`
+  proves off-main evaluation, single snapshot reuse, cancellation suppression, and unchanged
+  behavior.
+- **Verification:** 425 non-destructive JVM unit tests, 94 web tests, `assembleDebug`, and unsigned
+  `assembleRelease` passed locally; generated assets inspected and restored. CI evidence is
+  recorded in `ROADMAP.md`/`REVIEWS.md`.
+
 ## Unreleased — post-review fixes F9–F12 (December 29, 2026)
 
 No app version, package, dependency, build-stack, or release artifact change; `v4.0.0` remains a
@@ -23,7 +48,7 @@ pre-release until the remaining review fix batches and tester coverage close.
   destructive warnings, and manual-entry copy. `SetupHelperPolicyGuardTest` statically proves the
   provisioner/trigger/P2P-reset/remote/wipe paths never call
   `removeManagedProfile`/`disablePackage` or equivalent shell commands and that call sites stay in
-  the explicit setup UI. Account diagnostic log redaction remains F14.
+  the explicit setup UI. Account diagnostic log redaction is covered in F14.
 - **F12 — manual wipe port correctness and filesystem tests (MED-06):** manual cleanup now clears
   the contents of app data/cache while preserving their root directories, clears known external
   public-directory contents, includes loose files and other top-level entries (including

@@ -20,6 +20,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import java.util.*
 
@@ -31,6 +33,9 @@ import me.lucky.wasted.admin.DeviceOwnerProvisioner
 import me.lucky.wasted.admin.ProvisioningResult
 import me.lucky.wasted.admin.privilege.RootAccess
 import me.lucky.wasted.admin.wipe.DhizukuSetup
+import me.lucky.wasted.admin.wipe.WipeStatusPresentation
+import me.lucky.wasted.admin.wipe.WipeStatusRefresh
+import me.lucky.wasted.admin.wipe.WipeSupportStatus
 import me.lucky.wasted.settings.LocalSettingsApplier
 import me.lucky.wasted.databinding.FragmentMainBinding
 import me.lucky.wasted.shizuku.ShizukuManager
@@ -41,6 +46,10 @@ class MainFragment : Fragment() {
     private lateinit var prefs: Preferences
     private val admin by lazy { DeviceAdminManager(ctx) }
     private val applier by lazy { LocalSettingsApplier.create(ctx) }
+    private val wipeStatusRefresh by lazy {
+        WipeStatusRefresh(Dispatchers.IO) { admin.getWipeStatusSnapshot() }
+    }
+    private var protectionRefreshJob: Job? = null
 
     private val prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == "triggers") {
@@ -90,6 +99,12 @@ class MainFragment : Fragment() {
     override fun onStop() {
         super.onStop()
         prefs.unregisterListener(prefsListener)
+    }
+
+    override fun onDestroyView() {
+        protectionRefreshJob?.cancel()
+        protectionRefreshJob = null
+        super.onDestroyView()
     }
 
     private fun init() {
@@ -209,19 +224,27 @@ class MainFragment : Fragment() {
      * the user was told to follow.
      */
     private fun refreshProtectionUI() {
-        val resetSupport = admin.getResetSupport()
-        val showProtection = prefs.isWipeData && resetSupport.isSupported
+        updateSetupCard()
+        updatePrivilegeCard()
+        if (!isAdded || view == null) return
+        protectionRefreshJob?.cancel()
+        protectionRefreshJob = wipeStatusRefresh.launchInto(viewLifecycleOwner.lifecycleScope) { result ->
+            if (!isAdded || view == null) return@launchInto
+            applyProtectionSnapshot(result.getOrNull())
+        }
+    }
+
+    private fun applyProtectionSnapshot(status: WipeSupportStatus?) {
+        val showProtection = WipeStatusPresentation.showProtectionCard(prefs.isWipeData, status)
         binding.protectionCard.visibility = if (showProtection) View.VISIBLE else View.GONE
         if (showProtection) {
-            binding.protectionStatus.text = when (admin.getProtectionTier()) {
+            binding.protectionStatus.text = when (WipeStatusPresentation.protectionTier(status)) {
                 1 -> getString(R.string.protection_tier_1)
                 2 -> getString(R.string.protection_tier_2)
                 3 -> getString(R.string.protection_tier_3)
                 else -> getString(R.string.protection_tier_4)
             }
         }
-        updateSetupCard()
-        updatePrivilegeCard()
     }
 
     // ─── Optional privilege backends (root / Dhizuku) ────────────────────────

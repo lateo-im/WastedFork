@@ -130,6 +130,19 @@ destructive operation used. Commands were run from the repository root (web test
 | GitHub Actions wrapper validation on commit `e064d02` ([run `52471523812`](https://github.com/lateo-im/WastedFork/actions/runs/52471523812)) | **PASS** | Gradle wrapper validation succeeded. |
 | On-device checks | **NOT RUN** | Prohibited during implementation; F12 manual storage API 29/30+ and provisioning interruption checks remain in the approved tester matrix (`TESTER_GUIDE.md`, D9/D14). |
 
+## 3.5 Post-review F13–F15 local verification (2026-12-29)
+
+Equipped local environment: JDK 17, Android SDK platform 36, Node 24; no device, emulator, ADB, or
+destructive operation used. Commands were run from the repository root (web tests from `web/`).
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| `.\gradlew.bat testDebugUnitTest --no-daemon --console=plain` | **PASS** | 425 tests, 0 failures/errors/skips, including new F13 root bind/connection seam tests, F14 redaction/formatter/static grep tests, and F15 off-main snapshot/threading/cancellation tests. |
+| `.\gradlew.bat assembleDebug --no-daemon --console=plain` | **PASS** | Debug APK assembled; generated assets inspected and restored because they were incidental line-ending/hash churn only. |
+| `.\gradlew.bat assembleRelease --no-daemon --console=plain` | **PASS** | Unsigned release APK assembled for verification only (not published). |
+| `node --test tests/*.test.js` (`web/`) | **PASS** | 94 tests, 94 passed, 0 failed, 0 skipped. |
+| On-device checks | **NOT RUN** | Prohibited during implementation; real libsu bind behavior remains device/tester scope (D9/D14). |
+
 ## 4. Required test coverage by milestone
 
 Use pure JVM JUnit tests with fakes; existing helpers (`InMemorySharedPreferences`,
@@ -250,8 +263,13 @@ dispositions. Required non-destructive JVM coverage includes:
   empty/missing directories, loose files/external root coverage, root-directory preservation, and
   API 24/28/29/30/36 branches (including manifest `requestLegacyExternalStorage` and maxSdk 29
   permissions); device checks remain in the approved tester matrix.
-- F13: root bind failure/timeout/disconnect/retry readiness tests.
-- F14/F15: account log redaction; UI/tile readiness off the main thread.
+- F13: injectable root bind/connection seam tests for bind failure, timeout, disconnect/died,
+  retry, close, non-root/UID/IPC failure, and non-prompting readiness.
+- F14: account diagnostic formatter/redaction tests (counts and redacted/reduced package
+  identifiers; no raw dumpsys/account/profile output) plus static grep guard.
+- F15: single off-main support+tier snapshot seam/threading test proving UI/tile readiness is not
+  invoked on the main thread, single `WipeBackends`/readiness pass, shared Home/tile behavior,
+  and lifecycle-cancellation-safe result delivery.
 - F16: full P2P ingress-gate cases (revoked/unpaired/unauthenticated transport), remaining test
   gaps, documentation alignment, and equipped/CI gates.
 

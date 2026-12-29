@@ -420,6 +420,8 @@ F4–F6 (remote) are complete (2026-12-29, commit `e813bab`, CI green).
 F7–F8 (runtime/bridges) are complete (2026-12-29, commit `2fb8ec1`, CI green).
 F9–F12 (outcome honesty, provisioning recovery, setup helper guard, manual wipe port) are complete
 (2026-12-29, commit `e064d02`, CI green).
+F13–F15 (root readiness, account diagnostics redaction, async support/tier status) are complete
+(2026-12-29; local gates green, CI evidence recorded below).
 
 ### F1 — Direct-boot configuration freshness and threat-model documentation (CRIT-01, LOW-01; D10/D11)
 
@@ -651,7 +653,7 @@ F9–F12 (outcome honesty, provisioning recovery, setup helper guard, manual wip
   `SetupHelperPolicyGuardTest` statically verifies the provisioner/trigger/P2P-reset/remote/wipe
   paths contain no `removeManagedProfile`/`disablePackage` calls or equivalent shell commands and
   that legacy call sites stay confined to `P2PNetworkFragment`. Account diagnostic log redaction
-  remains F14 (not changed here). Commit `e064d02`;
+  is covered separately by F14. Commit `e064d02`;
   [Android CI run 52471523714](https://github.com/lateo-im/WastedFork/actions/runs/52471523714) and
   [wrapper validation run 52471523812](https://github.com/lateo-im/WastedFork/actions/runs/52471523812)
   succeeded.
@@ -680,22 +682,49 @@ F9–F12 (outcome honesty, provisioning recovery, setup helper guard, manual wip
 
 ### F13 — Root readiness reflects connection errors (LOW-02)
 
-- [ ] Return `UNAVAILABLE` when bind failed/timed out or the service disconnected/died; reset
+- [x] Return `UNAVAILABLE` when bind failed/timed out or the service disconnected/died; reset
       error state on close/retry; keep readiness non-prompting.
-- [ ] Tests with an injectable bind/connection seam: bind failure, timeout, disconnect, retry,
+- [x] Tests with an injectable bind/connection seam: bind failure, timeout, disconnect, retry,
       close.
+- Evidence (2026-12-29): `RootShellClient` now exposes an injectable
+  `RootShellBinder`/`RootShellSession` seam (production libsu binder preserved) and tracks
+  bind/connection error state. Readiness stays non-prompting (no bind or command execution),
+  returns `UNAVAILABLE` after bind failure, timeout, disconnect, binding death, or UID/IPC
+  failure, and clears error state on `close()`/`retry()`. `RootShellClientTest` (13 tests) covers
+  bind failure, async bind failure, timeout with late connect ignored, disconnect, binding death,
+  close, retry, non-root rejection, UID/IPC failure, and non-prompting readiness. 425 JVM tests,
+  `assembleDebug`, unsigned `assembleRelease`, and 94 web tests passed locally; generated assets
+  inspected and restored.
 
 ### F14 — Redact account diagnostics logging (LOW-03)
 
-- [ ] Log only account counts/redacted package identifiers; never full `dumpsys account list`
+- [x] Log only account counts/redacted package identifiers; never full `dumpsys account list`
       output; add a formatter/redaction test and static grep check.
+- Evidence (2026-12-29): added pure `AccountDiagnosticsFormatter` producing counts and
+  redacted/reduced package identifiers plus redacted profile names. `ShizukuManager` logs only
+  summaries/redacted identifiers; raw `dumpsys account list`, full `dumpsys user` lines, account
+  names/emails, and profile names are never written to logcat. Legacy setup helper return
+  values/commands are unchanged (D12). `AccountDiagnosticsFormatterTest` covers counts, empty and
+  malformed input, identifier/profile redaction, and a static grep guard over main sources
+  rejecting raw account diagnostic logging. 425 JVM tests, builds, and 94 web tests passed
+  locally; generated assets inspected and restored.
 
 ### F15 — Async support/tier status refresh (LOW-04)
 
-- [ ] Compute one support+tier snapshot off the main thread and reuse it for Home and the Quick
+- [x] Compute one support+tier snapshot off the main thread and reuse it for Home and the Quick
       Settings tile; avoid duplicate `WipeBackends` construction/readiness calls; keep lifecycle
       cancellation safe.
-- [ ] Test seam/threading proving UI/tile readiness is not invoked on main; behavior unchanged.
+- [x] Test seam/threading proving UI/tile readiness is not invoked on main; behavior unchanged.
+- Evidence (2026-12-29): `WipeStatusProvider` captures one support+tier snapshot (single
+  `WipeBackends` construction and readiness pass) and `DeviceAdminManager.getWipeStatusSnapshot()`
+  feeds `getResetSupport()`/`getProtectionTier()`. `WipeStatusRefresh` evaluates on its IO
+  dispatcher (never the caller/main thread) with lifecycle-cancellation-safe `launchInto`;
+  `WipeStatusPresentation` rules are shared by the Home protection card (`MainFragment`, job
+  cancelled in `onDestroyView`) and the Quick Settings tile (`TileService`, scope cancelled in
+  `onDestroy`). `WipeStatusRefreshTest` covers off-main evaluation, single snapshot reuse,
+  callback threading, cancellation suppression, failure fallback, and a source guard for the
+  shared async path. 425 JVM tests, builds, and 94 web tests passed locally; generated assets
+  inspected and restored.
 
 ### F16 — Verification closure, tester program, and pre-stable gate (all remaining findings)
 

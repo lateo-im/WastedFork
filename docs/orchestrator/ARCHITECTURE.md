@@ -235,7 +235,7 @@ the native/Shizuku/manual subset; C inserts root and Dhizuku.
 | `DeviceOwnerWipeBackend` (A) | Full reset | `dpm.isDeviceOwnerApp(pkg)` OR (API 30+ `isProfileOwnerApp` and `isOrganizationOwnedDeviceWithManagedProfile` with full-wipe API); does **not** require `isActive()` | Device Owner: API 34+ `wipeDevice(buildWipeDeviceFlags())`; API 29–33 `wipeData(buildLegacyWipeFlags() or WIPE_RESET_PROTECTION_DATA)`; API 24–28 `wipeData(0)`. Org-owned profile owner: API 34+ `wipeDevice(buildWipeDeviceFlags())`, otherwise NOT_APPLICABLE. |
 | `LegacyAdminWipeBackend` (A) | Full reset | API < 34 and `dpm.isAdminActive(adminComponent)`; otherwise NOT_APPLICABLE | `dpm.wipeData(buildLegacyWipeFlags())`. Kept for Android 7–13 devices; never replaced with file deletion. |
 | `DhizukuWipeBackend` (C) | Full reset | Dhizuku owner available: `Dhizuku.init(ctx)` succeeds and `isPermissionGranted()` is true without prompting; otherwise NOT_APPLICABLE | Calls DPM through the Dhizuku binder wrapper using the Dhizuku owner component: API 34+ `wipeDevice(flags)`; below 34 `wipeData(flags[, reason])` with version guards. No Dhizuku server mode, no permission request during wipe. |
-| `RootWipeBackend` (C) | Best-effort | Root already granted (non-prompting check, e.g. libsu `isAppGrantedRoot() == true`) and root service UID 0; otherwise NOT_APPLICABLE; never triggers a root prompt during wipe | Runs the root-scoped data/cache/external-storage/TRIM operation set via `RootShellService` with per-operation results and timeouts. No partition, recovery, bootloader, FRP, or undocumented commands. |
+| `RootWipeBackend` (C, F13 readiness) | Best-effort | Root already granted (non-prompting check, e.g. libsu `isAppGrantedRoot() == true`) and root service UID 0; otherwise NOT_APPLICABLE; never triggers a root prompt during wipe. Readiness is non-prompting and returns `UNAVAILABLE` when a bind fails/times out or the service disconnects/dies (or UID/IPC fails); `close()`/`retry()` reset the error state for a fresh attempt. | Runs the root-scoped data/cache/external-storage/TRIM operation set via `RootShellService` with per-operation results and timeouts. No partition, recovery, bootloader, FRP, or undocumented commands. |
 | `ShizukuWipeBackend` (A basic, C upgraded) | Best-effort | Shizuku binder connected, permission granted, shell available; otherwise NOT_APPLICABLE (no silent return) | ADB UID 2000 shell: awaited `sm fstrim`, `pm clear` per package (and users in C), per-command results, continues after individual failures. A must already surface `COMPLETED`/`FAILED`; C replaces text parsing with structured exit codes/timeouts. |
 | `ManualWipeBackend` (A, F12 correctness) | Best-effort | Always READY (own data cleanup needs no privilege); external storage deletion only if `MANAGE_EXTERNAL_STORAGE`/legacy storage permission is granted | Deletes **contents** of external public directories first, then contents of own `dataDir`/`cacheDir` **last** while preserving their root directories (and preserving the `cache` root inside `dataDir` for its own step). Includes loose files in the external root and recursively removes other top-level entries (including `Android/` and OEM directories). Reports per-item `CLEARED`/`EMPTY`/`MISSING`/`SKIPPED`/`FAILED` outcomes truthfully. External strategy: API 24–28 legacy `WRITE_EXTERNAL_STORAGE`; API 29 scoped storage via `requestLegacyExternalStorage="true"` + runtime `WRITE_EXTERNAL_STORAGE` (maxSdk 29); API 30+ `MANAGE_EXTERNAL_STORAGE` (All Files Access). Filesystem access is behind the injectable `ManualWipeFileSystem`/`ManualWipePort` seam for JVM temp-dir/failure tests; device checks remain in the approved tester matrix. Always last backend in the list. |
 
@@ -261,6 +261,14 @@ builders in `DeviceAdminManager` (or a shared flags helper) so behavior is not l
   `remote/data/LocalRemoteStatusProvider.kt`, `remote/data/DirectBootRemoteStatusProvider.kt`, and
   `trigger/tile/TileService.kt` (tile availability in Milestone D). Preserve user-facing setup
   actions for Device Admin / Device Owner / Shizuku.
+- **Single async status snapshot (F15/LOW-04):** `WipeStatusProvider` captures one support+tier
+  snapshot with a single `WipeBackends` construction/readiness pass; `DeviceAdminManager` exposes
+  it through `getWipeStatusSnapshot()` and `getResetSupport()`/`getProtectionTier()` delegate to
+  it. Home (`MainFragment`) and the Quick Settings tile (`TileService`) load the same snapshot off
+  the main thread via `WipeStatusRefresh` (IO dispatcher, lifecycle/service-scope cancellation)
+  and apply the shared `WipeStatusPresentation` rules; pending refreshes are cancelled in
+  `onDestroyView`/`onDestroy`. A UI/tile refresh must not perform duplicate support/tier readiness
+  queries or call readiness on the main thread.
 
 ### 2.5 Test seams
 
@@ -356,12 +364,20 @@ that the provisioner and trigger/P2P-reset/remote/wipe paths never call
 - `ShizukuShell` (existing AIDL user service, process `:shizuku`, ADB UID 2000) implements the
   structured result with `waitFor` + timeout and process cleanup. `ShizukuManager` keeps lifecycle,
   permission request, and account/profile inspection helpers; its `runWipeCommands()` is removed
-  from the wipe path in favor of `ShizukuWipeBackend`.
+  from the wipe path in favor of `ShizukuWipeBackend`. Account/profile setup diagnostics are logged
+  only as counts and redacted/reduced package identifiers (`AccountDiagnosticsFormatter`, F14);
+  raw `dumpsys account list`/`dumpsys user` output, account names/emails, and profile names are
+  never written to logcat. Legacy setup helper return values/commands are unchanged (D12). A static
+  grep test guards against reintroducing raw account diagnostic logging.
 - `admin/privilege/RootShellService.kt`: libsu `RootService` running in root context; rejects/returns
   failure unless `Process.myUid() == 0`; command set matches the bounded best-effort wipe operations
   (app data/cache, external storage, awaited TRIM) with per-operation results and timeouts. Root is
   requested only from explicit setup UI, never from `attempt()`; readiness uses a non-prompting
-  grant check. No partition/recovery/bootloader/FRP/undocumented commands.
+  grant check. `RootShellClient` takes an injectable `RootShellBinder`/`RootShellSession` seam
+  (production libsu binder preserved) so JVM tests exercise bind failure, timeout, disconnect,
+  binding death, retry, and close; connection errors make readiness `UNAVAILABLE` until
+  `close()`/`retry()` resets the error state (F13). No partition/recovery/bootloader/FRP/undocumented
+  commands.
 - `DhizukuWipeBackend`: client-only Dhizuku integration; readiness checks `Dhizuku.init(ctx)` +
   `isPermissionGranted()` without prompting; DPM proxy via Dhizuku binder wrapper + owner component
   using the same package-scoped `HiddenApiExemptions` and nested `$Stub` reflection helper as the
@@ -398,7 +414,9 @@ All local triggers converge on `Utils.fire(trigger, safe)`:
   hold `goAsync()` until completion and `LockJobService` keeps the job alive with `jobFinished`.
   The synchronous `TriggerAction.execute` seam remains available for pure tests.
 - `TileService`: tile availability reflects `prefs.isEnabled` and available wipe capability (any
-  backend ready), not only `admin.isActive()`. Keep the existing tile delay/non-wipe behavior.
+  backend ready), not only `admin.isActive()`. The availability snapshot is loaded off the main
+  thread through the shared `WipeStatusRefresh`/`WipeStatusProvider` path and its service scope is
+  cancelled in `onDestroy` (F15); keep the existing tile delay/non-wipe behavior.
 
 ### 5.2 P2P reset command
 

@@ -7,6 +7,31 @@ data class WipeSupportStatus(
 )
 
 /**
+ * Single read-only support+tier snapshot source. Constructs the backends once and reads each
+ * backend readiness once; callers reuse the returned snapshot instead of querying support and
+ * tier separately.
+ */
+class WipeStatusProvider(
+    private val createBackends: () -> List<WipeBackend>,
+    private val hasExternalStoragePermission: () -> Boolean,
+) {
+    fun snapshot(): WipeSupportStatus =
+        WipeSupport.evaluate(createBackends(), hasExternalStoragePermission())
+}
+
+/** Pure presentation rules shared by Home and the Quick Settings tile for one snapshot. */
+object WipeStatusPresentation {
+    fun showProtectionCard(isWipeData: Boolean, status: WipeSupportStatus?): Boolean =
+        isWipeData && status?.isSupported == true
+
+    fun tileAvailable(isEnabled: Boolean, status: WipeSupportStatus?): Boolean =
+        isEnabled && status?.isSupported == true
+
+    fun protectionTier(status: WipeSupportStatus?): Int =
+        status?.tier ?: WipeSupport.TIER_OWN_DATA_ONLY
+}
+
+/**
  * Read-only support/tier evaluation over backend readiness. It never attempts a wipe and never
  * gates a wipe attempt; it exists only for UI and status reporting.
  */

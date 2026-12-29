@@ -27,8 +27,8 @@ Owner decisions are canonical in [`DECISIONS.md`](DECISIONS.md) (D10–D14, 2026
 | Total findings | 17 |
 | Accepted risk / accepted limitation by owner decision | 2 (`HIGH-02`, `LOW-01`) |
 | Policy resolved, docs/UI and guard aligned | 1 (`MED-05`) |
-| Fixed in post-review fix batches | 11 (`CRIT-01`, `HIGH-01`, `HIGH-03`, `HIGH-04`, `HIGH-05`, `MED-01`, `MED-02`, `MED-03`, `MED-04`, `MED-06`, `LOW-05`; F1–F4, F6–F12) |
-| Findings with fix batches remaining | 3 (`LOW-02`, `LOW-03`, `LOW-04`) |
+| Fixed in post-review fix batches | 14 (`CRIT-01`, `HIGH-01`, `HIGH-03`, `HIGH-04`, `HIGH-05`, `MED-01`, `MED-02`, `MED-03`, `MED-04`, `MED-06`, `LOW-02`, `LOW-03`, `LOW-04`, `LOW-05`; F1–F4, F6–F15) |
+| Findings with fix batches remaining | 0 |
 | Rejected as false positive | 0 |
 | Unresolved security-sensitive findings with details withheld | 0 |
 
@@ -49,9 +49,9 @@ Owner decisions are canonical in [`DECISIONS.md`](DECISIONS.md) (D10–D14, 2026
 | MED-05 | Medium | P2P setup UI / documentation | Policy resolved: option B (D12); UI copy aligned and static guard added (F11) | P2P Device Owner setup retains legacy optional Shizuku-assisted profile/package helpers; documented and labeled in UI as an explicit setup-only exception with manual Android Settings instructions/warnings. `DeviceOwnerProvisioner` and trigger/P2P-reset/remote/wipe paths never call them (static guard). | F11 |
 | MED-06 | Medium | Manual wipe backend / compatibility / tests | Fixed (F12; JVM verified; device matrix pending tester gate) | Confirmed (one sub-claim corrected); fixed by clearing app data/cache contents while preserving roots, truthful per-item outcomes, API 29 `requestLegacyExternalStorage` + permission strategy, loose external-root files and documented directory coverage, injectable filesystem seam and temp/fake JVM tests. | F12 |
 | LOW-01 | Low | Security / local secret storage | Accepted risk (D10); documented and covered by F1 write-through tests | The local trigger secret is replicated into an unencrypted device-protected preference mirror. Under the owner threat model this configuration/secret confidentiality is not a security goal; documented, no protected-storage dependency. | F1 (docs/tests) |
-| LOW-02 | Low | Root backend / status UI | Confirmed; fix pending | Root readiness can report `READY` after a failed bind, timeout, or service disconnect. | F13 |
-| LOW-03 | Low | Logging / privacy | Confirmed; fix pending | Full account diagnostic output is written to logcat (potentially personal identifiers). | F14 |
-| LOW-04 | Low | UI / performance / ANR | Confirmed; fix pending | Expensive support/tier readiness queries run on the main thread in Home and Quick Settings tile. | F15 |
+| LOW-02 | Low | Root backend / status UI | Fixed (F13; verified) | Confirmed; fixed with an injectable root bind/connection seam and tracked connection error state: non-prompting readiness returns `UNAVAILABLE` after bind failure, timeout, disconnect, binding death, or UID/IPC failure, and `close()`/`retry()` reset the error state. | F13 |
+| LOW-03 | Low | Logging / privacy | Fixed (F14; verified) | Confirmed; fixed with a redaction formatter that logs only account counts and redacted/reduced package identifiers (and redacted profile names); raw `dumpsys account list`/`dumpsys user` output is never logged, with a static grep guard. Legacy setup helper behavior unchanged (D12). | F14 |
+| LOW-04 | Low | UI / performance / ANR | Fixed (F15; verified) | Confirmed; fixed with one support+tier snapshot captured off the main thread and shared by Home and the Quick Settings tile, eliminating duplicate `WipeBackends` construction/readiness calls; lifecycle cancellation is safe and presentation behavior is unchanged. | F15 |
 | LOW-05 | Low | P2P ACK / UX | Fixed (F9; verified) | Confirmed (new, from review §5 item 7); `P2PResetCommandHandler.resetAckMessage` maps every ACK status to visible feedback, including `debug_blocked` and `partial`, used by `P2PController`. | F9 |
 
 ## False-positive and precision review
@@ -102,7 +102,7 @@ No finding was discarded as a false positive. The following scope corrections we
 | 8 | No `expireMissingPending` vs `executing` marker race test or multi-engine test. | Closed by F6 (2026-12-29) |
 | 9 | `ManualWipeBackendTest` uses only `FakePort`; no `AndroidManualWipePort` filesystem tests. | Closed by F12 for pure/local filesystem tests (2026-12-29; temp/fake dirs, partial failures, API branches); device checks remain in the approved tester matrix |
 | 10 | P2P tests cover the handler and `isPairedPeer` helper only; no full `P2PController` ingress-gate test with revoked/unpaired/unauthenticated transport cases. | F16 |
-| 11 | Root/Shizuku tests cover the dispatcher/structured shell, not real libsu bind/readiness, bind timeout/disconnect, or non-prompting readiness behavior. | F13, F16 |
+| 11 | Root/Shizuku tests cover the dispatcher/structured shell, not real libsu bind/readiness, bind timeout/disconnect, or non-prompting readiness behavior. | Closed by F13 for the injectable bind/connection seam and non-prompting readiness (2026-12-29; bind failure, timeout, disconnect/died, retry, close tests); physical libsu/binder behavior remains device-validation scope per D9/D14 |
 
 ## Owner decisions resolved (2026-12-29)
 
@@ -196,7 +196,7 @@ No finding was discarded as a false positive. The following scope corrections we
   with manual Settings instructions, destructive warnings, and updated manual-entry copy.
   `SetupHelperPolicyGuardTest` statically guards provisioner/trigger/P2P-reset/remote/wipe paths
   against `removeManagedProfile`/`disablePackage`/equivalent shell commands and confines call sites
-  to `P2PNetworkFragment`; F14 account-log redaction remains pending.
+  to `P2PNetworkFragment`; F14 account-log redaction was completed separately.
 - **F12:** `ManualWipeLocalPort`/`ManualWipeFileSystem` seam clears contents of app data/cache while
   preserving roots (including cache inside data), clears known external public-directory contents,
   deletes loose external-root files and other top-level entries (including `Android/`), and reports
@@ -239,3 +239,26 @@ No finding was discarded as a false positive. The following scope corrections we
   [Android CI run 52467686937](https://github.com/lateo-im/WastedFork/actions/runs/52467686937) and
   [wrapper validation run 52467687008](https://github.com/lateo-im/WastedFork/actions/runs/52467687008)
   succeeded.
+
+### F13–F15 (2026-12-29)
+
+- **F13:** `RootShellClient` uses an injectable `RootShellBinder`/`RootShellSession` seam
+  (libsu production binder preserved). Non-prompting readiness returns `UNAVAILABLE` after bind
+  failure, timeout, disconnect, binding death, or UID/IPC failure; `close()`/`retry()` reset error
+  state. `RootShellClientTest` covers bind failure, async failure, timeout + late connect ignored,
+  disconnect, binding death, close, retry, non-root rejection, UID/IPC failure, and non-prompting
+  readiness.
+- **F14:** `AccountDiagnosticsFormatter` logs only counts and redacted/reduced package identifiers
+  plus redacted profile names; `ShizukuManager` never writes raw `dumpsys account list`/`dumpsys
+  user` output or account/profile identifiers to logcat. Legacy setup helper functional behavior
+  is unchanged (D12). `AccountDiagnosticsFormatterTest` includes a static grep guard over main
+  sources.
+- **F15:** `WipeStatusProvider` captures one support+tier snapshot with a single `WipeBackends`
+  construction/readiness pass; `DeviceAdminManager.getWipeStatusSnapshot()` feeds
+  `getResetSupport()`/`getProtectionTier()`. `WipeStatusRefresh` evaluates off the main thread with
+  lifecycle-cancellation-safe delivery; `WipeStatusPresentation` rules are shared by Home
+  (`MainFragment`) and the Quick Settings tile (`TileService`). `WipeStatusRefreshTest` covers
+  off-main evaluation, single snapshot reuse, callback threading, cancellation suppression,
+  failure fallback, and the shared-path source guard.
+- **Gates:** local `testDebugUnitTest` 425/425, `assembleDebug`, unsigned `assembleRelease`, web
+  tests 94/94; generated assets inspected and restored. CI evidence is recorded in `ROADMAP.md`.
