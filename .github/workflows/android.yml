@@ -44,6 +44,16 @@ jobs:
       - name: Android JVM unit tests
         run: ./gradlew testDebugUnitTest --no-daemon --console=plain
 
+      - name: Show failed test reports
+        if: failure()
+        run: |
+          for f in app/build/test-results/testDebugUnitTest/TEST-*.xml; do
+            if grep -q '<failure' "$f"; then
+              echo "=== $f"
+              cat "$f"
+            fi
+          done
+
       - name: Assemble debug APK
         run: ./gradlew assembleDebug --no-daemon --console=plain
 
