@@ -169,7 +169,9 @@ awaiting signing/tag/publication).
     without rewriting to "not confirmed".
 - **Local gates after Info-2/Info-3 (2026-12-29):** `testDebugUnitTest` 507/507 tests (54 suites, 0
   failures/errors/skips), `assembleDebug`, unsigned `assembleRelease`, web tests 94/94; generated
-  assets inspected and restored. Commit and CI evidence are recorded in `ROADMAP.md` / `RELEASE.md`.
+  assets inspected and restored. Release preparation commit `b058487` passed
+  [Android CI run 52585823880](https://github.com/lateo-im/WastedFork/actions/runs/52585823880) and
+  [wrapper validation run 52585823832](https://github.com/lateo-im/WastedFork/actions/runs/52585823832).
 - **Release state:** `v4.0.1` prepared — awaiting local-keystore signing, tag, and publication;
   `v4.0.0` remains historical/OUTDATED. Stable promotion is not approved (D9/D14/OPEN-2).
 
@@ -690,6 +692,9 @@ release asset changed.
   Info-2 `Utils.logResetResult` partial log prefix aligned to `Partial wipe outcome: <message>`;
   Info-3 `RemoteCommandProcessorTest` non-timeout `BestEffort` wording regression test added.
 - **Gates:** local `testDebugUnitTest` 507/507 (54 suites, 0 failures/errors/skips), `assembleDebug`,
-  unsigned `assembleRelease`, web tests 94/94; generated assets inspected and restored. CI evidence
-  is recorded in `ROADMAP.md` and `RELEASE.md`; no signing, tag, or GitHub release was performed in
-  the preparation (awaiting local-keystore signing/publication).
+  unsigned `assembleRelease`, web tests 94/94; generated assets inspected and restored. Release
+  preparation commit `b058487` passed
+  [Android CI run 52585823880](https://github.com/lateo-im/WastedFork/actions/runs/52585823880) and
+  [wrapper validation run 52585823832](https://github.com/lateo-im/WastedFork/actions/runs/52585823832);
+  no signing, tag, or GitHub release was performed in the preparation (awaiting local-keystore
+  signing/publication).

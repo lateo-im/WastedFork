@@ -182,8 +182,9 @@ Rules (details and contracts in `ARCHITECTURE.md`):
   `assembleDebug` (run 52305465119). Wrapper validation passed (run 52305465168).
 - Current v4.0.1 preparation local verification (2026-12-29): 507 JVM tests / 54 suites (0
   failures/errors/skipped), 94 web tests, `assembleDebug`, and unsigned `assembleRelease` passed;
-  generated assets inspected and restored; review-5 GO closed F20. CI/wrapper evidence for the
-  release preparation commit is recorded in `ROADMAP.md`/`RELEASE.md`.
+  generated assets inspected and restored; review-5 GO closed F20. Release preparation commit
+  `b058487` passed [Android CI run 52585823880](https://github.com/lateo-im/WastedFork/actions/runs/52585823880)
+  and [wrapper validation run 52585823832](https://github.com/lateo-im/WastedFork/actions/runs/52585823832).
 - CI (`.github/workflows/android.yml`) runs web tests, JVM unit tests, `assembleDebug`, and unsigned
   `assembleRelease` on push/PR to `mod`; use a green CI run as evidence when local SDK is
   unavailable. Signing/tag/publication are release-owner steps, not CI actions.

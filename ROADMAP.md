@@ -1106,8 +1106,8 @@ is recorded below (prepared — awaiting signing/tag/publication).
       v4.0.1 preparation local gates and CI evidence are in the section below and `RELEASE.md`.
 - **F20 evidence:** review-5 GO (`evidence/review-5.md`, local gitignored); code base `72c4c87`;
   gates after the v4.0.1 preparation (Info-2/Info-3) — 507 JVM tests / 54 suites, 94 web tests,
-  `assembleDebug`, unsigned `assembleRelease`; CI run IDs recorded in `RELEASE.md`/`REVIEWS.md` after
-  push.
+  `assembleDebug`, unsigned `assembleRelease`; release preparation commit `b058487` passed Android CI
+  run `52585823880` and wrapper validation run `52585823832`.
 
 ## Release 4.0.1 preparation (2026-12-29)
 
@@ -1131,8 +1131,10 @@ coverage/sign-off (D9/D14/OPEN-2). Review-5 GO closed F20 on `72c4c87`.
 - [x] Local non-destructive gates: `testDebugUnitTest` 507/507 (54 suites, 0 failures/errors/skips),
       `assembleDebug` (`Wasted-v4.0.1-debug.apk`), unsigned `assembleRelease`
       (`Wasted-v4.0.1-unsigned.apk`), web tests 94/94; generated assets inspected and restored.
-      Release preparation commit passed Android CI and wrapper validation (run IDs recorded in
-      RELEASE/REVIEWS after push).
+      Release preparation commit `b058487` passed
+      [Android CI run 52585823880](https://github.com/lateo-im/WastedFork/actions/runs/52585823880)
+      (web tests, JVM tests, debug APK, unsigned release APK) and
+      [wrapper validation run 52585823832](https://github.com/lateo-im/WastedFork/actions/runs/52585823832).
 - [ ] Local-keystore signing (`assembleSignedRelease`), `apksigner`/`aapt2` verification, SHA-256
       checksums, tag `v4.0.1`, GitHub pre-release publication with signed release APK + debug tester
       APK and checksums (release-owner action; not performed in this preparation). Do not publish
@@ -1140,6 +1142,12 @@ coverage/sign-off (D9/D14/OPEN-2). Review-5 GO closed F20 on `72c4c87`.
 - [ ] Tester coverage/sign-off and project-owner stable-promotion approval (D9/D14/OPEN-2);
       `v4.0.1` remains a pre-release and `v4.0.0` historical/OUTDATED until signed, published, and
       approved.
+
+**Evidence (2026-12-29):** review-5 GO (`evidence/review-5.md`, local gitignored) closed F20;
+release preparation commit `b058487` (`release: prepare v4.0.1 post-review hardening`) pushed to
+`origin/mod` with Android CI run `52585823880` and wrapper validation run `52585823832` green.
+Local gates: 507 JVM tests / 54 suites, 94 web tests, `assembleDebug`, unsigned `assembleRelease`;
+generated assets inspected and restored. No signing, tag, or GitHub release was performed.
 
 ## Future enhancements (not pre-stable gates)
 

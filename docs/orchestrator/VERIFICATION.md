@@ -272,8 +272,8 @@ non-blocking and received in this preparation).
 | `.\gradlew.bat assembleDebug --no-daemon --console=plain` | **PASS** | Debug APK `Wasted-v4.0.1-debug.apk` assembled; generated assets inspected and restored because they were incidental line-ending/hash churn only. |
 | `.\gradlew.bat assembleRelease --no-daemon --console=plain` | **PASS** | Unsigned release APK `Wasted-v4.0.1-unsigned.apk` assembled for verification only (not published). |
 | `node --test tests/*.test.js` (`web/`) | **PASS** | 94 tests, 94 passed, 0 failed, 0 skipped. |
-| GitHub Actions Android CI on the release preparation commit | **PENDING/RECORDED** | Run ID recorded in `ROADMAP.md`/`REVIEWS.md`/`RELEASE.md` after push; expected web tests, JVM unit tests (507), `assembleDebug`, and unsigned `assembleRelease` succeeded. |
-| GitHub Actions wrapper validation on the release preparation commit | **PENDING/RECORDED** | Run ID recorded in `ROADMAP.md`/`REVIEWS.md`/`RELEASE.md` after push. |
+| GitHub Actions Android CI on release preparation commit `b058487` ([run `52585823880`](https://github.com/lateo-im/WastedFork/actions/runs/52585823880)) | **PASS** | Web tests, JVM unit tests (507), `assembleDebug`, and unsigned `assembleRelease` succeeded. |
+| GitHub Actions wrapper validation on release preparation commit `b058487` ([run `52585823832`](https://github.com/lateo-im/WastedFork/actions/runs/52585823832)) | **PASS** | Gradle wrapper validation succeeded. |
 | On-device checks | **NOT RUN** | Prohibited during implementation; device/tester gates remain approved gates (`TESTER_GUIDE.md`, D9/D14/OPEN-2); v4.0.1 signing/tag/publication not performed in preparation. |
 
 ## 4. Required test coverage by milestone

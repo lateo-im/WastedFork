@@ -11,7 +11,7 @@
 | Package / SDK | `me.lucky.wasted`; minSdk 24, compile/target SDK 36 |
 | License | GPL-3.0 |
 | Status | **Prepared — awaiting signing/tag/publication (2026-12-29).** Review-5 returned **GO** on `72c4c87` closing F20; no signed APK, tag, or GitHub release exists for v4.0.1 yet. `v4.0.0` is historical/OUTDATED. |
-| Tag / commit | none yet for `v4.0.1` (create only at publication time; release preparation commit recorded in `ROADMAP.md`) |
+| Tag / commit | none yet for `v4.0.1` (create only at publication time; release preparation commit `b058487` = `b0584879ec76da09cdcfefdb6e19ff6bce0103fd`) |
 | Signed APK SHA-256 | pending signing (expected artifact: `Wasted-v4.0.1.apk`) |
 | Signer certificate SHA-256 | expected same release key as v4.0.0: `ed9953edf912c616b4acdc4d12ee873522cc0aa202b6c6da250aa50d2e3caca5` (verify with `apksigner`; record the confirmed value at signing time) |
 | Debug APK SHA-256 | pending build/checksum (expected artifact: `Wasted-v4.0.1-debug.apk`) |
@@ -200,8 +200,8 @@ Prepared in the repository (2026-12-29):
       note; historical v4.0.0 marked OUTDATED.
 - [x] Local non-destructive verification: JVM 507/507 tests (54 suites), web 94/94, `assembleDebug`
       (`Wasted-v4.0.1-debug.apk`), unsigned `assembleRelease` (`Wasted-v4.0.1-unsigned.apk`);
-      generated assets inspected and restored. Release preparation commit CI/wrapper runs are
-      recorded below and in `ROADMAP.md`/`REVIEWS.md`.
+      generated assets inspected and restored. Release preparation commit `b058487` passed Android CI
+      run `52585823880` and wrapper validation run `52585823832` (see evidence below).
 - [ ] Signed APK built and verified: `Wasted-v4.0.1.apk`, `apksigner`/`aapt2` checks, certificate
       SHA-256, and debug APK `Wasted-v4.0.1-debug.apk` checksum; signing files moved out before
       publication.
@@ -214,9 +214,13 @@ Prepared in the repository (2026-12-29):
 
 - Review-5 GO (`evidence/review-5.md`, local gitignored) on `72c4c87`; previous batch evidence in
   [`REVIEWS.md`](REVIEWS.md) and `ROADMAP.md`.
-- Release preparation commit: recorded in `ROADMAP.md` after push (no signing, tag, or release).
-- CI/wrapper validation on the release preparation commit: recorded in `ROADMAP.md` / `REVIEWS.md`
-  after the runs complete.
+- Release preparation commit `b058487` (`b0584879ec76da09cdcfefdb6e19ff6bce0103fd`,
+  "release: prepare v4.0.1 post-review hardening") pushed to `origin/mod`; no signing, tag, or
+  GitHub release was performed.
+- [Android CI run 52585823880](https://github.com/lateo-im/WastedFork/actions/runs/52585823880):
+  **PASS** (web tests, JVM tests 507/507, `assembleDebug`, unsigned `assembleRelease`).
+- [Wrapper validation run 52585823832](https://github.com/lateo-im/WastedFork/actions/runs/52585823832):
+  **PASS** (Validate Gradle Wrapper).
 
 ### Historical v4.0.0 artifacts (OUTDATED — do not use)
 
