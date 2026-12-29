@@ -184,12 +184,16 @@ instructions; resolve them explicitly with the project owner.
   idempotence tests and ensure docs do not promise direct-boot exactly-once.
 
 ### D14 — Trigger execution, timeout policy, and tester validation program (post-review, 2026-12-29)
-- Status: accepted (owner decisions on choices 3, 4, and 5).
+- Status: accepted; superseded in part by D15 (duplicate local triggers are accepted and queued,
+  not rejected/coalesced at dispatch; the process-wide `ResetExecutor` lock and
+  `WipeAttemptRegistry` remain).
 - Local trigger wipe execution moves off the caller/main thread (preserving lock isolation,
   recast, and no P2P/remote construction). Each backend attempt gets a timeout/watchdog and the
   best-effort sequence an overall budget; a hung backend must not block later applicable backends.
   A stronger full-reset call that completes later is fine and may still reset the device; timeouts
-  are not reported as accepted/confirmed, and duplicate overlapping destructive calls are avoided.
+  are not reported as accepted/confirmed, and duplicate overlapping destructive calls of the same
+  backend are avoided by the process-wide `ResetExecutor` lock and `WipeAttemptRegistry`; duplicate
+  local triggers are accepted and queued sequentially per D15.
   Process-per-backend isolation (former option C) is not adopted now; revisit only if device
   testing shows process-level hangs or resource leaks.
 - Tester validation program: non-destructive checks on non-sacrificial hardware use the debug build
@@ -199,14 +203,35 @@ instructions; resolve them explicitly with the project owner.
   for the review fix batches and the owner's agreed coverage/sign-off. Guides:
   `TESTER_GUIDE.md`, `TESTER_REPORT_TEMPLATE.md`.
 
+### D15 — Duplicate local triggers accepted and queued (owner decision, 2026-12-29)
+- Status: accepted (owner decision; supersedes the NEW-04 rejection/coalescing policy and the
+  dispatch-level single-flight part of D14/F18; links to D13/D14 and the best-effort erasure
+  priority in D10).
+- The accidental double wipe is not a problem for this application: it is acceptable and preferable
+  to the risk of a missed wipe ("better 2 than 0; better that it wipes than risk failing to do
+  so"). A recognized local trigger must not be rejected, suppressed, or coalesced merely to avoid a
+  second wipe because another local trigger is already active.
+- A second valid local trigger while the first is active is accepted and queued on the existing
+  foreground/fallback single-thread anchor; after the first finishes, the second executes its own
+  complete lock/reset/recast sequence (two sequential attempts, not one). No `duplicateRejected`
+  outcome is produced.
+- Unchanged: the fail-closed Debug Mode gate, `lockNow()` isolation from the wipe, recast, the
+  foreground-service anchor (FGS; no unanchored daemon execution), prompt receiver/job handoff, and
+  no P2P/remote dependency on local triggers. For now, keep the process-wide `ResetExecutor` lock
+  (protects against genuinely simultaneous orchestrations) and `WipeAttemptRegistry` for overlapping
+  attempts of the same backend (D14); do not modify those without a new owner decision.
+- F18-corr removes `TriggerFlightGate`/`duplicateRejected`; REVIEWS NEW-04 is reclassified — not a
+  defect. The same best-effort erasure preference motivates D13's accepted repeated `force_reset`
+  in direct boot.
+
 ## Open questions
 
 No open product questions remain after the post-review owner decisions (2026-12-29). See
 `Resolved questions log` for the Debug Mode defaults, on-device testing program, and review-1
-dispositions (D10–D14). On-device destructive validation remains restricted to approved tester
-hardware per D9/D14. Automated post-review fix batches F1–F16 are complete (2026-12-29); stable
-promotion of `v4.0.0` remains a project-owner decision after tester coverage/sign-off
-(D9/D14/OPEN-2) and does not change D10–D14.
+dispositions (D10–D15). On-device destructive validation remains restricted to approved tester
+hardware per D9/D14. Automated post-review fix batches F1–F16 are complete (2026-12-29);
+F18-corr implements D15; stable promotion of `v4.0.0` remains a project-owner decision after tester
+coverage/sign-off (D9/D14/OPEN-2) and does not change D10–D15.
 
 ## Resolved questions log
 
@@ -241,3 +266,9 @@ promotion of `v4.0.0` remains a project-owner decision after tester coverage/sig
   normal-mode idempotence/redelivery confirmed, and canonical docs aligned with D10–D14. `v4.0.0`
   remains a pre-release pending project-owner promotion approval and tester coverage/sign-off
   (D9/D14/OPEN-2); D10–D14 unchanged.
+- **Duplicate local triggers (resolved 2026-12-29, owner decision D15):** duplicate local triggers
+  are accepted and queued sequentially on the foreground/fallback anchor instead of being
+  rejected/coalesced at dispatch; a double wipe is acceptable and preferable to a missed wipe.
+  F18-corr removes `TriggerFlightGate`/`duplicateRejected`; the process-wide `ResetExecutor` lock and
+  `WipeAttemptRegistry` remain for genuinely simultaneous orchestrations and overlapping same-backend
+  attempts (D14).

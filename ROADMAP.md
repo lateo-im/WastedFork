@@ -34,9 +34,10 @@ NEW-03–NEW-08 regressions. The GitHub `v4.0.0` pre-release is marked **OUTDATE
 predate F1–F16). Fix batches **F17–F19** and the **F20 verification gate** must close before bumping
 to v4.0.1, signing, and publishing a refreshed pre-release. F17 (Debug Mode startup reconciliation,
 unlocked storage robustness, NEW-08 storage/test hardening) and F18 (NEW-02 local trigger process
-anchor, NEW-03 P2P local reset off-main, NEW-04 local dispatch single-flight) are complete
-(2026-12-29); F19 and F20 remain pending. Stable promotion still requires project-owner approval
-and tester coverage/sign-off (D9/D14/OPEN-2).
+anchor, NEW-03 P2P local reset off-main) are complete (2026-12-29); NEW-04 was reclassified — not a
+defect — by owner D15, and F18-corr removes the dispatch rejection so duplicate local triggers are
+accepted and queued sequentially. F19 and F20 remain pending. Stable promotion still requires
+project-owner approval and tester coverage/sign-off (D9/D14/OPEN-2).
 
 ## Operating rules
 
@@ -841,20 +842,21 @@ pending; `v4.0.0` remains a pre-release marked OUTDATED.
   succeeded. Non-destructive only; device/binder gates remain per `TESTER_GUIDE.md`
   (D9/D14/OPEN-2).
 
-### F18 — Local trigger process anchoring, dispatcher single-flight, P2P local reset off-main (NEW-02, NEW-03, NEW-04)
+### F18 — Local trigger process anchoring and P2P local reset off-main (NEW-02, NEW-03; NEW-04 reclassified)
 
-**Status:** Complete (2026-12-29); F20 verification pending. F19 and F20 remain pending;
-`v4.0.0` remains a pre-release marked OUTDATED.
+**Status:** Complete (2026-12-29); NEW-04 rejection corrected in F18-corr below; F20 verification
+pending. F19 and F20 remain pending; `v4.0.0` remains a pre-release marked OUTDATED.
 
 - [x] Anchor the local-trigger destructive sequence to a foreground/process-important component
       (e.g. dedicated foreground service/action) instead of unanchored daemon threads; complete
       broadcast/USB `goAsync()` after handoff rather than after the whole multi-minute budget;
       Activity triggers start the anchor and finish; preserve gates, lock isolation, recast, and no
       P2P/remote object construction. Update tester gate for real lifecycle/ANR checks.
-- [x] Enforce single-flight/coalescing at trigger dispatch so a second local trigger arriving while
-      one is active is rejected/coalesced and completes promptly, instead of queueing a second wipe
-      after the first finishes. Update README/ARCHITECTURE/TESTER_GUIDE and add queued-duplicate
-      tests.
+- [x] ~~Enforce single-flight/coalescing at trigger dispatch so a second local trigger arriving
+      while one is active is rejected/coalesced and completes promptly, instead of queueing a
+      second wipe after the first finishes.~~ **Superseded by D15/F18-corr:** owner decision D15
+      reclassified NEW-04 as not a defect; duplicate local triggers are accepted and queued
+      sequentially (see F18-corr below).
 - [x] Move explicit P2P local reset (`P2PNetworkFragment`/`RemoteControlManager`) off the main
       thread with lifecycle-safe callback/result handling; keep the UI confirmation and message
       behavior; add threading/seam tests.
@@ -863,16 +865,17 @@ pending; `v4.0.0` remains a pre-release marked OUTDATED.
       imports) with framework-free `TriggerTaskRegistry`/`AnchoredTriggerDispatcher`/
       `TriggerServiceRunner` and single background fallback only if the foreground launch is
       refused; `TriggerAction.executeAsync` adds `onHandoff` (receivers/USB/JobService complete
-      `goAsync()`/`jobFinished` promptly at handoff) and process-wide `TriggerFlightGate`
-      (duplicate local triggers rejected immediately with `Outcome.duplicateRejected` and no queued
-      second lock/reset/recast); Activity triggers start the anchor then finish. Explicit P2P local
+      `goAsync()`/`jobFinished` promptly at handoff); Activity triggers start the anchor then
+      finish. (F18's initial NEW-04 `TriggerFlightGate` rejection was reclassified by D15 and
+      removed in F18-corr below.) Explicit P2P local
       reset runs off-main via `P2PLocalResetRunner` (`lifecycleScope`/IO) with main-thread delivery
       only when the fragment is added and has a view; confirmation/messages unchanged. New tests:
       `TriggerExecutionAnchorTest` (6: single handoff/order, fallback once, failure propagation,
       service runner once/sequential idle, static anchor/lifecycle guard),
       `P2PLocalResetRunnerTest` (3: IO execute + main delivery, detached-host suppression, static
-      guard), `TriggerActionTest` +4 (handoff prompt, ignored trigger handoff, duplicate rejection
-      while first blocked on latch, dispatch failure gate release), `ForegroundSubsystemsTest` +1
+      guard), `TriggerActionTest` +4 (handoff prompt, ignored trigger handoff, duplicate trigger
+      while first blocked on latch, dispatch failure prompt completion; duplicate test updated by
+      F18-corr to sequential full execution), `ForegroundSubsystemsTest` +1
       (trigger FGS mask). 470 JVM tests total (52 suites), `assembleDebug`, unsigned
       `assembleRelease`, and 94 web tests passed locally; generated assets inspected and restored.
       Non-destructive only; real lifecycle/ANR/cached-process checks added to `TESTER_GUIDE.md`
@@ -880,6 +883,40 @@ pending; `v4.0.0` remains a pre-release marked OUTDATED.
       [Android CI run 52552820371](https://github.com/lateo-im/WastedFork/actions/runs/52552820371)
       and [wrapper validation run 52552820497](https://github.com/lateo-im/WastedFork/actions/runs/52552820497)
       succeeded.
+
+### F18-corr — Accept and queue duplicate local triggers (D15; corrects NEW-04)
+
+**Status:** Complete (2026-12-29); F20 verification pending. F19 and F20 remain pending;
+`v4.0.0` remains a pre-release marked OUTDATED.
+
+- [x] Record owner decision D15 in `DECISIONS.md` (linked to D13/D14) and update the superseded part
+      of D14: a double wipe is acceptable and preferable to a missed wipe, so a recognized local
+      trigger is never rejected, suppressed, or coalesced merely because another local trigger is
+      active. Remove `TriggerFlightGate`/`Outcome.duplicateRejected` and the related dispatch and
+      `Utils.fire` handling; keep the foreground service anchor, prompt handoff, Debug Mode gate,
+      lock isolation, recast, no P2P/remote dependency, and the process-wide `ResetExecutor` lock
+      plus `WipeAttemptRegistry` unchanged.
+- [x] Accept a second valid local trigger while the first is active and queue it on the
+      foreground/fallback single-thread anchor so it runs its own complete lock/reset/recast
+      sequence after the first (two sequential attempts, not one). Update tests: first action
+      blocked on a latch, second dispatched with prompt handoff, and after release both complete
+      (2 dispatch, 2 lock, 2 reset, 2 recast); add a static guard against reintroducing the
+      rejection gate.
+- [x] Reclassify REVIEWS NEW-04 as "Reclassified — not a defect (owner D15); F18 rejection removed
+      in F18-corr; F20 verification pending" and align AGENTS/ARCHITECTURE/README/TESTER_GUIDE/
+      CHANGELOG/VERIFICATION/REVIEWS.
+- Evidence (2026-12-29): `TriggerFlightGate`/`Outcome.duplicateRejected` removed from
+  `TriggerAction`/`TriggerDispatcher`/`Utils.fire`; `TriggerActionTest` proves a second valid local
+  trigger while the first is blocked on a latch is accepted, dispatched with prompt handoff, and
+  runs after release (2 dispatch, 2 lock, 2 reset, 2 recast, ordered
+  first-lock → first-reset → first-recast → second-lock → second-reset → second-recast);
+  `TriggerExecutionAnchorTest` static guard rejects reintroducing the gate. D15 recorded in
+  DECISIONS (D14 updated only for the superseded dispatch-rejection part) and
+  AGENTS/ARCHITECTURE/README/TESTER_GUIDE/CHANGELOG/VERIFICATION/REVIEWS aligned. Local gates:
+  `testDebugUnitTest` 470/470 (52 suites, 0 failures/errors/skips), `assembleDebug`, unsigned
+  `assembleRelease`, web tests 94/94; generated assets inspected and restored. Non-destructive only;
+  sequential duplicate-trigger checks remain tester gates (`TESTER_GUIDE.md`, D9/D14/OPEN-2).
+  Commit/CI evidence recorded in the follow-up docs commit.
 
 ### F19 — Timeout outcome honesty, outbox chain blocking, remaining UI/test closure (NEW-05, NEW-06, NEW-08 remaining)
 
@@ -898,6 +935,10 @@ pending; `v4.0.0` remains a pre-release marked OUTDATED.
 - [ ] Run an independent focused verification review of F17–F19 against `evidence/review-2.md`;
       triage any residual/new finding; all blockers and regressions closed or explicitly accepted by
       the owner and recorded in REVIEWS/DECISIONS.
+- [ ] Verify alignment with D15/F18-corr: duplicate local triggers are accepted and queued
+      sequentially with no `TriggerFlightGate`/`duplicateRejected`, while the process-wide
+      `ResetExecutor` lock and `WipeAttemptRegistry` remain for genuinely simultaneous or
+      overlapping orchestration.
 - [ ] Confirm full gates green (web, JVM, debug APK, unsigned release APK, CI + wrapper validation)
       and update REVIEWS/ROADMAP before version bump. Only after F20 prepare `v4.0.1` (versionCode 46),
       update CHANGELOG/README/RELEASE, sign with the local keystore, verify, tag, and publish a new

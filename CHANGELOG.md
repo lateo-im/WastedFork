@@ -10,11 +10,37 @@ verification gate. The published `v4.0.0` pre-release is marked **OUTDATED** (it
 F1–F16) and must not be used for testing; a refreshed `v4.0.1` pre-release will follow after F20.
 Details: [`docs/orchestrator/REVIEWS.md`](docs/orchestrator/REVIEWS.md) and `ROADMAP.md`.
 
+## Unreleased — review-2 fix batch F18-corr (December 29, 2026)
+
+No app version, package, dependency, build-stack, or release artifact change; `v4.0.0` remains a
+pre-release marked **OUTDATED**. F18-corr implements owner decision D15: review-2 finding NEW-04 is
+reclassified — not a defect — and the F18 dispatch rejection/coalescing is removed. F19 and the F20
+verification gate remain pending.
+
+- **Duplicate local triggers accepted and queued (D15; corrects NEW-04):** removed
+  `TriggerFlightGate`, `Outcome.duplicateRejected`, and the related dispatch/`Utils.fire` handling
+  from `TriggerAction.executeAsync`/`TriggerDispatcher`. A second recognized local trigger while
+  the first is active is accepted and queued on the existing foreground-service/fallback
+  single-thread anchor; after the first completes, the second runs its own complete
+  lock/reset/recast sequence (two sequential attempts, not one). The accidental double wipe is
+  acceptable and preferable to a missed wipe. The fail-closed Debug Mode gate, `lockNow()`
+  isolation, recast, foreground anchor, prompt handoff, no P2P/remote dependency, and the
+  process-wide `ResetExecutor` lock plus `WipeAttemptRegistry` remain unchanged (D13/D14).
+- **Tests/docs:** `TriggerActionTest` now proves two triggers with the first blocked on a latch
+  produce 2 dispatches, 2 locks, 2 resets, and 2 recasts sequentially with prompt handoff for both
+  and no rejection; `TriggerExecutionAnchorTest` adds a static guard against reintroducing
+  `TriggerFlightGate`/`duplicateRejected`. Recorded D15 in `DECISIONS.md`, updated the superseded
+  part of D14, and aligned AGENTS/ARCHITECTURE/README/TESTER_GUIDE/VERIFICATION/REVIEWS/ROADMAP.
+- **Verification:** 470 non-destructive JVM unit tests (52 suites; 0 failures/errors/skips), 94 web
+  tests, `assembleDebug`, and unsigned `assembleRelease` passed locally; generated assets
+  inspected and restored. Commit/CI evidence recorded in the follow-up docs commit.
+
 ## Unreleased — review-2 fix batch F18 (December 29, 2026)
 
 No app version, package, dependency, build-stack, or release artifact change; `v4.0.0` remains a
 pre-release marked **OUTDATED**. F18 addresses review-2 findings NEW-02 (local trigger process
-anchor), NEW-03 (P2P local reset off-main), and NEW-04 (local dispatch single-flight); F19 and the
+anchor), NEW-03 (P2P local reset off-main), and NEW-04 (local dispatch single-flight; the NEW-04
+rejection below was superseded by F18-corr/D15 — see above); F19 and the
 F20 verification gate remain pending.
 
 - **Local trigger process anchor (NEW-02):** added dedicated, non-exported, direct-boot-aware

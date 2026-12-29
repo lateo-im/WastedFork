@@ -21,17 +21,21 @@ privilege path.
   On-device destructive validation remains deferred to testers per
   [`docs/orchestrator/DECISIONS.md`](docs/orchestrator/DECISIONS.md) (D9/OPEN-2); the staged tester
   program is documented in [`docs/orchestrator/TESTER_GUIDE.md`](docs/orchestrator/TESTER_GUIDE.md).
-- Post-review owner decisions D10–D14 (2026-12-29) are recorded in `DECISIONS.md`: threat model and
+- Post-review owner decisions D10–D15 (2026-12-29) are recorded in `DECISIONS.md`: threat model and
   best-effort erasure priority, direct-boot configuration freshness without a protected-storage
   dependency, unchanged Debug Mode policy, legacy Device Owner setup helpers documented as an
   optional setup-only exception, accepted direct-boot remote journal at-least-once limitation,
-  background/timeout policy, and the tester program. Automated post-review fix batches F1–F16 are
+  background/timeout policy, the tester program, and accepted/queued duplicate local triggers
+  (D15: no dispatch rejection/coalescing; double wipe is acceptable and preferable to a missed
+  wipe). Automated post-review fix batches F1–F16 are
   complete (2026-12-29), but the second independent delta review (review-2, 2026-12-29) returned
   **NO-GO** for freezing v4.0.1: High blockers NEW-01/NEW-02 and regressions NEW-03–NEW-08 require
   fix batches F17–F19 and the F20 verification gate (see `ROADMAP.md` / `REVIEWS.md`). F17
   (Debug Mode startup/unlock reconciliation, NEW-07 unlocked storage robustness, NEW-08 storage/test
-  part) and F18 (NEW-02 foreground-service trigger anchor, NEW-03 P2P local reset off-main, NEW-04
-  local dispatch single-flight) are complete (2026-12-29); F19 and the F20 verification gate remain
+  part) and F18 (NEW-02 foreground-service trigger anchor, NEW-03 P2P local reset off-main) are
+  complete (2026-12-29); NEW-04 was reclassified — not a defect — by owner D15, and F18-corr
+  removes the dispatch rejection (duplicate local triggers are accepted and queued sequentially).
+  F19 and the F20 verification gate remain
   pending. The GitHub
   `v4.0.0` pre-release is marked **OUTDATED** (binaries predate F1–F16); do not use it for testing
   or installation. Do not bump/sign/publish v4.0.1 or promote stable until F20 and owner/tester
@@ -140,8 +144,11 @@ Rules (details and contracts in `ARCHITECTURE.md`):
   constructed before execution starts.
 - A full-reset backend returning `ACCEPTED` ends the sequence. Otherwise all best-effort backends
   are attempted, continuing after failures. Manual cleanup (including own app data) is always last.
-- Single-flight duplicate suppression stays. Locking the screen is isolated from the wipe attempt;
-  a lock failure must not skip the wipe.
+- The process-wide `ResetExecutor` single-flight lock stays (genuinely simultaneous orchestrations),
+  and `WipeAttemptRegistry` skips overlapping same-backend attempts (D14). Duplicate local triggers
+  are not rejected or coalesced at dispatch: a second recognized local trigger is accepted and
+  queued/run sequentially after the first (D15). Locking the screen is isolated from the wipe
+  attempt; a lock failure must not skip the wipe.
 - Provisioning (`DeviceOwnerProvisioner`) and privilege setup UI are explicit user actions, never
   part of the trigger path, and never prompt during a wipe. The provisioner never deletes
   accounts/profiles/packages; legacy P2P-screen setup helpers (`Remove Profile`, `Disable Account

@@ -185,13 +185,27 @@ device, emulator, ADB, or destructive operation used. Commands were run from the
 
 | Check | Result | Evidence |
 | --- | --- | --- |
-| `.\gradlew.bat testDebugUnitTest --no-daemon --console=plain` | **PASS** | 470 tests, 0 failures/errors/skips (52 suites), including new `TriggerExecutionAnchorTest` (6), `P2PLocalResetRunnerTest` (3), `TriggerActionTest` (+4 handoff/duplicate/dispatch-failure cases), and `ForegroundSubsystemsTest` (+1 trigger foreground mask); existing F1–F17 and all orchestration/trigger/P2P/remote/provisioning/manual-wipe tests remained green. |
+| `.\gradlew.bat testDebugUnitTest --no-daemon --console=plain` | **PASS** | 470 tests, 0 failures/errors/skips (52 suites), including new `TriggerExecutionAnchorTest` (6), `P2PLocalResetRunnerTest` (3), `TriggerActionTest` (+4 handoff/duplicate/dispatch-failure cases), and `ForegroundSubsystemsTest` (+1 trigger foreground mask); existing F1–F17 and all orchestration/trigger/P2P/remote/provisioning/manual-wipe tests remained green. The NEW-04 duplicate-rejection test was later updated by F18-corr/D15 to sequential full execution. |
 | `.\gradlew.bat assembleDebug --no-daemon --console=plain` | **PASS** | Debug APK assembled; generated assets inspected and restored because they were incidental line-ending/hash churn only. |
 | `.\gradlew.bat assembleRelease --no-daemon --console=plain` | **PASS** | Unsigned release APK assembled for verification only (not published). |
 | `node --test tests/*.test.js` (`web/`) | **PASS** | 94 tests, 94 passed, 0 failed, 0 skipped. |
 | GitHub Actions Android CI on commit `3457834` ([run `52552820371`](https://github.com/lateo-im/WastedFork/actions/runs/52552820371)) | **PASS** | Web tests, JVM unit tests, `assembleDebug`, and unsigned `assembleRelease` succeeded (3m 20s). |
 | GitHub Actions wrapper validation on commit `3457834` ([run `52552820497`](https://github.com/lateo-im/WastedFork/actions/runs/52552820497)) | **PASS** | Gradle wrapper validation succeeded. |
-| On-device checks | **NOT RUN** | Prohibited during implementation; F18 real lifecycle/ANR/cached-process and duplicate-trigger checks remain in the approved tester matrix (`TESTER_GUIDE.md`, D9/D14/OPEN-2). |
+| On-device checks | **NOT RUN** | Prohibited during implementation; F18 real lifecycle/ANR/cached-process and sequential duplicate-trigger checks remain in the approved tester matrix (`TESTER_GUIDE.md`, D9/D14/OPEN-2). |
+
+## 3.9 Post-review F18-corr local verification (2026-12-29)
+
+Equipped local environment: portable JDK 17, Android SDK platform 36, Node 24, pnpm 12.18.0; no
+device, emulator, ADB, or destructive operation used. Commands were run from the repository root
+(web tests from `web/`).
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| `.\gradlew.bat testDebugUnitTest --no-daemon --console=plain` | **PASS** | 470 tests, 0 failures/errors/skips (52 suites), including updated `TriggerActionTest` sequential duplicate-trigger coverage (2 dispatch/lock/reset/recast, prompt handoff for both, first blocked on a latch) and `TriggerExecutionAnchorTest` static D15 guard against `TriggerFlightGate`/`duplicateRejected`; existing F1–F18 and all orchestration/trigger/P2P/remote/provisioning/manual-wipe tests remained green. |
+| `.\gradlew.bat assembleDebug --no-daemon --console=plain` | **PASS** | Debug APK assembled; generated assets inspected and restored because they were incidental line-ending/hash churn only. |
+| `.\gradlew.bat assembleRelease --no-daemon --console=plain` | **PASS** | Unsigned release APK assembled for verification only (not published). |
+| `node --test tests/*.test.js` (`web/`) | **PASS** | 94 tests, 94 passed, 0 failed, 0 skipped. |
+| On-device checks | **NOT RUN** | Prohibited during implementation; sequential duplicate-trigger lifecycle checks remain approved tester gates (`TESTER_GUIDE.md`, D9/D14/OPEN-2). |
 
 ## 4. Required test coverage by milestone
 
@@ -340,14 +354,18 @@ dispositions. Required non-destructive JVM coverage includes:
   write coalescing without weakening synchronous DPS write-through freshness.
 - F18: foreground-service trigger anchor seam (`TriggerExecutionAnchorTest`: task registered before
   launch, single consumption, fallback once on launch failure, failure propagation, sequential
-  runner/idle, static anchor/lifecycle/foreground declarations); `TriggerActionTest`: handoff
-  completes before action end, ignored trigger handoff, second async trigger while first is
-  blocked on a latch is rejected at dispatch with prompt `onHandoff`/`onComplete` and no second
-  lock/reset/recast, dispatch failure releases the single-flight gate; `P2PLocalResetRunnerTest`:
+  runner/idle, static anchor/lifecycle/foreground declarations plus D15 guard against
+  `TriggerFlightGate`/`duplicateRejected`); `TriggerActionTest`: handoff completes before action
+  end, ignored trigger handoff, dispatch failure prompt completion; `P2PLocalResetRunnerTest`:
   P2P local reset executes off main, delivers on the caller/main dispatcher, suppresses delivery
   when the fragment host is detached, static guard; `ForegroundSubsystemsTest`: trigger foreground
-  type mask (specialUse on API 34+). Real receiver/Activity lifecycle, cached/frozen process, ANR
-  and duplicate-trigger checks remain tester gates (`TESTER_GUIDE.md`, D9/D14/OPEN-2).
+  type mask (specialUse on API 34+).
+- F18-corr (D15): second valid local trigger while the first is blocked on a latch is accepted,
+  dispatched with prompt handoff, and after release executes its own complete lock/reset/recast
+  sequence sequentially after the first (2 dispatch, 2 lock, 2 reset, 2 recast); no duplicate
+  rejection; process-wide `ResetExecutor` lock and `WipeAttemptRegistry` tests remain green. Real
+  receiver/Activity lifecycle, cached/frozen process, ANR and sequential duplicate-trigger checks
+  remain tester gates (`TESTER_GUIDE.md`, D9/D14/OPEN-2).
 
 ## 5. Milestone completion checklist
 

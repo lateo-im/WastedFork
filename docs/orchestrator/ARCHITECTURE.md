@@ -9,7 +9,7 @@ for milestone order and acceptance criteria.
 
 ## Threat model and post-review policy (2026-12-29)
 
-Owner decisions D10–D14 in [`DECISIONS.md`](DECISIONS.md) define the current policy:
+Owner decisions D10–D15 in [`DECISIONS.md`](DECISIONS.md) define the current policy:
 
 - **Best-effort erasure priority (D10):** the primary adversary is someone who wants to read or
   retain user data, not someone who tries to sabotage trigger configuration or extract the local
@@ -57,18 +57,21 @@ Owner decisions D10–D14 in [`DECISIONS.md`](DECISIONS.md) define the current p
 - **Direct-boot remote journal (D13):** the normal credential-protected journal is exactly-once;
   the direct-boot journal is process-local/in-memory and `force_reset` may re-execute until the
   server marks it terminal/expired (accepted at-least-once limitation, not a bootloop).
-- **Runtime robustness (D14/F7, F18):** local trigger wipe execution runs off the caller/main
-  thread and is anchored to the dedicated foreground `TriggerExecutionService` (promoted with
-  `startForeground` before taking the prepared task; no P2P/remote dependencies). Broadcast/USB
-  receivers and `LockJobService` complete `goAsync()`/`jobFinished` after the handoff, not after
-  the multi-minute backend budget; Activity triggers start the anchor and finish. If the platform
-  refuses a foreground launch (e.g. Android 12+ background start restriction), the task falls back
-  to the background executor so the trigger is not lost. Local dispatch is single-flight: a second
-  local trigger while one is active is rejected/coalesced immediately with prompt completion and
-  no queued second wipe. `WipeOrchestrator` enforces a per-backend timeout/watchdog and an overall
-  best-effort budget, continues after a hung backend, reports timed-out attempts honestly as
-  `TIMED_OUT` (never accepted/confirmed), and keeps the process-wide in-flight registry so a
-  still-running timed-out worker is not duplicated by an overlapping attempt.
+- **Runtime robustness (D14/F7, F18; duplicate local triggers D15/F18-corr):** local trigger wipe
+  execution runs off the caller/main thread and is anchored to the dedicated foreground
+  `TriggerExecutionService` (promoted with `startForeground` before taking the prepared task; no
+  P2P/remote dependencies). Broadcast/USB receivers and `LockJobService` complete
+  `goAsync()`/`jobFinished` after the handoff, not after the multi-minute backend budget; Activity
+  triggers start the anchor and finish. If the platform refuses a foreground launch (e.g. Android
+  12+ background start restriction), the task falls back to the background executor so the trigger
+  is not lost. Recognized duplicate local triggers are never rejected or coalesced at dispatch
+  (D15): a second local trigger while one is active is accepted and queued on the foreground or
+  fallback single-thread anchor, then runs its own complete lock/reset/recast sequence after the
+  first (two sequential attempts; a double wipe is acceptable and preferable to a missed wipe).
+  `WipeOrchestrator` enforces a per-backend timeout/watchdog and an overall best-effort budget,
+  continues after a hung backend, reports timed-out attempts honestly as `TIMED_OUT` (never
+  accepted/confirmed), and keeps the process-wide in-flight registry so a still-running timed-out
+  worker is not duplicated by an overlapping attempt of the same backend (D14).
 
 ## 1. Component map
 
@@ -177,8 +180,9 @@ sealed class ResetResult {
 - `DebugBlocked` is returned when Debug Mode is ON/unreadable at entry or before any backend (or
   after only non-completed attempts); it contains zero destructive calls for the blocked boundary
   (and any earlier attempts in `report`).
-- `Failed` covers no full reset accepted and no best-effort completed, and duplicate single-flight
-  rejection ("A device reset is already in progress").
+- `Failed` covers no full reset accepted and no best-effort completed, and concurrent duplicate
+  `ResetExecutor.execute()` rejection ("A device reset is already in progress"); duplicate local
+  triggers are queued/run sequentially instead of being rejected (D15).
 - `NotSupported` is retained for the degenerate case of no registered/applicable backend; it must
   never be produced merely because Device Admin is inactive. `ManualWipeBackend` is normally always
   available (tier 4 at minimum).
@@ -228,8 +232,10 @@ Additional requirements:
   to the next full-reset backend and then to best-effort backends.
 - Every best-effort backend is attempted even if an earlier one succeeded, failed, or threw;
   `ManualWipeBackend` is always last. A full reset accepted earlier ends the sequence.
-- The single-flight lock remains process-wide (as in baseline `ResetExecutor.companion.executionLock`).
-  The orchestrator itself may stay lock-free so concurrency is tested through the facade.
+- The single-flight lock remains process-wide (as in baseline `ResetExecutor.companion.executionLock`)
+  for genuinely simultaneous orchestration; duplicate local triggers are accepted and queued
+  sequentially (D15), not rejected at dispatch. The orchestrator itself may stay lock-free so
+  concurrency is tested through the facade.
 - Post-review runtime hardening (D14/F7, F18): local triggers dispatch the wipe off the main
   thread through `TriggerAction.executeAsync` and its `TriggerDispatcher`. Production uses the
   dedicated foreground `TriggerExecutionService` anchor: `TriggerTaskRegistry` holds the prepared
@@ -239,11 +245,12 @@ Additional requirements:
   USB, and the lock JobService release `goAsync()`/`jobFinished` promptly after handoff while the
   foreground service keeps the process important for the whole budget. Activities start the anchor
   and then finish. If the platform refuses the foreground start, the task is removed from the
-  registry and handed once to `BackgroundTriggerDispatcher` as a best-effort fallback. A
-  process-wide `TriggerFlightGate` enforces single-flight at local dispatch (NEW-04): while one
-  local trigger is active, another is rejected/coalesced immediately with `onHandoff`/`onComplete`
-  and never queues a second lock/reset/recast sequence. Gates, lock isolation, recast, and the
-  process-wide `ResetExecutor` lock remain unchanged. `WipeOrchestrator` runs each attempt on a
+  registry and handed once to `BackgroundTriggerDispatcher` as a best-effort fallback.
+  Recognized duplicate local triggers are accepted and queued, never rejected/coalesced at dispatch
+  (D15/F18-corr): a second local trigger is handed off promptly and its task runs its own complete
+  lock/reset/recast sequence on the single-thread anchor after the first finishes. Gates, lock
+  isolation, recast, prompt handoff, and the process-wide `ResetExecutor` lock remain unchanged.
+  `WipeOrchestrator` runs each attempt on a
   bounded watchdog worker (`WipeTimeoutPolicy` defaults: 20s per full-reset attempt, 60s per
   best-effort attempt, 150s overall best-effort budget). A hung backend is reported
   `WipeOutcome.TIMED_OUT` and later applicable backends still run; a full-reset call that completes
@@ -458,11 +465,12 @@ All local triggers converge on `Utils.fire(trigger, safe)`:
   ignored/rejected), not after the multi-minute budget; Activity triggers start the anchor and then
   `finishAndRemoveTask()`. If the platform refuses the foreground start, `AnchoredTriggerDispatcher`
   removes the registry entry and hands the task once to `BackgroundTriggerDispatcher` as a
-  best-effort fallback. `TriggerFlightGate` enforces single-flight at local dispatch (NEW-04): a
-  second local trigger while one is active is rejected/coalesced immediately, completes its handoff
-  promptly, and queues no second lock/reset/recast sequence. Local triggers preserve gates, lock
-  isolation, recast, and no P2P/remote object construction. The synchronous `TriggerAction.execute`
-  seam remains available for pure tests.
+  best-effort fallback. Recognized duplicate local triggers are accepted and queued sequentially
+  (D15/F18-corr): a second local trigger while one is active completes its handoff promptly and is
+  queued on the single-thread anchor to run its own complete lock/reset/recast sequence after the
+  first; it is never rejected or coalesced. Local triggers preserve gates, lock isolation, recast,
+  and no P2P/remote object construction. The synchronous `TriggerAction.execute` seam remains
+  available for pure tests.
 - `TileService`: tile availability reflects `prefs.isEnabled` and available wipe capability (any
   backend ready), not only `admin.isActive()`. The availability snapshot is loaded off the main
   thread through the shared `WipeStatusRefresh`/`WipeStatusProvider` path and its service scope is

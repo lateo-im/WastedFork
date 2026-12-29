@@ -169,14 +169,6 @@ class Utils(private val ctx: Context) {
                 Log.e(TAG, "Trigger action failed at $stage: ${exc.javaClass.simpleName}")
             },
             onHandoff = onComplete,
-            onComplete = { outcome ->
-                if (outcome?.duplicateRejected == true) {
-                    Log.w(
-                        TAG,
-                        "Local trigger $trigger dropped: another trigger action is in progress",
-                    )
-                }
-            },
         )
     }
 

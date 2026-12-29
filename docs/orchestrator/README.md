@@ -37,13 +37,15 @@ needed to continue the work without prior chat context is in this repository.
   Debug Mode ON, release builds OFF; unreadable state fails closed). **Release 4.0.0 published as a
   pre-release** (`versionCode 45`, tag `v4.0.0`, app-only: SQL/schema unchanged at 3.0.0/schema 1);
   signed APK, checksums, and verification evidence are in [`RELEASE.md`](RELEASE.md). Post-review
-  triage and owner decisions D10–D14 are recorded in [`REVIEWS.md`](REVIEWS.md) and
+  triage and owner decisions D10–D15 are recorded in [`REVIEWS.md`](REVIEWS.md) and
   [`DECISIONS.md`](DECISIONS.md); post-review fix batches F1–F16 are complete (2026-12-29), but
   the second independent delta review (review-2) returned **NO-GO** for freezing v4.0.1. F17
   (Debug Mode startup reconciliation, unlocked storage robustness, NEW-08 storage/tests) and F18
-  (NEW-02 foreground-service trigger anchor, NEW-03 P2P local reset off-main, NEW-04 local dispatch
-  single-flight) are complete (2026-12-29, F20 verification pending); fix batch F19 and the F20
-  verification gate remain pending. The `v4.0.0` pre-release is marked **OUTDATED** on GitHub and
+  (NEW-02 foreground-service trigger anchor, NEW-03 P2P local reset off-main) are complete
+  (2026-12-29, F20 verification pending); NEW-04 was reclassified — not a defect — by owner D15,
+  and F18-corr removes the dispatch rejection so duplicate local triggers are accepted and queued
+  sequentially. Fix batch F19 and the F20 verification gate remain pending. The `v4.0.0`
+  pre-release is marked **OUTDATED** on GitHub and
   its APKs predate F1–F16; do not use them for testing. A refreshed `v4.0.1` pre-release will
   follow only after F20. Stable promotion remains gated by project-owner approval and tester
   coverage/sign-off (D9/D14/OPEN-2); see [`TESTER_GUIDE.md`](TESTER_GUIDE.md).

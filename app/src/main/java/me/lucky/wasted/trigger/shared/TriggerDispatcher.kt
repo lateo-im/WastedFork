@@ -3,7 +3,6 @@ package me.lucky.wasted.trigger.shared
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
-import java.util.concurrent.atomic.AtomicBoolean
 
 /** Dispatches local trigger work off the caller/main thread. */
 fun interface TriggerDispatcher {
@@ -18,7 +17,8 @@ fun interface TriggerDispatcher {
  * Fallback background dispatcher for local triggers. Production local triggers use the dedicated
  * foreground [TriggerExecutionService] anchor; this executor is only used when the platform
  * refuses the foreground launch (for example Android 12+ background FGS restrictions), so an
- * emergency trigger is never silently dropped. No P2P/remote/UI object is constructed or
+ * emergency trigger is never silently dropped. It is a single-thread executor, so duplicate local
+ * triggers are accepted and run sequentially (D15). No P2P/remote/UI object is constructed or
  * consulted by this path.
  */
 object BackgroundTriggerDispatcher : TriggerDispatcher {
@@ -28,25 +28,6 @@ object BackgroundTriggerDispatcher : TriggerDispatcher {
 
     override fun dispatch(task: () -> Unit) {
         executor.execute(task)
-    }
-}
-
-/**
- * Process-wide single-flight gate for local trigger dispatch (F18/NEW-04). A second local trigger
- * arriving while another action is still active is rejected/coalesced at dispatch, never queued
- * behind the first one. The gate is released when the active action finishes.
- */
-class TriggerFlightGate {
-    private val inFlight = AtomicBoolean(false)
-
-    fun tryAcquire(): Boolean = inFlight.compareAndSet(false, true)
-
-    fun release() {
-        inFlight.set(false)
-    }
-
-    companion object {
-        val shared = TriggerFlightGate()
     }
 }
 

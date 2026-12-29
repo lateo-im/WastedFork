@@ -24,7 +24,6 @@ object TriggerAction {
 
     data class Outcome(
         val ignored: Boolean = false,
-        val duplicateRejected: Boolean = false,
         val lockAttempted: Boolean = false,
         val lockFailed: Boolean = false,
         val resetResult: ResetResult? = null,
@@ -119,15 +118,16 @@ object TriggerAction {
      * sequence on the caller/main thread. Lock failure isolation, recast, and trigger gates are
      * identical to the synchronous seam.
      *
-     * Local dispatch is single-flight (F18/NEW-04): while one trigger action is handed off or
-     * running, subsequent local triggers are rejected/coalesced immediately without queueing a
-     * second lock/reset/recast sequence.
+     * Recognized local triggers are never rejected or coalesced merely because another local
+     * trigger is active (D15): a second valid trigger is handed to the single-thread anchor and
+     * runs its own complete lock/reset/recast sequence after the first one finishes. A double wipe
+     * is acceptable and preferable to a missed wipe.
      *
      * [onHandoff] is invoked exactly once as soon as the action has been handed to the anchor,
-     * dropped as ignored/duplicate, or failed to dispatch. Receivers/JobService complete their
+     * dropped as ignored, or failed to dispatch. Receivers/JobService complete their
      * `goAsync()`/`jobFinished` here instead of waiting for the whole multi-minute wipe budget.
-     * [onComplete] is invoked exactly once with the execution outcome (or null/duplicate outcome
-     * when the action never ran).
+     * [onComplete] is invoked exactly once with the execution outcome (or null when the action
+     * could not be dispatched).
      */
     fun executeAsync(
         trigger: Trigger,
@@ -136,7 +136,6 @@ object TriggerAction {
         reset: () -> ResetResult,
         recast: () -> Unit,
         dispatcher: TriggerDispatcher = BackgroundTriggerDispatcher,
-        flightGate: TriggerFlightGate = TriggerFlightGate.shared,
         onResetResult: (ResetResult) -> Unit = {},
         onError: (String, Throwable) -> Unit = { _, _ -> },
         onHandoff: () -> Unit = {},
@@ -167,17 +166,6 @@ object TriggerAction {
             complete(Outcome(ignored = true))
             return
         }
-        if (!flightGate.tryAcquire()) {
-            handOff()
-            complete(Outcome(duplicateRejected = true))
-            return
-        }
-        val gateReleased = AtomicBoolean(false)
-        val releaseGate = {
-            if (gateReleased.compareAndSet(false, true)) {
-                flightGate.release()
-            }
-        }
         try {
             dispatcher.dispatch {
                 var outcome: Outcome? = null
@@ -194,14 +182,12 @@ object TriggerAction {
                 } catch (exc: Throwable) {
                     onError("dispatch", exc)
                 } finally {
-                    releaseGate()
                     complete(outcome)
                 }
             }
             handOff()
         } catch (exc: Throwable) {
             onError("dispatch", exc)
-            releaseGate()
             handOff()
             complete(null)
         }

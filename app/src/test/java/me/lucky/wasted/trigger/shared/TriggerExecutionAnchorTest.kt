@@ -178,6 +178,7 @@ class TriggerExecutionAnchorTest {
         val utils = File(sourceRoot, "Utils.kt").readText()
         val service = File(sourceRoot, "trigger/shared/TriggerExecutionService.kt").readText()
         val triggerAction = File(sourceRoot, "trigger/shared/TriggerAction.kt").readText()
+        val triggerDispatcher = File(sourceRoot, "trigger/shared/TriggerDispatcher.kt").readText()
         val applicationActivity = File(sourceRoot, "trigger/application/ApplicationActivity.kt").readText()
         val shortcutActivity = File(sourceRoot, "trigger/shortcut/ShortcutActivity.kt").readText()
         val panicActivity = File(sourceRoot, "trigger/panic/PanicResponderActivity.kt").readText()
@@ -202,6 +203,12 @@ class TriggerExecutionAnchorTest {
         assertFalse(service.contains("import me.lucky.wasted.remote"))
         assertFalse(triggerAction.contains("import me.lucky.wasted.p2p"))
         assertFalse(triggerAction.contains("import me.lucky.wasted.remote"))
+
+        // D15/F18-corr: recognized duplicate local triggers are accepted and queued sequentially.
+        assertFalse(triggerAction.contains("TriggerFlightGate"))
+        assertFalse(triggerAction.contains("duplicateRejected"))
+        assertFalse(triggerDispatcher.contains("TriggerFlightGate"))
+        assertFalse(utils.contains("duplicateRejected"))
 
         assertTrue(applicationActivity.indexOf("Utils(this).fire") <
             applicationActivity.indexOf("finishAndRemoveTask()"))

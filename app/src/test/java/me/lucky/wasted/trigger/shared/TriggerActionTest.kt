@@ -294,7 +294,6 @@ class TriggerActionTest {
 
     @Test
     fun `handoff completes promptly before the background action finishes`() {
-        val gate = TriggerFlightGate()
         var capturedTask: (() -> Unit)? = null
         val dispatches = AtomicInteger(0)
         val dispatcher = TriggerDispatcher { task ->
@@ -314,7 +313,6 @@ class TriggerActionTest {
             reset = { result },
             recast = {},
             dispatcher = dispatcher,
-            flightGate = gate,
             onResetResult = { reported += it },
             onHandoff = { handoff.countDown() },
             onComplete = {
@@ -347,7 +345,6 @@ class TriggerActionTest {
             reset = { ResetResult.Initiated("unexpected") },
             recast = {},
             dispatcher = TriggerDispatcher { dispatches.incrementAndGet() },
-            flightGate = TriggerFlightGate(),
             onHandoff = { handoff.countDown() },
             onComplete = {
                 outcomeRef.set(it)
@@ -362,13 +359,13 @@ class TriggerActionTest {
     }
 
     @Test
-    fun `second async trigger while first is active is rejected immediately at dispatch`() {
-        val gate = TriggerFlightGate()
+    fun `second local trigger while first is active is accepted and runs after the first`() {
         val firstStarted = CountDownLatch(1)
         val releaseFirst = CountDownLatch(1)
         val firstDone = CountDownLatch(1)
         val secondHandoff = CountDownLatch(1)
         val secondDone = CountDownLatch(1)
+        val calls = Collections.synchronizedList(mutableListOf<String>())
         val resetCalls = AtomicInteger(0)
         val lockCalls = AtomicInteger(0)
         val recastCalls = AtomicInteger(0)
@@ -384,16 +381,23 @@ class TriggerActionTest {
             TriggerAction.executeAsync(
                 trigger = Trigger.PANIC_KIT,
                 parameters = parameters(),
-                lock = { lockCalls.incrementAndGet() },
+                lock = {
+                    lockCalls.incrementAndGet()
+                    calls += "first-lock"
+                },
                 reset = {
                     resetCalls.incrementAndGet()
+                    calls += "first-reset-start"
                     firstStarted.countDown()
                     releaseFirst.await(5, TimeUnit.SECONDS)
+                    calls += "first-reset-end"
                     ResetResult.Initiated("first")
                 },
-                recast = { recastCalls.incrementAndGet() },
+                recast = {
+                    recastCalls.incrementAndGet()
+                    calls += "first-recast"
+                },
                 dispatcher = dispatcher,
-                flightGate = gate,
                 onComplete = {
                     firstOutcome.set(it)
                     firstDone.countDown()
@@ -405,14 +409,20 @@ class TriggerActionTest {
             TriggerAction.executeAsync(
                 trigger = Trigger.USB,
                 parameters = parameters(triggerMask = Trigger.USB.value),
-                lock = { lockCalls.incrementAndGet() },
+                lock = {
+                    lockCalls.incrementAndGet()
+                    calls += "second-lock"
+                },
                 reset = {
                     resetCalls.incrementAndGet()
+                    calls += "second-reset"
                     ResetResult.Initiated("second")
                 },
-                recast = { recastCalls.incrementAndGet() },
+                recast = {
+                    recastCalls.incrementAndGet()
+                    calls += "second-recast"
+                },
                 dispatcher = dispatcher,
-                flightGate = gate,
                 onHandoff = { secondHandoff.countDown() },
                 onComplete = {
                     secondOutcome.set(it)
@@ -422,45 +432,39 @@ class TriggerActionTest {
             val secondMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - secondStartNs)
 
             assertTrue(secondHandoff.await(1, TimeUnit.SECONDS))
-            assertTrue(secondDone.await(1, TimeUnit.SECONDS))
-            assertTrue("duplicate rejection took ${secondMs} ms", secondMs < 500)
-            assertTrue(secondOutcome.get()?.duplicateRejected == true)
-            assertEquals("duplicate must not be queued on the dispatcher", 1, dispatches.get())
+            assertTrue("second handoff took ${secondMs} ms", secondMs < 500)
+            assertEquals("second trigger must be queued on the anchor", 2, dispatches.get())
+            assertEquals("second trigger must wait for the first", 1L, secondDone.count)
             assertEquals(1, resetCalls.get())
-            assertEquals(1, lockCalls.get())
-            assertEquals(0, recastCalls.get())
+            assertTrue(calls.none { it.startsWith("second-") })
         } finally {
             releaseFirst.countDown()
         }
 
         assertTrue(firstDone.await(2, TimeUnit.SECONDS))
+        assertTrue(secondDone.await(2, TimeUnit.SECONDS))
         assertEquals(ResetResult.Initiated("first"), firstOutcome.get()?.resetResult)
-        assertEquals(1, recastCalls.get())
-
-        val thirdDone = CountDownLatch(1)
-        val thirdOutcome = AtomicReference<TriggerAction.Outcome?>()
-        TriggerAction.executeAsync(
-            trigger = Trigger.PANIC_KIT,
-            parameters = parameters(),
-            lock = {},
-            reset = { ResetResult.DebugBlocked("third") },
-            recast = {},
-            dispatcher = dispatcher,
-            flightGate = gate,
-            onComplete = {
-                thirdOutcome.set(it)
-                thirdDone.countDown()
-            },
-        )
-        assertTrue(thirdDone.await(2, TimeUnit.SECONDS))
+        assertEquals(ResetResult.Initiated("second"), secondOutcome.get()?.resetResult)
         assertEquals(2, dispatches.get())
-        assertFalse(thirdOutcome.get()?.duplicateRejected == true)
-        assertEquals(ResetResult.DebugBlocked("third"), thirdOutcome.get()?.resetResult)
+        assertEquals(2, lockCalls.get())
+        assertEquals(2, resetCalls.get())
+        assertEquals(2, recastCalls.get())
+        assertEquals(
+            listOf(
+                "first-lock",
+                "first-reset-start",
+                "first-reset-end",
+                "first-recast",
+                "second-lock",
+                "second-reset",
+                "second-recast",
+            ),
+            calls,
+        )
     }
 
     @Test
-    fun `dispatch failure releases the single-flight gate and completes promptly`() {
-        val gate = TriggerFlightGate()
+    fun `dispatch failure completes handoff promptly with no outcome and reports error`() {
         val handoff = CountDownLatch(1)
         val done = CountDownLatch(1)
         val errors = Collections.synchronizedList(mutableListOf<String>())
@@ -473,7 +477,6 @@ class TriggerActionTest {
             reset = { ResetResult.Initiated("never") },
             recast = {},
             dispatcher = TriggerDispatcher { throw IllegalStateException("dispatch failed") },
-            flightGate = gate,
             onError = { stage, _ -> errors += stage },
             onHandoff = { handoff.countDown() },
             onComplete = {
@@ -486,7 +489,5 @@ class TriggerActionTest {
         assertTrue(done.await(1, TimeUnit.SECONDS))
         assertNull(outcomeRef.get())
         assertEquals(listOf("dispatch"), errors)
-        assertTrue(gate.tryAcquire())
-        gate.release()
     }
 }
