@@ -21,7 +21,8 @@ pre-release until the remaining review fix batches and tester coverage close.
   are ordered and deferred on retry. Local Room DAO query changes only (no schema/migration or
   Supabase SQL change); direct-boot in-memory behavior remains under D13.
 - **Verification:** 337 non-destructive JVM unit tests, 94 web tests, `assembleDebug`, and unsigned
-  `assembleRelease` passed locally; CI run evidence is recorded in `ROADMAP.md`/`REVIEWS.md`.
+  `assembleRelease` passed locally; commit `e813bab` passed Android CI (run `52464241854`) and
+  Gradle wrapper validation (run `52464241932`); evidence is recorded in `ROADMAP.md`/`REVIEWS.md`.
 
 ## Unreleased — post-review fixes F1–F3 (December 29, 2026)
 

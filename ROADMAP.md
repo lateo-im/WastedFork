@@ -416,6 +416,7 @@ as pre-release until the pre-stable gate closes.** Suggested order: F1–F3 (gat
 (remote), F7–F8 (runtime/bridges), F9–F12, F13–F15, then F16 verification/tester closure. Recommended
 pre-stable gate: F1–F4, F6–F11, F12–F16 (F5 documentation limitation completed 2026-12-29).
 F1–F3 (gate/storage) are complete (2026-12-29, commit `8adf437`, CI green).
+F4–F6 (remote) are complete (2026-12-29, commit `e813bab`, CI green).
 
 ### F1 — Direct-boot configuration freshness and threat-model documentation (CRIT-01, LOW-01; D10/D11)
 
@@ -493,8 +494,11 @@ F1–F3 (gate/storage) are complete (2026-12-29, commit `8adf437`, CI green).
   failures are isolated from the local result. Tests cover a suspending transition fake, immediate
   single reset, terminal-before-notification ordering, outbox queue error/timeout, bounded drain
   timeout, ordered retry chains, and debug-blocked queueing; README/ARCHITECTURE/CHANGELOG updated.
-  337 JVM tests, `assembleDebug`, unsigned `assembleRelease`, 94 web tests passed locally; CI
-  evidence recorded below.
+  337 JVM tests, `assembleDebug`, unsigned `assembleRelease`, 94 web tests passed locally.
+  Commit `e813bab`;
+  [Android CI run 52464241854](https://github.com/lateo-im/WastedFork/actions/runs/52464241854) and
+  [wrapper validation run 52464241932](https://github.com/lateo-im/WastedFork/actions/runs/52464241932)
+  succeeded.
 
 ### F5 — Direct-boot journal limitation documented (HIGH-02; D13)
 
@@ -522,7 +526,8 @@ F1–F3 (gate/storage) are complete (2026-12-29, commit `8adf437`, CI green).
   migration or Supabase SQL changes); direct-boot in-memory behavior remains under D13. Tests cover
   `expireMissingPending` between read and marker, expired debug-blocked rows, concurrent terminal
   update/redelivery, multi-engine single execution, reconcile lock wait, and ordered/bounded outbox
-  chains. 337 JVM tests, builds, and 94 web tests passed locally; CI evidence recorded below.
+  chains. 337 JVM tests, builds, and 94 web tests passed locally; commit `e813bab`; CI runs
+  `52464241854`/`52464241932` passed.
 
 ### F7 — Off-main trigger execution and backend timeout/isolation (HIGH-03; D14 option A)
 

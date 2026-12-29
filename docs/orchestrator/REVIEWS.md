@@ -170,4 +170,7 @@ No finding was discarded as a false positive. The following scope corrections we
   debug-blocked rows, concurrent terminal update/redelivery, multi-engine single execution,
   reconcile lock wait, and direct-boot DAO conditional/defer behavior.
 - **Gates:** local `testDebugUnitTest` 337/337, `assembleDebug`, unsigned `assembleRelease`, web
-  tests 94/94; generated assets inspected and restored. CI evidence recorded below after runs.
+  tests 94/94; generated assets inspected and restored. Commit `e813bab`;
+  [Android CI run 52464241854](https://github.com/lateo-im/WastedFork/actions/runs/52464241854) and
+  [wrapper validation run 52464241932](https://github.com/lateo-im/WastedFork/actions/runs/52464241932)
+  succeeded.
