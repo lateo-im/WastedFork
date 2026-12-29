@@ -25,14 +25,12 @@ class LockFragment : Fragment() {
     private lateinit var binding: FragmentLockBinding
     private lateinit var ctx: Context
     private lateinit var prefs: Preferences
-    private lateinit var prefsdb: Preferences
     private val applier by lazy { LocalSettingsApplier.create(ctx) }
     private val lockCountPattern by lazy {
         Pattern.compile("^[1-9]\\d*[$MODIFIER_DAYS$MODIFIER_HOURS$MODIFIER_MINUTES]$") }
     private var applyingRemote = false
 
     private val prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-        prefs.copyTo(prefsdb, key)
         if (key == "trigger_lock_count") {
             binding.root.post { renderTimer() }
         }
@@ -62,7 +60,6 @@ class LockFragment : Fragment() {
     private fun init() {
         ctx = requireContext()
         prefs = Preferences(ctx)
-        prefsdb = Preferences(ctx, encrypted = false)
         renderTimer()
     }
 

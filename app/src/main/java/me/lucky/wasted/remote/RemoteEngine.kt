@@ -124,8 +124,12 @@ class RemoteEngine private constructor(
                     if (directBoot) bootPolicy.debugMode else Preferences.new(ctx).isDebugMode
                 },
                 setDebugMode = { enabled ->
-                    bootPolicy.debugMode = enabled
-                    if (!directBoot) Preferences.new(ctx).isDebugMode = enabled
+                    RemoteDebugModeWriter.persist(
+                        directBoot = directBoot,
+                        enabled = enabled,
+                        bootPolicy = bootPolicy,
+                        preferences = { Preferences.new(ctx) },
+                    )
                 },
                 reset = {
                     if (directBoot) {
@@ -165,5 +169,30 @@ class RemoteEngine private constructor(
     fun close() {
         // The repository is process-wide for one Supabase client. Closing it here would tear
         // down the auth refresh loop used by the foreground service, workers, and UI.
+    }
+}
+
+/**
+ * Verified Debug Mode persistence used by the remote engine. Normal mode writes the
+ * credential store plus the DPS mirror in one write-through operation; direct boot writes
+ * the DPS plaintext policy/mirror directly. Failure is propagated to the command processor.
+ */
+internal object RemoteDebugModeWriter {
+    fun persist(
+        directBoot: Boolean,
+        enabled: Boolean,
+        bootPolicy: RemoteBootPolicy,
+        preferences: () -> Preferences,
+    ) {
+        val persisted = if (directBoot) {
+            bootPolicy.setDebugMode(enabled)
+        } else {
+            preferences().setDebugMode(enabled)
+        }
+        if (!persisted) {
+            throw me.lucky.wasted.DebugModePersistenceException(
+                "Unable to persist Debug Mode=$enabled",
+            )
+        }
     }
 }

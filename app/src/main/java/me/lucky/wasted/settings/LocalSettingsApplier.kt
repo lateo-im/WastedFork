@@ -10,32 +10,67 @@ import me.lucky.wasted.p2p.models.DeviceSettingsSnapshot
 import me.lucky.wasted.remote.data.RemoteBootPolicy
 import me.lucky.wasted.trigger.lock.TimerCoordinator
 
-/**
- * Single write path for local settings shared by the UI, P2P sync, and remote sync.
- * Validates inputs, writes preferences, updates Android components, and
- * reschedules/cancels the lock timer job as needed.
- */
-class LocalSettingsApplier(
-    private val prefs: Preferences,
+internal interface LocalSettingsEffects {
+    fun setEnabled(enabled: Boolean)
+    fun setPanicKitEnabled(enabled: Boolean)
+    fun setTileEnabled(enabled: Boolean)
+    fun setShortcutEnabled(enabled: Boolean)
+    fun setBroadcastEnabled(enabled: Boolean)
+    fun setNotificationEnabled(enabled: Boolean)
+    fun updateForegroundRequiredEnabled()
+    fun updateApplicationEnabled()
+    fun cancelTimer()
+}
+
+private class AndroidLocalSettingsEffects(
     private val utils: Utils,
     private val timer: TimerCoordinator,
+) : LocalSettingsEffects {
+    override fun setEnabled(enabled: Boolean) = utils.setEnabled(enabled)
+    override fun setPanicKitEnabled(enabled: Boolean) = utils.setPanicKitEnabled(enabled)
+    override fun setTileEnabled(enabled: Boolean) = utils.setTileEnabled(enabled)
+    override fun setShortcutEnabled(enabled: Boolean) = utils.setShortcutEnabled(enabled)
+    override fun setBroadcastEnabled(enabled: Boolean) = utils.setBroadcastEnabled(enabled)
+    override fun setNotificationEnabled(enabled: Boolean) = utils.setNotificationEnabled(enabled)
+    override fun updateForegroundRequiredEnabled() = utils.updateForegroundRequiredEnabled()
+    override fun updateApplicationEnabled() = utils.updateApplicationEnabled()
+    override fun cancelTimer() = timer.cancel()
+}
+
+/**
+ * Single write path for local settings shared by the UI, P2P sync, and remote sync.
+ * Validates inputs, writes preferences (which write through synchronously to the DPS
+ * plaintext mirror), updates Android components, and reschedules/cancels the lock timer
+ * job as needed.
+ */
+class LocalSettingsApplier internal constructor(
+    private val prefs: Preferences,
     private val bootPolicy: RemoteBootPolicy,
+    private val effects: LocalSettingsEffects,
 ) {
     companion object {
         private const val MAX_LOCK_TIMER_MINUTES = 525_600
 
         fun create(ctx: Context) = LocalSettingsApplier(
             prefs = Preferences.new(ctx),
-            utils = Utils(ctx),
-            timer = TimerCoordinator.create(ctx),
             bootPolicy = RemoteBootPolicy.new(ctx),
+            effects = AndroidLocalSettingsEffects(
+                utils = Utils(ctx),
+                timer = TimerCoordinator.create(ctx),
+            ),
         )
+
+        internal fun createForTest(
+            prefs: Preferences,
+            bootPolicy: RemoteBootPolicy,
+            effects: LocalSettingsEffects,
+        ): LocalSettingsApplier = LocalSettingsApplier(prefs, bootPolicy, effects)
     }
 
     fun setMasterEnabled(enabled: Boolean) {
         prefs.isEnabled = enabled
-        utils.setEnabled(enabled)
-        if (!enabled) timer.cancel()
+        effects.setEnabled(enabled)
+        if (!enabled) effects.cancelTimer()
     }
 
     fun setWipeData(enabled: Boolean) {
@@ -49,17 +84,17 @@ class LocalSettingsApplier(
     fun setTrigger(trigger: Trigger, enabled: Boolean) {
         prefs.triggers = Utils.setFlag(prefs.triggers, trigger.value, enabled)
         when (trigger) {
-            Trigger.PANIC_KIT -> utils.setPanicKitEnabled(enabled && prefs.isEnabled)
-            Trigger.TILE -> utils.setTileEnabled(enabled && prefs.isEnabled)
-            Trigger.SHORTCUT -> utils.setShortcutEnabled(enabled && prefs.isEnabled)
-            Trigger.BROADCAST -> utils.setBroadcastEnabled(enabled && prefs.isEnabled)
-            Trigger.NOTIFICATION -> utils.setNotificationEnabled(enabled && prefs.isEnabled)
-            Trigger.LOCK, Trigger.USB -> utils.updateForegroundRequiredEnabled()
-            Trigger.APPLICATION -> utils.updateApplicationEnabled()
+            Trigger.PANIC_KIT -> effects.setPanicKitEnabled(enabled && prefs.isEnabled)
+            Trigger.TILE -> effects.setTileEnabled(enabled && prefs.isEnabled)
+            Trigger.SHORTCUT -> effects.setShortcutEnabled(enabled && prefs.isEnabled)
+            Trigger.BROADCAST -> effects.setBroadcastEnabled(enabled && prefs.isEnabled)
+            Trigger.NOTIFICATION -> effects.setNotificationEnabled(enabled && prefs.isEnabled)
+            Trigger.LOCK, Trigger.USB -> effects.updateForegroundRequiredEnabled()
+            Trigger.APPLICATION -> effects.updateApplicationEnabled()
         }
         if (trigger == Trigger.LOCK) {
             bootPolicy.lockTriggerEnabled = enabled
-            if (!enabled) timer.cancel()
+            if (!enabled) effects.cancelTimer()
         }
         if (trigger == Trigger.USB) bootPolicy.usbTriggerEnabled = enabled
     }
@@ -77,7 +112,7 @@ class LocalSettingsApplier(
     fun setApplicationOption(option: ApplicationOption, enabled: Boolean) {
         prefs.triggerApplicationOptions =
             Utils.setFlag(prefs.triggerApplicationOptions, option.value, enabled)
-        utils.updateApplicationEnabled()
+        effects.updateApplicationEnabled()
     }
 
     fun setRecastEnabled(enabled: Boolean) {
@@ -119,10 +154,10 @@ class LocalSettingsApplier(
         prefs.recastReceiver = settings.recastReceiver
         prefs.recastExtraKey = settings.recastExtraKey
         prefs.recastExtraValue = settings.recastExtraValue
-        utils.setEnabled(settings.appEnabled)
-        utils.updateForegroundRequiredEnabled()
-        utils.updateApplicationEnabled()
+        effects.setEnabled(settings.appEnabled)
+        effects.updateForegroundRequiredEnabled()
+        effects.updateApplicationEnabled()
         bootPolicy.syncFrom(prefs)
-        if (!settings.appEnabled) timer.cancel()
+        if (!settings.appEnabled) effects.cancelTimer()
     }
 }

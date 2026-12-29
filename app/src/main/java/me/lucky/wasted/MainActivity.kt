@@ -3,7 +3,6 @@ package me.lucky.wasted
 import android.Manifest
 import android.content.ClipData
 import android.content.ClipboardManager
-import android.content.SharedPreferences
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.result.contract.ActivityResultContracts
@@ -26,12 +25,7 @@ import me.lucky.wasted.trigger.shared.NotificationManager
 open class MainActivity : AppCompatActivity() {
     private lateinit var binding: ActivityMainBinding
     private lateinit var prefs: Preferences
-    private lateinit var prefsdb: Preferences
     private val clipboardManager by lazy { getSystemService(ClipboardManager::class.java) }
-
-    private val prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-        prefs.copyTo(prefsdb, key)
-    }
 
     private val requestNotificationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -56,8 +50,6 @@ open class MainActivity : AppCompatActivity() {
 
     private fun init1() {
         prefs = Preferences(this)
-        prefsdb = Preferences(this, encrypted = false)
-        prefs.copyTo(prefsdb)
     }
 
     private fun requestNotificationPermissionIfNeeded() {
@@ -120,12 +112,6 @@ open class MainActivity : AppCompatActivity() {
     override fun onStart() {
         super.onStart()
         Utils(this).updateForegroundRequiredEnabled()
-        prefs.registerListener(prefsListener)
-    }
-
-    override fun onStop() {
-        super.onStop()
-        prefs.unregisterListener(prefsListener)
     }
 
     private fun setup() = binding.apply {

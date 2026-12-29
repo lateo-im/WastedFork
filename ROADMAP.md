@@ -420,39 +420,54 @@ pre-stable gate: F1–F4, F6–F11, F12–F16 (F5 documentation limitation compl
 
 - Owner decisions: D10 (write-through DPS mirror, LOW-01 accepted risk, no mandatory protected
   storage) and D11 (Debug Mode policy/fail-closed unchanged).
-- [ ] Replace the one-time `copyTo` and per-instance listener mirroring with one synchronous
+- [x] Replace the one-time `copyTo` and per-instance listener mirroring with one synchronous
       write-through path: every write of `enabled`, `triggers`, `wipe_data`, `debug_mode`, recast
       settings, and secret from UI/`LocalSettingsApplier`/remote/P2P sync/engine/boot policy updates
       the DPS mirror before returning.
-- [ ] Make direct-boot trigger/gate reads use the fresh DPS mirror; keep Debug Mode ON/corrupt/
+- [x] Make direct-boot trigger/gate reads use the fresh DPS mirror; keep Debug Mode ON/corrupt/
       unreadable fail-closed; document threat model (configuration/secret confidentiality accepted,
       best-effort erasure priority) and the debug-build vs Debug Mode distinction.
-- [ ] Tests: fake storage/user-lock seam covering writes through every writer → locked read sees
+- [x] Tests: fake storage/user-lock seam covering writes through every writer → locked read sees
       fresh values; Debug Mode ON via each writer blocks with zero destructive calls; no
       protected-storage dependency in the pre-unlock path.
+- Evidence (2026-12-29): `Preferences` write-through + shared plaintext DPS mirror with
+  `RemoteBootPolicy` (no Tink in pre-unlock path); UI `copyTo`/mirror listeners removed;
+  `PreferenceMirrorFreshnessTest` covers Preferences/LocalSettingsApplier/P2P snapshot/boot
+  policy/remote writer locked reads and zero-call `DebugBlocked`; 321 JVM tests, `assembleDebug`,
+  unsigned `assembleRelease`, 94 web tests passed locally; CI evidence recorded below.
 - Future branch candidate (not a gate): protected authoritative DPS store only after tester
   validation on varied Android versions/OEMs.
 
 ### F2 — Verified Debug Mode persistence (HIGH-05)
 
-- [ ] Make `Preferences.isDebugMode` and `RemoteBootPolicy.debugMode` writes report success
+- [x] Make `Preferences.isDebugMode` and `RemoteBootPolicy.debugMode` writes report success
       (commit result and/or read-back) and propagate failure; surface Tink `commit()` failure
       instead of silently swallowing it for this flag.
-- [ ] `RemoteEngine.setDebugMode` and `RemoteCommandProcessor.executeSetDebugMode` may mark a
+- [x] `RemoteEngine.setDebugMode` and `RemoteCommandProcessor.executeSetDebugMode` may mark a
       `debug_mode_*` command applied only after confirmed persistence; otherwise report
       `debug_mode_write_failed` with no applied/state claim and no partial silent success.
-- [ ] Tests: fake editor with `commit() == false`, throwing, and read-back mismatch; verify failed
+- [x] Tests: fake editor with `commit() == false`, throwing, and read-back mismatch; verify failed
       command state/events and no false applied state.
+- Evidence (2026-12-29): commit+read-back verification with rollback in `DebugModePolicy`/
+  `Preferences`/`RemoteBootPolicy`; `RemoteDebugModeWriter` propagates failure; processor checks
+  read-back and fails with `debug_mode_write_failed` + failed state/event; tests in
+  `RemoteBootPolicyTest`, `RemoteCommandProcessorTest`, `DebugModeStateModelTest`; local gates
+  passed (321 JVM tests, builds, 94 web tests).
 
 ### F3 — Debug Mode fail-closed state model (MED-04; D11)
 
-- [ ] Add an explicit initialization/version marker distinguishing a fresh install from an
+- [x] Add an explicit initialization/version marker distinguishing a fresh install from an
       initialized-but-missing/corrupt state; unexpected value type or decode/read failure must
       fail closed (ON) in every build type.
-- [ ] Align `Preferences` and `RemoteBootPolicy`; explicit stored values still win; fresh release
+- [x] Align `Preferences` and `RemoteBootPolicy`; explicit stored values still win; fresh release
       install remains build default OFF.
-- [ ] Tests: wrong type, initialized-then-empty store, decode exception, absent store, fresh
+- [x] Tests: wrong type, initialized-then-empty store, decode exception, absent store, fresh
       install, corrupt fallback.
+- Evidence (2026-12-29): `debug_mode_state_version` marker plus separate plaintext DPS marker
+  store detects cleared main store; `DebugModePolicy` shared reader/resolver aligned in
+  `Preferences` and `RemoteBootPolicy`; `DebugModeStateModelTest`/`RemoteBootPolicyTest` cover
+  wrong type/marker/version, initialized-empty, cleared main store, decode/read exception, absent
+  store, fresh install defaults, corrupt fallback, legacy explicit migration; local gates passed.
 
 ### F4 — Remote `force_reset` non-blocking notifications (HIGH-01, review §5 item 4)
 

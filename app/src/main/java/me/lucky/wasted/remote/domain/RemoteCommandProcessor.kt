@@ -151,24 +151,8 @@ class RemoteCommandProcessor(
         row: RemoteCommandJournalEntity,
     ) {
         val enabled = row.type == TYPE_DEBUG_ON
-        if (!runCatching { setDebugMode(enabled) }.isSuccess) {
-            when (
-                sendTransition(deviceId, row.commandId, STATE_EXECUTING, STATE_FAILED, "debug_mode_write_failed")
-            ) {
-                SendResult.RETRYABLE -> Unit
-                SendResult.OK, SendResult.FATAL -> {
-                    dao.updateCommandState(row.commandId, STATE_FAILED, row.executingAt, clock())
-                    events.emit(
-                        RemoteEvent(
-                            kind = RemoteEvent.Kind.COMMAND_FAILED,
-                            key = row.commandId,
-                            title = "Debug Mode not changed",
-                            message = "The device could not update its local preference.",
-                        ),
-                    )
-                    Log.w(TAG, "Interrupted debug mode ${row.commandId} failed: preference unavailable")
-                }
-            }
+        if (!persistAndConfirmDebugMode(enabled)) {
+            failDebugModeWrite(deviceId, row)
             return
         }
 
@@ -191,6 +175,50 @@ class RemoteCommandProcessor(
         }
         if (!failed) emitDebugModeChanged(row.commandId, enabled)
         Log.i(TAG, "Interrupted debug mode ${row.commandId} re-applied (enabled=$enabled)")
+    }
+
+    /**
+     * Reports a verified Debug Mode persistence failure without claiming `applied` or emitting a
+     * "Debug Mode changed" event. A retryable server failure leaves the row executing so recovery
+     * can retry the idempotent preference write.
+     */
+    private suspend fun failDebugModeWrite(
+        deviceId: String,
+        row: RemoteCommandJournalEntity,
+    ): Boolean = when (
+        sendTransition(
+            deviceId,
+            row.commandId,
+            STATE_EXECUTING,
+            STATE_FAILED,
+            "debug_mode_write_failed",
+        )
+    ) {
+        SendResult.RETRYABLE -> false
+        SendResult.OK, SendResult.FATAL -> {
+            dao.updateCommandState(
+                row.commandId,
+                STATE_FAILED,
+                row.executingAt ?: clock(),
+                clock(),
+            )
+            events.emit(
+                RemoteEvent(
+                    kind = RemoteEvent.Kind.COMMAND_FAILED,
+                    key = row.commandId,
+                    title = "Debug Mode not changed",
+                    message = "The device could not update its local preference.",
+                ),
+            )
+            Log.w(TAG, "Debug mode ${row.commandId} failed to persist the preference")
+            false
+        }
+    }
+
+    /** A Debug Mode write counts as persisted only if it completes and reads back requested. */
+    private fun persistAndConfirmDebugMode(enabled: Boolean): Boolean {
+        if (!runCatching { setDebugMode(enabled) }.isSuccess) return false
+        return runCatching { debugMode() == enabled }.getOrDefault(false)
     }
 
     private suspend fun processOne(deviceId: String, row: RemoteCommandJournalEntity): Boolean {
@@ -535,25 +563,8 @@ class RemoteCommandProcessor(
             return applied
         }
 
-        if (!runCatching { setDebugMode(enabled) }.isSuccess) {
-            return when (
-                sendTransition(deviceId, row.commandId, STATE_EXECUTING, STATE_FAILED, "debug_mode_write_failed")
-            ) {
-                SendResult.RETRYABLE -> false
-                SendResult.OK, SendResult.FATAL -> {
-                    dao.updateCommandState(row.commandId, STATE_FAILED, clock(), clock())
-                    events.emit(
-                        RemoteEvent(
-                            kind = RemoteEvent.Kind.COMMAND_FAILED,
-                            key = row.commandId,
-                            title = "Debug Mode not changed",
-                            message = "The device could not update its local preference.",
-                        ),
-                    )
-                    Log.w(TAG, "Debug mode ${row.commandId} failed to write the preference")
-                    false
-                }
-            }
+        if (!persistAndConfirmDebugMode(enabled)) {
+            return failDebugModeWrite(deviceId, row)
         }
 
         val applied = finishDebugMode(deviceId, row, if (enabled) "enabled" else "disabled")

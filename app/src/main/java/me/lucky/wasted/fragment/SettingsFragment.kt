@@ -23,13 +23,11 @@ class SettingsFragment : Fragment() {
     private lateinit var binding: FragmentSettingsBinding
     private lateinit var ctx: Context
     private lateinit var prefs: Preferences
-    private lateinit var prefsdb: Preferences
     private val applier by lazy { LocalSettingsApplier.create(ctx) }
     private val admin by lazy { DeviceAdminManager(ctx) }
     private var applyingRemote = false
 
     private val prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-        prefs.copyTo(prefsdb, key)
         if (key == "triggers") {
             binding.root.post { renderTriggers() }
         }
@@ -59,7 +57,6 @@ class SettingsFragment : Fragment() {
     private fun init() {
         ctx = requireContext()
         prefs = Preferences(ctx)
-        prefsdb = Preferences(ctx, encrypted = false)
         binding.biometricUnlock.isChecked = prefs.isBiometricUnlockEnabled
         renderTriggers()
     }

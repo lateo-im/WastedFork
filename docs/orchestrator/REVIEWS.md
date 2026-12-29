@@ -27,27 +27,28 @@ Owner decisions are canonical in [`DECISIONS.md`](DECISIONS.md) (D10–D14, 2026
 | Total findings | 17 |
 | Accepted risk / accepted limitation by owner decision | 2 (`HIGH-02`, `LOW-01`) |
 | Policy resolved and documentation aligned | 1 (`MED-05`) |
-| Findings with fix batches remaining | 14 |
+| Fixed in post-review fix batches | 3 (`CRIT-01`, `HIGH-05`, `MED-04`; F1–F3) |
+| Findings with fix batches remaining | 11 |
 | Rejected as false positive | 0 |
-| Unresolved security-sensitive findings with details withheld | 1 (`CRIT-01`) |
+| Unresolved security-sensitive findings with details withheld | 0 |
 
 ## Findings
 
 | ID | Severity | Area | Triage / disposition | Public-safe summary | Batch |
 | --- | --- | --- | --- | --- | --- |
-| CRIT-01 | Critical | Debug Mode / local triggers / direct boot | Confirmed; fix pending (D10/D11) | Debug Mode gate can be unreliable in direct-boot / device-protected storage scenarios because the pre-unlock mirror may be stale. Fix is write-through freshness, not protected storage. Details withheld until fixed. | F1 |
+| CRIT-01 | Critical | Debug Mode / local triggers / direct boot | Fixed (F1; verified) | Confirmed; fixed by synchronous write-through to the fresh device-protected plaintext mirror on every relevant write from every writer; direct-boot triggers/gate read the fresh mirror. Fix is write-through freshness, not protected storage (D10/D11). | F1 |
 | HIGH-01 | High | Remote `force_reset` | Confirmed; fix pending | Best-effort server transitions are awaited before reset; a slow/offline server can delay or block a recognized wipe. | F4 |
 | HIGH-02 | High | Remote `force_reset` / direct boot / idempotence | Confirmed; accepted limitation (D13) | Direct-boot command journal is memory-only; process death, reboot, a new engine instance, or redelivery can re-execute `force_reset`. Accepted for emergency erasure and documented; normal mode remains exactly-once. | F5 (docs) |
 | HIGH-03 | High | Orchestration / local triggers / reliability | Confirmed; fix pending (D14 option A) | No per-backend timeout/isolation and local wipe runs synchronously on the caller/main thread; a hung backend can block fallbacks or cause ANR. | F7 |
 | HIGH-04 | High | Dhizuku / Device Owner provisioning / compatibility | Confirmed (static defect; runtime matrix pending) | Hidden-API exemptions do not cover nested binder classes correctly and are not applied to one DPM bridge; privileged binder paths may fail on Android 9+. | F8 |
-| HIGH-05 | High | Debug Mode / persistence / remote | Confirmed; fix pending | Debug Mode writes are not verified; failed persistence can mark `debug_mode_on` applied while the state is not durably ON (fail-open risk). | F2 |
+| HIGH-05 | High | Debug Mode / persistence / remote | Fixed (F2; verified) | Confirmed; fixed with verified Debug Mode writes (commit + read-back, failure propagation); failed persistence now reports `debug_mode_write_failed` with failed state/event and no false `applied` claim. | F2 |
 | MED-01 | Medium | Orchestration / outcome honesty / P2P / remote | Confirmed; fix pending | Mid-sequence `DebugBlocked` discards an already-completed best-effort outcome; ACK/remote state may report "not executed" after partial destructive work. | F9 |
 | MED-02 | Medium | Device Owner provisioning | Confirmed; fix pending | Setup-state snapshot exists only in memory; process death during provisioning can leave setup state altered without recovery. | F10 |
 | MED-03 | Medium | Remote `force_reset` / journal concurrency | Confirmed; fix pending | Unconditional journal state updates and separate reconcile/processor locks allow a race that can resurrect an expired/superseded command. | F6 |
-| MED-04 | Medium | Debug Mode / fail-closed / persistence | Confirmed (narrowed; platform XML behavior unverified); fix pending (D11 keeps fail-closed) | Missing state vs corrupt/lost state is not distinguishable; unexpected value types fall back to the build default instead of failing closed. | F3 |
+| MED-04 | Medium | Debug Mode / fail-closed / persistence | Fixed (F3; verified) | Confirmed; fixed with an explicit initialization/version marker (plus separate plaintext marker store): wrong type, decode/read failure, and initialized-but-missing/lost state fail closed ON in every build type; explicit stored values win; fresh release install remains OFF. Platform XML behavior remains device-validation scope. | F3 |
 | MED-05 | Medium | P2P setup UI / documentation | Policy resolved: option B (D12); docs aligned, optional UI/test hardening pending | P2P Device Owner setup retains legacy optional Shizuku-assisted profile/package helpers; documented as an explicit setup-only exception with equivalent manual Android Settings instructions. Provisioner itself never deletes. | F11 |
 | MED-06 | Medium | Manual wipe backend / compatibility / tests | Confirmed (one sub-claim corrected); fix pending | Android manual-wipe port has untested app-data directory deletion semantics, API 29 scoped-storage risk, and skips loose files in the external root. | F12 |
-| LOW-01 | Low | Security / local secret storage | Accepted risk (D10) | The local trigger secret is replicated into an unencrypted device-protected preference copy. Under the owner threat model this configuration/secret confidentiality is not a security goal; documented, no protected-storage dependency. | F1 (docs/tests) |
+| LOW-01 | Low | Security / local secret storage | Accepted risk (D10); documented and covered by F1 write-through tests | The local trigger secret is replicated into an unencrypted device-protected preference mirror. Under the owner threat model this configuration/secret confidentiality is not a security goal; documented, no protected-storage dependency. | F1 (docs/tests) |
 | LOW-02 | Low | Root backend / status UI | Confirmed; fix pending | Root readiness can report `READY` after a failed bind, timeout, or service disconnect. | F13 |
 | LOW-03 | Low | Logging / privacy | Confirmed; fix pending | Full account diagnostic output is written to logcat (potentially personal identifiers). | F14 |
 | LOW-04 | Low | UI / performance / ANR | Confirmed; fix pending | Expensive support/tier readiness queries run on the main thread in Home and Quick Settings tile. | F15 |
@@ -61,9 +62,10 @@ No finding was discarded as a false positive. The following scope corrections we
   failure rate across Android 9–16 still requires device validation (D9/D14); provisioning has a
   CLI fallback, while the Dhizuku full-reset path has no equivalent CLI fallback.
 - **MED-04:** malformed-XML behavior could not be verified without a device. The confirmed data
-  model gaps are: an unexpected decoded type returns the build default instead of failing closed,
-  and an initialized store that is lost/emptied is indistinguishable from a fresh install. Owner
-  decision D11 keeps fail-closed corrupt/unreadable handling; F3 closes the gap.
+  model gaps were: an unexpected decoded type returned the build default instead of failing closed,
+  and an initialized store that is lost/emptied was indistinguishable from a fresh install. Owner
+  decision D11 keeps fail-closed corrupt/unreadable handling; F3 closes the data-model gap (JVM
+  tests cover wrong type, decode/read failure, initialized-empty/lost store, and marker store).
 - **MED-06:** the review sub-claim that unknown directories under `Android/` are uncovered is
   inaccurate: external cleanup recursively removes every top-level directory not in the known
   list, which includes `Android/`. Confirmed issues remain: `dataDir.deleteRecursively()` root
@@ -87,11 +89,11 @@ No finding was discarded as a false positive. The following scope corrections we
 
 | # | Gap at triage HEAD | Covered by |
 | --- | --- | --- |
-| 1 | No direct-boot/unlocked→locked/local gate/storage-mirror freshness tests. | F1, F2, F3 |
+| 1 | No direct-boot/unlocked→locked/local gate/storage-mirror freshness tests. | Closed by F1–F3 (2026-12-29) |
 | 2 | Direct-boot journal tests missing; limitation accepted by D13. Normal-mode persistent journal/redelivery remains exactly-once and tested. | D13/F5 docs |
 | 3 | No hanging-backend timeout/isolation test and no check that local triggers execute reset off the main thread. | F7 |
 | 4 | `DeviceOwnerBinderBridge` has no JVM tests; Dhizuku tests use a fake API; no hidden-API binder matrix tests. | F8 |
-| 5 | Debug Mode tests cover pure `resolve` and happy-path boot policy only; no commit-failure, wrong-type, corrupt-store, or real `Preferences`/Tink tests. | F2, F3 |
+| 5 | Debug Mode tests cover pure `resolve` and happy-path boot policy only; no commit-failure, wrong-type, corrupt-store, or real `Preferences`/Tink tests. | Closed by F1–F3 (2026-12-29; fake storage/editor/Tink commit seam tests) |
 | 6 | No "best-effort `COMPLETED` then Debug Mode ON" outcome/mapping test. | F9 |
 | 7 | No provisioning test for process death between setup-state write and restore. | F10 |
 | 8 | No `expireMissingPending` vs `executing` marker race test or multi-engine test. | F6 |
@@ -122,3 +124,25 @@ No finding was discarded as a false positive. The following scope corrections we
    destructive matrix on sacrificial hardware with explicit consent; report template with required
    fields and redaction rules. See [`TESTER_GUIDE.md`](TESTER_GUIDE.md) and
    [`TESTER_REPORT_TEMPLATE.md`](TESTER_REPORT_TEMPLATE.md).
+
+## Fix batch evidence
+
+### F1–F3 (2026-12-29)
+
+- **F1:** `PreferenceMirrorFreshnessTest` covers synchronous write-through from `Preferences`,
+  `LocalSettingsApplier`, P2P snapshot apply, boot policy sync, and the remote engine writer into
+  the shared DPS plaintext mirror; locked reads see fresh values and Debug Mode ON blocks with zero
+  destructive calls; no protected-storage provider is opened before unlock. Threat model (D10/LOW-01
+  accepted risk; best-effort erasure priority; no protected-storage dependency) and debug build vs
+  Debug Mode distinction documented in README/ARCHITECTURE/CHANGELOG.
+- **F2:** fake editor commit=false, throwing commit, and read-back mismatch tests in
+  `RemoteBootPolicyTest`/`RemoteCommandProcessorTest`/`DebugModeStateModelTest`; failed
+  `debug_mode_on/off` (including interrupted recovery) reports `debug_mode_write_failed`, local
+  `failed` state, and failure event with no false applied state/event.
+- **F3:** `DebugModeStateModelTest`/`RemoteBootPolicyTest` cover wrong value/marker types, unknown
+  marker version, initialized-then-empty store, decode/read exception, absent store, fresh
+  install/legacy defaults, corrupt fallback, legacy explicit migration, and cleared main store
+  detection via the separate marker store; `Preferences` and `RemoteBootPolicy` share the aligned
+  resolver.
+- **Gates:** local `testDebugUnitTest` 321/321, `assembleDebug`, unsigned `assembleRelease`, web
+  tests 94/94; generated assets restored after inspection; CI evidence recorded in `ROADMAP.md`.

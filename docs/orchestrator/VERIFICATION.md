@@ -70,6 +70,19 @@ Audit ran on clean read-only copies of upstream `6a9df0cf35d2c253700b00395205e89
 | GitHub Actions wrapper validation, run [`52305465168`](https://github.com/lateo-im/WastedFork/actions/runs/52305465168) | **PASS** | `gradle/actions/wrapper-validation@v4` succeeded. |
 | On-device checks | **NOT RUN** | Prohibited during planning/implementation; no devices/emulators/ADB used. |
 
+## 3.1 Post-review F1–F3 local verification (2026-12-29)
+
+Equipped local environment: JDK 17, Android SDK platform 36, Node 24; no device, emulator, ADB, or
+destructive operation used. Commands were run from the repository root (web tests from `web/`).
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| `.\gradlew.bat testDebugUnitTest --no-daemon --console=plain` | **PASS** | 321 tests, 0 failures/errors/skips (37 suites), including new F1–F3 mirror/write-through, persistence-failure, and fail-closed state tests. |
+| `.\gradlew.bat assembleDebug --no-daemon --console=plain` | **PASS** | Debug APK assembled; generated assets inspected and restored because they were incidental line-ending/hash churn only. |
+| `.\gradlew.bat assembleRelease --no-daemon --console=plain` | **PASS** | Unsigned release APK assembled for verification only (not published). |
+| `node --test tests/*.test.js` (`web/`) | **PASS** | 94 tests, 94 passed, 0 failed, 0 skipped. |
+| On-device checks | **NOT RUN** | Prohibited during implementation; tester program remains separate (D9/D14). |
+
 ## 4. Required test coverage by milestone
 
 Use pure JVM JUnit tests with fakes; existing helpers (`InMemorySharedPreferences`,

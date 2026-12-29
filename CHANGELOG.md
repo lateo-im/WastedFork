@@ -1,5 +1,27 @@
 # Changelog
 
+## Unreleased — post-review fixes F1–F3 (December 29, 2026)
+
+No app version, package, dependency, build-stack, or release artifact change; `v4.0.0` remains a
+pre-release until the remaining review fix batches and tester coverage close.
+
+- **F1 — pre-unlock configuration freshness:** replaced the UI one-time `copyTo` and per-instance
+  mirror listeners with synchronous write-through from `Preferences` to the shared device-protected
+  plaintext mirror for every relevant write from UI, `LocalSettingsApplier`, remote/P2P sync, engine,
+  and boot policy. Direct-boot trigger/gate reads use the fresh mirror; `RemoteBootPolicy` uses the
+  same plaintext DPS store and has no Tink/Keystore dependency. Threat model and debug-build vs Debug
+  Mode distinction stay documented (D10/LOW-01 accepted; no protected-storage dependency).
+- **F2 — verified Debug Mode persistence:** Debug Mode writes (primary, DPS mirror, marker) verify
+  commit results and read-back and propagate failure. `RemoteEngine`/`RemoteCommandProcessor` mark
+  `debug_mode_on`/`debug_mode_off` applied only after confirmed persistence; failures report
+  `debug_mode_write_failed` with failed state/event and no false applied claim.
+- **F3 — Debug Mode fail-closed state model:** added `debug_mode_state_version` plus a separate DPS
+  plaintext marker file so fresh installs use the build default while initialized-but-empty/lost,
+  wrong-type, or decode/read-failed stores fail closed (ON) in every build type. Explicit stored
+  values win; fresh release installs remain OFF; `Preferences` and `RemoteBootPolicy` are aligned.
+- **Verification:** 321 non-destructive JVM unit tests, 94 web tests, `assembleDebug`, and unsigned
+  `assembleRelease` passed locally; CI run evidence is recorded in `ROADMAP.md`/`REVIEWS.md`.
+
 ## Unreleased — post-review documentation (December 29, 2026)
 
 Documentation-only update; no app version, code, or release artifact change. `v4.0.0` remains a

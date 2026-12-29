@@ -34,7 +34,7 @@ class Application : Application() {
         val preferences = Preferences.new(this)
         preferences.initializeDebugModeIfMissing()
         val policy = me.lucky.wasted.remote.data.RemoteBootPolicy.new(this)
-        policy.applyTo(preferences)
-        policy.syncFrom(preferences)
+        runCatching { policy.applyTo(preferences) }
+        runCatching { policy.syncFrom(preferences) }
     }
 }

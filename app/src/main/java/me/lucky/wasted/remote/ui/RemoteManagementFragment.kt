@@ -34,7 +34,6 @@ import me.lucky.wasted.remote.RemoteEngine
 import me.lucky.wasted.remote.data.RemoteConfigStore
 import me.lucky.wasted.remote.data.RemoteCredentialStore
 import me.lucky.wasted.remote.data.RemoteDatabase
-import me.lucky.wasted.remote.data.RemoteBootPolicy
 import me.lucky.wasted.remote.data.RemoteRuntime
 import me.lucky.wasted.remote.domain.ClaimEnrollmentParams
 import me.lucky.wasted.remote.domain.RemoteConfig
@@ -564,8 +563,13 @@ class RemoteManagementFragment : Fragment() {
                 return
             }
             // First enablement locally forces Debug Mode ON before enrollment.
-            prefs.isDebugMode = true
-                RemoteBootPolicy.new(requireContext()).debugMode = true
+            if (!persistDebugMode(true)) {
+                detachListeners()
+                binding.enableRemote.isChecked = false
+                attachListeners()
+                snackbar("Could not persist Debug Mode; Remote Management was not enabled.")
+                return
+            }
         }
         // Keep the device's encrypted auth session while sync is disabled. Reset enrollment is
         // the explicit action that removes the device identity.
@@ -576,8 +580,9 @@ class RemoteManagementFragment : Fragment() {
 
     private fun setDebugMode(enabled: Boolean) {
         if (enabled) {
-            prefs.isDebugMode = true
-                RemoteBootPolicy.new(requireContext()).debugMode = true
+            if (!persistDebugMode(true)) {
+                snackbar("Could not persist Debug Mode.")
+            }
             refreshState()
             return
         }
@@ -589,8 +594,9 @@ class RemoteManagementFragment : Fragment() {
                     "ready for real destructive actions.",
             )
             .setPositiveButton("Turn OFF") { _, _ ->
-                prefs.isDebugMode = false
-                RemoteBootPolicy.new(requireContext()).debugMode = false
+                if (!persistDebugMode(false)) {
+                    snackbar("Could not persist Debug Mode.")
+                }
                 refreshState()
             }
             .setNegativeButton(android.R.string.cancel) { _, _ ->
@@ -599,6 +605,9 @@ class RemoteManagementFragment : Fragment() {
             .setCancelable(false)
             .show()
     }
+
+    private fun persistDebugMode(enabled: Boolean): Boolean =
+        runCatching { prefs.isDebugMode = enabled }.isSuccess
 
     private fun claimEnrollment() {
         if (!configStore.remoteEnabled) {

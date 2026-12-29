@@ -2,6 +2,7 @@ package me.lucky.wasted.remote.domain
 
 import kotlinx.coroutines.runBlocking
 
+import me.lucky.wasted.Preferences
 import me.lucky.wasted.admin.ResetResult
 import me.lucky.wasted.remote.data.RemoteBootPolicy
 import me.lucky.wasted.remote.data.RemoteCommandJournalEntity
@@ -77,6 +78,7 @@ class RemoteCommandProcessorTest {
     private fun processor(
         debugProvider: () -> Boolean = { debug },
         bootDebugProvider: (() -> Boolean)? = null,
+        setDebugModeProvider: ((Boolean) -> Unit)? = null,
     ) = RemoteCommandProcessor(
         api = api,
         dao = dao,
@@ -88,8 +90,14 @@ class RemoteCommandProcessorTest {
             }
         },
         debugMode = bootDebugProvider ?: debugProvider,
-        setDebugMode = { enabled ->
-            if (debugWriteFails) error("preference unavailable") else debugWrites.add(enabled)
+        setDebugMode = setDebugModeProvider ?: { enabled ->
+            if (debugWriteFails) {
+                error("preference unavailable")
+            } else {
+                debug = enabled
+                debugWrites.add(enabled)
+            }
+            Unit
         },
         reset = {
             resetResult.also { resetCalls.add(it) }
@@ -503,5 +511,130 @@ class RemoteCommandProcessorTest {
         assertEquals("disabled", api.transitions.single().resultCode)
         assertEquals(listOf(false), debugWrites)
         assertEquals("applied", dao.commands.getValue("c1").state)
+    }
+
+    @Test
+    fun `debug mode on commit failure is not applied and reports write failure`() = runBlocking {
+        val credential = InMemorySharedPreferences()
+        val mirror = InMemorySharedPreferences()
+        val prefs = Preferences.create(true, false, mirror, { credential })
+        prefs.initializeDebugModeIfMissing()
+        assertFalse(prefs.isDebugMode)
+        credential.commitResult = false
+        seed("c1", type = "debug_mode_on")
+
+        processor(
+            debugProvider = { prefs.isDebugMode },
+            setDebugModeProvider = { prefs.isDebugMode = it },
+        ).processPending()
+
+        assertEquals(
+            listOf("queued->received", "received->executing", "executing->failed"),
+            sent(),
+        )
+        assertEquals("debug_mode_write_failed", api.transitions.last().resultCode)
+        assertEquals("failed", dao.commands.getValue("c1").state)
+        assertFalse(prefs.isDebugMode)
+        assertEquals(listOf(RemoteEvent.Kind.COMMAND_FAILED), emitted.map { it.kind })
+        assertFalse(emitted.any { it.kind == RemoteEvent.Kind.DEBUG_MODE_CHANGED })
+    }
+
+    @Test
+    fun `debug mode on commit exception is not applied and reports write failure`() = runBlocking {
+        val credential = InMemorySharedPreferences()
+        val mirror = InMemorySharedPreferences()
+        val prefs = Preferences.create(true, false, mirror, { credential })
+        prefs.initializeDebugModeIfMissing()
+        credential.commitThrows = IllegalStateException("disk full")
+        seed("c1", type = "debug_mode_on")
+
+        processor(
+            debugProvider = { prefs.isDebugMode },
+            setDebugModeProvider = { prefs.isDebugMode = it },
+        ).processPending()
+
+        assertEquals("debug_mode_write_failed", api.transitions.last().resultCode)
+        assertEquals("failed", dao.commands.getValue("c1").state)
+        assertFalse(prefs.isDebugMode)
+        assertEquals(listOf(RemoteEvent.Kind.COMMAND_FAILED), emitted.map { it.kind })
+    }
+
+    @Test
+    fun `debug mode on read-back mismatch is not applied and reports write failure`() = runBlocking {
+        val credential = InMemorySharedPreferences()
+        val mirror = InMemorySharedPreferences()
+        val prefs = Preferences.create(true, false, mirror, { credential })
+        prefs.initializeDebugModeIfMissing()
+        credential.dropWrites = true
+        seed("c1", type = "debug_mode_on")
+
+        processor(
+            debugProvider = { prefs.isDebugMode },
+            setDebugModeProvider = { prefs.isDebugMode = it },
+        ).processPending()
+
+        assertEquals("debug_mode_write_failed", api.transitions.last().resultCode)
+        assertEquals("failed", dao.commands.getValue("c1").state)
+        assertFalse(prefs.isDebugMode)
+        assertEquals(listOf(RemoteEvent.Kind.COMMAND_FAILED), emitted.map { it.kind })
+    }
+
+    @Test
+    fun `no-op debug mode writer fails read-back verification`() = runBlocking {
+        debug = false
+        seed("c1", type = "debug_mode_on")
+
+        processor(
+            setDebugModeProvider = { debugWrites.add(it) },
+        ).processPending()
+
+        assertEquals("debug_mode_write_failed", api.transitions.last().resultCode)
+        assertEquals("failed", dao.commands.getValue("c1").state)
+        assertFalse(debug)
+        assertEquals(listOf(RemoteEvent.Kind.COMMAND_FAILED), emitted.map { it.kind })
+    }
+
+    @Test
+    fun `debug mode off failure keeps debug mode on and force reset blocked`() = runBlocking {
+        val credential = InMemorySharedPreferences()
+        val mirror = InMemorySharedPreferences()
+        val prefs = Preferences.create(true, false, mirror, { credential })
+        prefs.isDebugMode = true
+        credential.commitResult = false
+        seed("c1", type = "debug_mode_off")
+
+        processor(
+            debugProvider = { prefs.isDebugMode },
+            setDebugModeProvider = { prefs.isDebugMode = it },
+        ).processPending()
+
+        assertEquals("debug_mode_write_failed", api.transitions.last().resultCode)
+        assertEquals("failed", dao.commands.getValue("c1").state)
+        assertTrue(prefs.isDebugMode)
+        assertEquals(listOf(RemoteEvent.Kind.COMMAND_FAILED), emitted.map { it.kind })
+
+        seed("c2", type = "force_reset")
+        processor(
+            debugProvider = { prefs.isDebugMode },
+            setDebugModeProvider = { prefs.isDebugMode = it },
+        ).processPending()
+
+        assertEquals("debug_blocked", dao.commands.getValue("c2").state)
+        assertTrue(resetCalls.isEmpty())
+    }
+
+    @Test
+    fun `interrupted debug mode write failure is reported as failed not applied`() = runBlocking {
+        debug = false
+        debugWriteFails = true
+        seed("c1", type = "debug_mode_on", state = "executing")
+
+        processor().processPending()
+
+        assertEquals(listOf("executing->failed"), sent())
+        assertEquals("debug_mode_write_failed", api.transitions.single().resultCode)
+        assertEquals("failed", dao.commands.getValue("c1").state)
+        assertEquals(listOf(RemoteEvent.Kind.COMMAND_FAILED), emitted.map { it.kind })
+        assertTrue(debugWrites.isEmpty())
     }
 }

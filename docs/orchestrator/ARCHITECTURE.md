@@ -16,17 +16,25 @@ Owner decisions D10–D14 in [`DECISIONS.md`](DECISIONS.md) define the current p
   trigger secret. Trigger configuration and secret in the device-protected preference mirror are
   not treated as confidential against device/forensic compromise (LOW-01 accepted risk).
 - **Pre-unlock configuration freshness (D10/D11):** the device-protected plaintext mirror is the
-  pre-unlock configuration store; it must be updated synchronously (write-through) on every
-  relevant write from every writer (`enabled`, `triggers`, `wipe_data`, `debug_mode`, recast
-  settings, secret). Do not rely on a one-time copy or per-instance listeners. No mandatory
-  protected/encrypted pre-unlock storage dependency may block trigger delivery or the wipe path; a
-  protected authoritative store is a future hardening candidate only after tester validation.
-  Direct-boot paths read the fresh mirror.
+  pre-unlock configuration store; it is updated synchronously (commit write-through) by
+  `Preferences` on every relevant write from every writer (`enabled`, `triggers`, `wipe_data`,
+  `debug_mode`, recast settings, secret, and other settings), together with the credential store
+  when unlocked. The old UI `copyTo`/per-instance listener mirroring is removed. Direct-boot
+  trigger reads (`Preferences.new` before unlock) and the direct-boot remote gate (`RemoteBootPolicy`)
+  read the same fresh plaintext DPS store; `RemoteBootPolicy` has no Tink/Keystore dependency and
+  its lock/timer/trigger snapshot writes are synchronous. No mandatory protected/encrypted
+  pre-unlock storage dependency may block trigger delivery or the wipe path; a protected
+  authoritative store is a future hardening candidate only after tester validation.
 - **Debug Mode (D11):** upstream Wasted feature retained as the single global suppression gate.
   ON or corrupt/unreadable state means zero destructive calls, re-read at boundaries; unset defaults
   to debug builds ON and release builds OFF; explicit stored value wins; Remote Management enable
   still forces ON. Documentation must distinguish the debug build from the runtime Debug Mode
-  switch.
+  switch. A version marker (`debug_mode_state_version`, backed also by a separate DPS plaintext
+  marker file) distinguishes a fresh install from initialized-but-missing/lost/corrupt state:
+  wrong types, decode/read failures, and initialized-empty stores fail closed ON in every build
+  type. Debug Mode writes use commit + read-back verification and propagate failure; remote
+  `debug_mode_on`/`debug_mode_off` commands are marked `applied` only after confirmed persistence,
+  otherwise they report `debug_mode_write_failed` with failed state/event and no applied claim.
 - **Device Owner setup exception (D12):** `DeviceOwnerProvisioner` never deletes accounts, managed
   profiles, or packages. Legacy P2P-screen setup helpers (`Remove Profile`, `Disable Account
   Packages`) remain optional, explicitly confirmed setup-only actions documented with equivalent
@@ -409,7 +417,9 @@ Target `RemoteCommandProcessor.executeForceReset` behavior:
    until the server marks it terminal/expired. This is at-least-once by design under the emergency
    threat model and is not a bootloop. Normal credential-protected mode remains exactly-once; a
    durable direct-boot journal is only a future hardening candidate. Other remote command types
-   (`reset_timer`, `lock_now`, `debug_mode_on/off`) keep their current behavior and tests.
+   (`reset_timer`, `lock_now`, `debug_mode_on/off`) keep their current behavior and tests;
+   `debug_mode_on/off` additionally require verified commit+read-back persistence before reporting
+   `applied` (F2, `debug_mode_write_failed` otherwise).
 
 `RemoteCommandProcessorTest` updates: force reset executes once with all server transitions failing;
 debug ON blocks with zero calls; interrupted `executing` is never executed; redelivered/terminal

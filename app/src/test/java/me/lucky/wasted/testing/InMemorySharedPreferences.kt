@@ -4,27 +4,55 @@ import android.content.SharedPreferences
 
 class InMemorySharedPreferences : SharedPreferences {
     var commitResult = true
+    var commitThrows: Throwable? = null
+    var dropWrites = false
+    var readThrows: Throwable? = null
     private val values = mutableMapOf<String, Any?>()
     private val listeners = mutableSetOf<SharedPreferences.OnSharedPreferenceChangeListener>()
 
-    override fun getAll(): MutableMap<String, *> = values.toMutableMap()
+    fun seed(key: String, value: Any?) {
+        if (value == null) values.remove(key) else values[key] = value
+    }
 
-    override fun getString(key: String?, defValue: String?): String? =
-        values[key] as? String ?: defValue
+    override fun getAll(): MutableMap<String, *> {
+        readThrows?.let { throw it }
+        return values.toMutableMap()
+    }
 
-    override fun getStringSet(key: String?, defValues: MutableSet<String>?): MutableSet<String>? =
-        (values[key] as? Set<*>)?.filterIsInstance<String>()?.toMutableSet() ?: defValues
+    override fun getString(key: String?, defValue: String?): String? {
+        readThrows?.let { throw it }
+        return values[key] as? String ?: defValue
+    }
 
-    override fun getInt(key: String?, defValue: Int): Int = values[key] as? Int ?: defValue
+    override fun getStringSet(key: String?, defValues: MutableSet<String>?): MutableSet<String>? {
+        readThrows?.let { throw it }
+        return (values[key] as? Set<*>)?.filterIsInstance<String>()?.toMutableSet() ?: defValues
+    }
 
-    override fun getLong(key: String?, defValue: Long): Long = values[key] as? Long ?: defValue
+    override fun getInt(key: String?, defValue: Int): Int {
+        readThrows?.let { throw it }
+        return values[key] as? Int ?: defValue
+    }
 
-    override fun getFloat(key: String?, defValue: Float): Float = values[key] as? Float ?: defValue
+    override fun getLong(key: String?, defValue: Long): Long {
+        readThrows?.let { throw it }
+        return values[key] as? Long ?: defValue
+    }
 
-    override fun getBoolean(key: String?, defValue: Boolean): Boolean =
-        values[key] as? Boolean ?: defValue
+    override fun getFloat(key: String?, defValue: Float): Float {
+        readThrows?.let { throw it }
+        return values[key] as? Float ?: defValue
+    }
 
-    override fun contains(key: String?): Boolean = values.containsKey(key)
+    override fun getBoolean(key: String?, defValue: Boolean): Boolean {
+        readThrows?.let { throw it }
+        return values[key] as? Boolean ?: defValue
+    }
+
+    override fun contains(key: String?): Boolean {
+        readThrows?.let { throw it }
+        return values.containsKey(key)
+    }
 
     override fun edit(): SharedPreferences.Editor = Editor()
 
@@ -70,7 +98,9 @@ class InMemorySharedPreferences : SharedPreferences {
         }
 
         override fun commit(): Boolean {
+            commitThrows?.let { throw it }
             if (!commitResult) return false
+            if (dropWrites) return true
             if (clearRequested) values.clear()
             removals.forEach { values.remove(it) }
             pending.forEach { (key, value) ->
