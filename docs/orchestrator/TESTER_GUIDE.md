@@ -57,7 +57,9 @@ Run only checks that cannot destroy user data. Helpful coverage:
 - **Direct boot/locked state:** configure a trigger, reboot the phone, and exercise a trigger before
   first unlock (where the trigger is available). Confirm it is blocked by Debug Mode and that no
   destructive work occurs; record whether the trigger was delivered before/after unlock. This is
-  the most important safe check for the D10/D11 direct-boot behavior.
+  the most important safe check for the D10/D11 direct-boot behavior. Also verify that a direct-boot
+  Debug Mode safety state cannot be lost at unlock (F17 startup reconciliation) and that an
+  unreadable/corrupt app preference store stays fail-closed ON rather than enabling wipes.
 - **UI/status/readiness:** protection card, tier/support text, Quick Settings tile availability,
   root/Shizuku/Dhizuku status displays without prompting; Debug Mode ON/OFF confirmation dialog can
   be opened and cancelled without toggling OFF.
@@ -135,9 +137,10 @@ instead of a public issue with exploit steps.
 ## Stable promotion
 
 **Pre-stable gate (2026-12-29, updated after review-2):** the second independent delta review
-returned **NO-GO** for freezing v4.0.1; fix batches F17–F19 and the F20 verification gate are
-pending. The `v4.0.0` pre-release is **OUTDATED** — do not use its APKs for testing. Wait for the
-refreshed `v4.0.1` pre-release after F20, then use it for the staged tester program.
+returned **NO-GO** for freezing v4.0.1; F17 (Debug Mode startup reconciliation and unlocked storage
+robustness) is complete and F18-F19 plus the F20 verification gate are pending. The `v4.0.0`
+pre-release is **OUTDATED** - do not use its APKs for testing. Wait for the refreshed `v4.0.1`
+pre-release after F20, then use it for the staged tester program.
 
 The call for testers is active; stable promotion is not automatic. The owner decides when tester
 coverage/sign-off is sufficient, or explicitly records risk acceptance. Until then the release
