@@ -145,4 +145,7 @@ No finding was discarded as a false positive. The following scope corrections we
   detection via the separate marker store; `Preferences` and `RemoteBootPolicy` share the aligned
   resolver.
 - **Gates:** local `testDebugUnitTest` 321/321, `assembleDebug`, unsigned `assembleRelease`, web
-  tests 94/94; generated assets restored after inspection; CI evidence recorded in `ROADMAP.md`.
+  tests 94/94; generated assets restored after inspection. Commit `8adf437`;
+  [Android CI run 52460389338](https://github.com/lateo-im/WastedFork/actions/runs/52460389338) and
+  [wrapper validation run 52460389461](https://github.com/lateo-im/WastedFork/actions/runs/52460389461)
+  succeeded.

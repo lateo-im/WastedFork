@@ -20,7 +20,8 @@ pre-release until the remaining review fix batches and tester coverage close.
   wrong-type, or decode/read-failed stores fail closed (ON) in every build type. Explicit stored
   values win; fresh release installs remain OFF; `Preferences` and `RemoteBootPolicy` are aligned.
 - **Verification:** 321 non-destructive JVM unit tests, 94 web tests, `assembleDebug`, and unsigned
-  `assembleRelease` passed locally; CI run evidence is recorded in `ROADMAP.md`/`REVIEWS.md`.
+  `assembleRelease` passed locally; commit `8adf437` passed Android CI (run `52460389338`) and
+  Gradle wrapper validation (run `52460389461`); evidence is recorded in `ROADMAP.md`/`REVIEWS.md`.
 
 ## Unreleased — post-review documentation (December 29, 2026)
 

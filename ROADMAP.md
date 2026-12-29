@@ -415,6 +415,7 @@ was static and non-destructive; no source changes were made during triage. Owner
 as pre-release until the pre-stable gate closes.** Suggested order: F1–F3 (gate/storage), F4–F6
 (remote), F7–F8 (runtime/bridges), F9–F12, F13–F15, then F16 verification/tester closure. Recommended
 pre-stable gate: F1–F4, F6–F11, F12–F16 (F5 documentation limitation completed 2026-12-29).
+F1–F3 (gate/storage) are complete (2026-12-29, commit `8adf437`, CI green).
 
 ### F1 — Direct-boot configuration freshness and threat-model documentation (CRIT-01, LOW-01; D10/D11)
 
@@ -434,7 +435,10 @@ pre-stable gate: F1–F4, F6–F11, F12–F16 (F5 documentation limitation compl
   `RemoteBootPolicy` (no Tink in pre-unlock path); UI `copyTo`/mirror listeners removed;
   `PreferenceMirrorFreshnessTest` covers Preferences/LocalSettingsApplier/P2P snapshot/boot
   policy/remote writer locked reads and zero-call `DebugBlocked`; 321 JVM tests, `assembleDebug`,
-  unsigned `assembleRelease`, 94 web tests passed locally; CI evidence recorded below.
+  unsigned `assembleRelease`, 94 web tests passed locally. Commit `8adf437`;
+  [Android CI run 52460389338](https://github.com/lateo-im/WastedFork/actions/runs/52460389338) and
+  [wrapper validation run 52460389461](https://github.com/lateo-im/WastedFork/actions/runs/52460389461)
+  succeeded.
 - Future branch candidate (not a gate): protected authoritative DPS store only after tester
   validation on varied Android versions/OEMs.
 
@@ -452,7 +456,7 @@ pre-stable gate: F1–F4, F6–F11, F12–F16 (F5 documentation limitation compl
   `Preferences`/`RemoteBootPolicy`; `RemoteDebugModeWriter` propagates failure; processor checks
   read-back and fails with `debug_mode_write_failed` + failed state/event; tests in
   `RemoteBootPolicyTest`, `RemoteCommandProcessorTest`, `DebugModeStateModelTest`; local gates
-  passed (321 JVM tests, builds, 94 web tests).
+  and CI runs `52460389338`/`52460389461` passed (321 JVM tests, builds, 94 web tests).
 
 ### F3 — Debug Mode fail-closed state model (MED-04; D11)
 
@@ -467,7 +471,8 @@ pre-stable gate: F1–F4, F6–F11, F12–F16 (F5 documentation limitation compl
   store detects cleared main store; `DebugModePolicy` shared reader/resolver aligned in
   `Preferences` and `RemoteBootPolicy`; `DebugModeStateModelTest`/`RemoteBootPolicyTest` cover
   wrong type/marker/version, initialized-empty, cleared main store, decode/read exception, absent
-  store, fresh install defaults, corrupt fallback, legacy explicit migration; local gates passed.
+  store, fresh install defaults, corrupt fallback, legacy explicit migration; local gates and CI
+  runs `52460389338`/`52460389461` passed.
 
 ### F4 — Remote `force_reset` non-blocking notifications (HIGH-01, review §5 item 4)
 
