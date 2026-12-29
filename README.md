@@ -10,7 +10,7 @@ WastedFork is a fork of [Wasted (Modded)](https://github.com/anonfaded/Wasted) v
 
 **Lineage:** `x13a/Wasted` → `anonfaded/Wasted` (`mod`, v3.0.0, commit `6a9df0c`) → `lateo-im/WastedFork` (`mod`, v4.0.0).
 
-> **Release 4.0.0 (app-only, pre-release):** the [`v4.0.0` GitHub Release](https://github.com/lateo-im/WastedFork/releases/tag/v4.0.0) includes the **signed release APK** (armed: Debug Mode **OFF** by default — it can really wipe), the **debug APK** (Debug Mode **ON** by default — wipe paths blocked for tester trigger/UI checks), and their SHA-256 checksums. See [`CHANGELOG.md`](CHANGELOG.md) and [`docs/orchestrator/RELEASE.md`](docs/orchestrator/RELEASE.md). Database schema/SQL is unchanged from upstream (SQL release 3.0.0, schema 1); no database update or dashboard redeploy is required. Post-review automated fix batches F1–F16 are complete in the JVM/build/web and CI gates; the release remains a pre-release pending project-owner promotion approval and tester coverage/sign-off (D9/D14/OPEN-2).
+> **Release 4.0.0 pre-release — OUTDATED, do not use for testing or installation.** The published [`v4.0.0`](https://github.com/lateo-im/WastedFork/releases/tag/v4.0.0) APKs predate the post-review hardening batches F1–F16. A second independent review of the newer `mod` code returned **NO-GO** for freezing v4.0.1: fix batches F17–F19 and the F20 verification gate are in progress (see [`ROADMAP.md`](ROADMAP.md) and [`docs/orchestrator/REVIEWS.md`](docs/orchestrator/REVIEWS.md)). A refreshed **v4.0.1** pre-release with signed release + debug APKs will be published after those fixes and verification. Database schema/SQL remains unchanged (SQL release 3.0.0, schema 1); no database update or dashboard redeploy is required.
 
 ## Why this fork exists
 
@@ -67,7 +67,7 @@ you do not want Wasted to perform those actions.
 ### Upgrade notes at a glance
 
 - **Release builds start with Debug Mode OFF** (armed); debug builds start with it ON (blocked). Check the Debug Mode switch after updating if you want wipes blocked.
-- **Which APK for testers:** `Wasted-v4.0.0.apk` is the release build and can really wipe; `Wasted-v4.0.0-debug.apk` starts with Debug Mode **ON**, so wipe paths are blocked for trigger, UI, provisioning, P2P, and remote testing. Debug Mode is a runtime switch: keep it ON if you do not want real wipes.
+- **Tester builds:** the published `v4.0.0` APKs are **OUTDATED — do not use them for testing**. Wait for the refreshed `v4.0.1` pre-release after F17–F20: its signed release APK is armed (Debug Mode **OFF** by default and can really wipe), while the debug APK starts with Debug Mode **ON** so wipe paths are blocked for trigger/UI/provisioning/P2P/remote testing. Debug Mode is a runtime switch: keep it ON if you do not want real wipes.
 - **P2P reset no longer waits for local confirmation** from a paired and authenticated peer.
 - **Remote Force Reset runs from the local journal** without waiting for server transitions; transitions are queued in a bounded best-effort outbox after the local terminal state and drained separately. Outbox retries only re-deliver server transition notifications and never retry the local wipe. In normal mode it is exactly-once; in direct boot the in-memory journal accepts rare repeated `force_reset` execution until the server marks it terminal/expired (D13).
 - **The same signing key is required** to update over an existing install; unsigned release artifacts are never for distribution.

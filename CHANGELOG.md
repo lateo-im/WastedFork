@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased — second review fixes pending (December 29, 2026)
+
+No app version, package, dependency, build-stack, or release artifact change yet. The second
+independent delta review of `v4.0.0..204d345` (`evidence/review-2.md`, local) returned **NO-GO** for
+freezing v4.0.1: two High blockers (NEW-01 startup Debug Mode reconciliation, NEW-02 local trigger
+process anchoring) and regressions NEW-03–NEW-08 require fix batches **F17–F19** and the **F20**
+verification gate. The published `v4.0.0` pre-release is marked **OUTDATED** (its binaries predate
+F1–F16) and must not be used for testing; a refreshed `v4.0.1` pre-release will follow after F20.
+Details: [`docs/orchestrator/REVIEWS.md`](docs/orchestrator/REVIEWS.md) and `ROADMAP.md`.
+
 ## Unreleased — post-review closure F16 (December 29, 2026)
 
 No app version, package, dependency, build-stack, or release artifact change; `v4.0.0` remains a

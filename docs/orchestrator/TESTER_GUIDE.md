@@ -7,6 +7,11 @@ on sacrificial hardware**. It complements the non-destructive JVM/CI gates in
 
 Use [`TESTER_REPORT_TEMPLATE.md`](TESTER_REPORT_TEMPLATE.md) for every report.
 
+> **v4.0.0 is OUTDATED (2026-12-29): do not use its APKs for testing.** Those binaries predate the
+> F1–F16 fixes, and the second independent review (review-2) returned NO-GO for freezing v4.0.1.
+> Wait for the refreshed `v4.0.1` pre-release after fix batches F17–F19 and the F20 verification
+> gate; the tester instructions below apply to that refreshed build.
+
 ## Safety rules (mandatory)
 
 1. Never disable Debug Mode on a primary/everyday device. Never use the release APK for
@@ -129,8 +134,10 @@ instead of a public issue with exploit steps.
 
 ## Stable promotion
 
-**Pre-stable gate (2026-12-29):** automated review fix batches F1–F16 are complete; project-owner
-approval and tester coverage/sign-off are pending.
+**Pre-stable gate (2026-12-29, updated after review-2):** the second independent delta review
+returned **NO-GO** for freezing v4.0.1; fix batches F17–F19 and the F20 verification gate are
+pending. The `v4.0.0` pre-release is **OUTDATED** — do not use its APKs for testing. Wait for the
+refreshed `v4.0.1` pre-release after F20, then use it for the staged tester program.
 
 The call for testers is active; stable promotion is not automatic. The owner decides when tester
 coverage/sign-off is sufficient, or explicitly records risk acceptance. Until then the release

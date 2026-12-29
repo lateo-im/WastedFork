@@ -4,10 +4,12 @@ Public-safe tracking register for code review findings. It records confirmed tri
 severity, area, owner dispositions, and the fix batch owned by [`ROADMAP.md`](../../ROADMAP.md).
 Owner decisions are canonical in [`DECISIONS.md`](DECISIONS.md) (D10–D14, 2026-12-29).
 
-**Pre-stable gate (2026-12-29):** automated post-review batches F1–F16 are complete and verified
-(local gates + CI green); `v4.0.0` remains a pre-release pending project-owner promotion approval
-and tester coverage/sign-off (D9/D14/OPEN-2). F16 does not promote the release or change
-tags/assets.
+**Pre-stable gate (2026-12-29, updated after review-2):** **NO-GO for freezing v4.0.1.** Batches
+F1–F16 from review-1 are complete and verified, but the second independent delta review
+(`evidence/review-2.md`, local and gitignored) found two High blockers (NEW-01, NEW-02) and other
+regressions in the F1–F16 delta. The GitHub `v4.0.0` pre-release is marked **OUTDATED**; fix batches
+F17–F19 and the F20 verification gate must close before a refreshed `v4.0.1` pre-release. Stable
+promotion remains gated by project-owner approval and tester coverage/sign-off (D9/D14/OPEN-2).
 
 ## Scope and method
 
@@ -41,6 +43,31 @@ tags/assets.
 | Pre-stable gate | Automated batches complete; project-owner approval and tester coverage/sign-off pending (D9/D14/OPEN-2) |
 | Rejected as false positive | 0 |
 | Unresolved security-sensitive findings with details withheld | 0 |
+
+## Second independent review (review-2, 2026-12-29)
+
+- **Evidence:** `evidence/review-2.md` (gitignored, local only); reviewed delta `v4.0.0`
+  (`61c8f51`) → `mod` (`204d345`); static, read-only, no source changes and no device/ADB/build
+  execution.
+- **Verdict:** **NO-GO** to freeze `204d345` for v4.0.1. F1–F16 closures are substantially verified;
+  two High blockers and related regressions remain in the delta.
+- **Public-safe policy:** no exploit/reproduction details for unresolved security-sensitive findings
+  are recorded here; full details are in the local evidence report and will be added to batch work.
+
+| ID | Severity | Area | Status | Public-safe summary | Batch |
+| --- | --- | --- | --- | --- | --- |
+| NEW-01 | High | Debug Mode / direct boot / startup reconciliation | Open; blocker | Startup/unlock reconciliation between credential-protected and device-protected state can lose a direct-boot Debug Mode update or undo fail-closed corrupt-store handling. Details withheld until fixed. | F17 |
+| NEW-02 | High | Local triggers / async lifecycle | Open; blocker | Asynchronous local-trigger wipe lacks a process lifecycle anchor: broadcast completion is held for the whole sequence and Activity triggers can leave work on an unanchored daemon thread. Details withheld until fixed. | F18 |
+| NEW-03 | Medium | P2P local reset / UI thread | Open | Explicit local reset from the P2P screen runs synchronously on the main thread. | F18 |
+| NEW-04 | Medium | Local trigger dispatcher / single-flight | Open | Single-thread background dispatcher queues duplicate triggers so the second can bypass single-flight after the first finishes. | F18 |
+| NEW-05 | Low | Remote outbox ordering | Open | Outbox transition chain is not stopped for a command after Drop or exhausted attempts, allowing later notifications out of order (server notification only; never retries the wipe). | F19 |
+| NEW-06 | Low | Outcome honesty after timeout | Open | TIMED_OUT followed by Debug Mode ON can still produce wording claiming no destructive work was executed; P2P ACK mapping ignores timeout attempts. | F19 |
+| NEW-07 | Low | Unlocked storage read robustness | Open | Unlocked trigger/startup reads can still throw if the credential-protected store is unreadable instead of falling back or failing closed in a controlled result. | F17 |
+| NEW-08 | Info/Low | Storage performance, Tile lifecycle, tests | Open | Residual test/UI notes: mirror-only rollback test, storage commit jank/failure visibility, tile refresh cancellation, and related gaps. | F17, F19 |
+
+**Review-2 fix gate:** F17–F19 must be completed and verified, then the F20 focused verification
+review must confirm NEW-01–NEW-08 closed (or explicitly accepted by the owner) before version bump,
+signing, and the refreshed `v4.0.1` pre-release. Tester/device gates remain per `TESTER_GUIDE.md`.
 
 ## Findings
 

@@ -38,7 +38,9 @@ needed to continue the work without prior chat context is in this repository.
   pre-release** (`versionCode 45`, tag `v4.0.0`, app-only: SQL/schema unchanged at 3.0.0/schema 1);
   signed APK, checksums, and verification evidence are in [`RELEASE.md`](RELEASE.md). Post-review
   triage and owner decisions D10–D14 are recorded in [`REVIEWS.md`](REVIEWS.md) and
-  [`DECISIONS.md`](DECISIONS.md); post-review fix batches F1–F16 are tracked in `ROADMAP.md`
-  (automated batches F1–F16 complete 2026-12-29). Stable promotion remains gated by project-owner
-  approval and owner-approved tester coverage/sign-off (D9/D14/OPEN-2); see
-  [`TESTER_GUIDE.md`](TESTER_GUIDE.md). `v4.0.0` remains a pre-release.
+  [`DECISIONS.md`](DECISIONS.md); post-review fix batches F1–F16 are complete (2026-12-29), but
+  the second independent delta review (review-2) returned **NO-GO** for freezing v4.0.1: fix
+  batches F17–F19 and the F20 verification gate remain pending. The `v4.0.0` pre-release is marked
+  **OUTDATED** on GitHub and its APKs predate F1–F16; do not use them for testing. A refreshed
+  `v4.0.1` pre-release will follow only after F20. Stable promotion remains gated by project-owner
+  approval and tester coverage/sign-off (D9/D14/OPEN-2); see [`TESTER_GUIDE.md`](TESTER_GUIDE.md).

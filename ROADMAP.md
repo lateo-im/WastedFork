@@ -27,6 +27,14 @@ approval and tester coverage/sign-off (D9/D14/OPEN-2).
 (local gates + CI green); project owner/tester sign-off is pending. `v4.0.0` stays a pre-release
 and no tag, release, or release asset was changed by F16.
 
+**Second review (review-2, 2026-12-29):** independent delta review of `v4.0.0` → `204d345`
+(`evidence/review-2.md`, local gitignored) returned **NO-GO** for freezing v4.0.1: two High blockers
+(NEW-01 startup Debug Mode reconciliation, NEW-02 local trigger process anchoring) plus
+NEW-03–NEW-08 regressions. The GitHub `v4.0.0` pre-release is marked **OUTDATED** (its binaries
+predate F1–F16). Fix batches **F17–F19** and the **F20 verification gate** must close before bumping
+to v4.0.1, signing, and publishing a refreshed pre-release. Stable promotion still requires
+project-owner approval and tester coverage/sign-off (D9/D14/OPEN-2).
+
 ## Operating rules
 
 - Execute milestones in order: **A → B → C → D**. Do not start a later milestone while an earlier
@@ -781,6 +789,70 @@ change release assets.
   [Android CI run 52479500994](https://github.com/lateo-im/WastedFork/actions/runs/52479500994) and
   [wrapper validation run 52479500990](https://github.com/lateo-im/WastedFork/actions/runs/52479500990)
   succeeded.
+
+## Second review (review-2) fix batches (2026-12-29)
+
+Source: `evidence/review-2.md` (local gitignored full report) and public-safe register in
+[`docs/orchestrator/REVIEWS.md`](docs/orchestrator/REVIEWS.md). Verdict: **NO-GO** for freezing
+`204d345` / v4.0.1. `v4.0.0` is marked **OUTDATED**. Execute F17–F19 in order; then run the F20
+verification gate before any version bump, signing, or refreshed pre-release. Do not promote to
+stable; tester coverage/sign-off remains required (D9/D14/OPEN-2).
+
+### F17 — Debug Mode startup reconciliation and unlocked storage robustness (NEW-01, NEW-07, NEW-08 storage/tests)
+
+- [ ] Fix startup/unlock reconciliation between credential-protected state and the DPS mirror:
+      direct-boot `debug_mode_on`/`debug_mode_off` must survive unlock; conflicting valid values
+      follow one explicit authority/order; corrupt, initialized-empty, wrong-type, or unreadable
+      credential state must never be overwritten to `false` by a valid mirror value. Keep Debug Mode
+      fail-closed and propagate failed reconciliation outcomes to callers/UI/logs.
+- [ ] Harden unlocked trigger/startup reads when the credential-protected store throws: use the
+      fresh DPS mirror where safe or produce a controlled fail-closed/DebugBlocked outcome; never
+      leak an unhandled exception from `Utils.fire` or `Application.initializeAfterUnlock`.
+- [ ] Storage/test hardening from NEW-08: add mirror-only rollback tests; handle/verify mirror write
+      failures for non-Debug settings; reduce main-thread synchronous-commit jank where possible
+      without weakening DPS write-through freshness.
+- [ ] Tests: direct-boot `debug_mode_on` then unlock preserves ON; symmetric direct-boot
+      `debug_mode_off`; corrupt/initialized-empty/wrong-type CE plus valid DPS `false` stays
+      fail-closed ON (or explicit failure, never `false`); credential-store `readThrows`;
+      mirror-only rollback; startup ordering sequence.
+
+### F18 — Local trigger process anchoring, dispatcher single-flight, P2P local reset off-main (NEW-02, NEW-03, NEW-04)
+
+- [ ] Anchor the local-trigger destructive sequence to a foreground/process-important component
+      (e.g. dedicated foreground service/action) instead of unanchored daemon threads; complete
+      broadcast/USB `goAsync()` after handoff rather than after the whole multi-minute budget;
+      Activity triggers start the anchor and finish; preserve gates, lock isolation, recast, and no
+      P2P/remote object construction. Update tester gate for real lifecycle/ANR checks.
+- [ ] Enforce single-flight/coalescing at trigger dispatch so a second local trigger arriving while
+      one is active is rejected/coalesced and completes promptly, instead of queueing a second wipe
+      after the first finishes. Update README/ARCHITECTURE/TESTER_GUIDE and add queued-duplicate
+      tests.
+- [ ] Move explicit P2P local reset (`P2PNetworkFragment`/`RemoteControlManager`) off the main
+      thread with lifecycle-safe callback/result handling; keep the UI confirmation and message
+      behavior; add threading/seam tests.
+
+### F19 — Timeout outcome honesty, outbox chain blocking, remaining UI/test closure (NEW-05, NEW-06, NEW-08 remaining)
+
+- [ ] Treat `TIMED_OUT` attempts as possibly destructive for outcome wording: `TIMED_OUT` followed
+      by Debug Mode ON must not report "no destructive work"; return an honest partial/neutral
+      outcome and pass report/attempt details into P2P ACK mapping. Add root/ACK/remote tests.
+- [ ] Stop the outbox transition chain for a command after `Drop` or exhausted attempts; do not send
+      later transitions out of order; add tests for fatal first transition and max-attempt
+      exhaustion.
+- [ ] Complete remaining NEW-08 items: cancel tile status refresh in `onStopListening`/lifecycle,
+      close leftover test gaps, update public-safe `REVIEWS.md`/`ROADMAP.md` evidence and any
+      affected docs/CHANGELOG.
+
+### F20 — Review-2 verification gate and v4.0.1 readiness (NEW-01–NEW-08)
+
+- [ ] Run an independent focused verification review of F17–F19 against `evidence/review-2.md`;
+      triage any residual/new finding; all blockers and regressions closed or explicitly accepted by
+      the owner and recorded in REVIEWS/DECISIONS.
+- [ ] Confirm full gates green (web, JVM, debug APK, unsigned release APK, CI + wrapper validation)
+      and update REVIEWS/ROADMAP before version bump. Only after F20 prepare `v4.0.1` (versionCode 46),
+      update CHANGELOG/README/RELEASE, sign with the local keystore, verify, tag, and publish a new
+      pre-release; mark `v4.0.0` outdated/historical. Do not promote stable without owner approval
+      and tester coverage/sign-off.
 
 ## Future enhancements (not pre-stable gates)
 
