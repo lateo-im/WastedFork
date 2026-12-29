@@ -214,6 +214,10 @@ class WipeStatusRefreshTest {
         assertTrue(tileService.contains("WipeStatusRefresh"))
         assertTrue(tileService.contains("getWipeStatusSnapshot()"))
         assertTrue(tileService.contains("WipeStatusPresentation.tileAvailable"))
+        assertTrue(tileService.contains("override fun onStopListening()"))
+        assertTrue(tileService.contains("statusCoordinator.stop()"))
+        assertTrue(tileService.contains("statusCoordinator.destroy()"))
+        assertTrue(tileService.contains("val tile = qsTile ?: return"))
         assertTrue(tileService.contains("tileScope.cancel()"))
         assertFalse(tileService.contains("getResetSupport()"))
 

@@ -467,8 +467,17 @@ class P2PController private constructor(context: Context) {
             val status = payload["status"] as? String ?: return
             val deviceName = payload["deviceName"] as? String ?: "Remote device"
             val reason = payload["reason"] as? String
-            P2PResetCommandHandler.resetAckMessage(status, deviceName, reason)
-                ?.let { _uiMessages.emit(it) }
+            val attempts = (payload["attempts"] as? List<*>)
+                ?.mapNotNull { it as? String }
+                .orEmpty()
+            val possiblyDestructive = payload["possiblyDestructiveAttempt"] as? Boolean ?: false
+            P2PResetCommandHandler.resetAckMessage(
+                status,
+                deviceName,
+                reason,
+                attempts,
+                possiblyDestructive,
+            )?.let { _uiMessages.emit(it) }
         } catch (e: Exception) {
             Log.e(TAG, "P2P state update failed: ${e.javaClass.simpleName}")
         }

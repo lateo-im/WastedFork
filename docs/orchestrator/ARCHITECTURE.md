@@ -71,7 +71,10 @@ Owner decisions D10–D15 in [`DECISIONS.md`](DECISIONS.md) define the current p
   `WipeOrchestrator` enforces a per-backend timeout/watchdog and an overall best-effort budget,
   continues after a hung backend, reports timed-out attempts honestly as `TIMED_OUT` (never
   accepted/confirmed), and keeps the process-wide in-flight registry so a still-running timed-out
-  worker is not duplicated by an overlapping attempt of the same backend (D14).
+  worker is not duplicated by an overlapping attempt of the same backend (D14). Timed-out attempts
+  are treated as possibly destructive (F19): a mid-sequence Debug Mode transition after a timeout
+  returns an honest `Partial` with report/blocked IDs instead of claiming "not executed", and P2P
+  ACK/remote outcomes propagate the attempt details.
 
 ## 1. Component map
 
@@ -172,14 +175,18 @@ sealed class ResetResult {
 - `Initiated` is returned **only** when a `FULL_RESET` backend returned `ACCEPTED`.
 - `BestEffort` is returned when no full reset was accepted and all best-effort backends ran, with
   at least one returning `COMPLETED`.
-- `Partial` is returned when at least one best-effort backend already returned `COMPLETED` and
-  Debug Mode then turned ON mid-sequence and blocked the remaining backends. It preserves the
-  completed attempts and per-backend report, lists `blockedBackendIds`, names the blocked remainder
-  in `message`, and must never be mapped to "not executed"/`debug_blocked` in P2P ACK, remote state,
-  or notifications.
+- `Partial` is returned when at least one backend already returned `COMPLETED` (best-effort work)
+  or `TIMED_OUT` (possibly destructive work), and Debug Mode then turned ON mid-sequence and
+  blocked the remaining backends. It preserves the earlier attempts and per-backend report, lists
+  `blockedBackendIds` (remaining full-reset + best-effort backends if the boundary is in the
+  full-reset phase, remaining best-effort backends otherwise), names the blocked remainder in
+  `message`, and must never be mapped to "not executed"/`debug_blocked` in P2P ACK, remote state,
+  or notifications. Timeout-only partial outcomes use neutral wording stating that timed-out
+  attempts may have performed destructive work and the factory reset was not confirmed.
 - `DebugBlocked` is returned when Debug Mode is ON/unreadable at entry or before any backend (or
-  after only non-completed attempts); it contains zero destructive calls for the blocked boundary
-  (and any earlier attempts in `report`).
+  after only `FAILED`/`NOT_APPLICABLE` attempts, i.e. no completed or timed-out possibly destructive
+  attempt); it contains zero destructive calls for the blocked boundary (and any earlier attempts in
+  `report`).
 - `Failed` covers no full reset accepted and no best-effort completed, and concurrent duplicate
   `ResetExecutor.execute()` rejection ("A device reset is already in progress"); duplicate local
   triggers are queued/run sequentially instead of being rejected (D15).
@@ -202,14 +209,17 @@ execute():
     if (readDebugModeFailClosed()) return DebugBlocked(empty report)
     attempts = []
     for backend in backends.filter { capability == FULL_RESET }:
-      if (readDebugModeFailClosed()) return DebugBlocked(attempts)
+      if (readDebugModeFailClosed()):
+        if any attempt in attempts is COMPLETED or TIMED_OUT:
+          return Partial(attempts, remaining full-reset + all best-effort)  // F19
+        else return DebugBlocked(attempts)
       result = try backend.attempt() catch Throwable -> FAILED result
       attempts += result
       if result.outcome == ACCEPTED: return Initiated(attempts)
     for backend in backends.filter { capability == BEST_EFFORT }:
       if (readDebugModeFailClosed()):
-        if any best-effort result == COMPLETED:
-          return Partial(attempts, blocked remainder)   // F9 partial outcome honesty
+        if any attempt in attempts is COMPLETED or TIMED_OUT:
+          return Partial(attempts, blocked remainder)   // F9/F19 partial outcome honesty
         else return DebugBlocked(attempts)
       result = try backend.attempt() catch Throwable -> FAILED result
       attempts += result
@@ -257,9 +267,12 @@ Additional requirements:
   later may still reset the device but is never reported accepted/confirmed after its timeout.
   Timed-out workers stay in `WipeAttemptRegistry` until they finish so a later trigger skips a
   duplicate overlapping attempt of the same backend while continuing other backends.
-  Mid-sequence Debug Mode blocking after a completed best-effort attempt returns
-  `ResetResult.Partial` with the completed report and blocked remainder (F9); the Debug Mode gate
-  still guarantees zero destructive calls for every blocked boundary.
+  Mid-sequence Debug Mode blocking after a completed best-effort attempt or a timed-out
+  (possibly destructive) attempt returns `ResetResult.Partial` with the report and blocked
+  remainder (F9/F19); timeout-only partial wording never claims "not executed"/"no destructive
+  work". Best-effort outcomes that include a timed-out full reset report the factory reset as
+  unconfirmed, and failure messages prefer timeout details. The Debug Mode gate still guarantees
+  zero destructive calls for every blocked boundary.
 
 ### 2.3 Backend catalog and order
 
@@ -305,8 +318,11 @@ builders in `DeviceAdminManager` (or a shared flags helper) so behavior is not l
   it. Home (`MainFragment`) and the Quick Settings tile (`TileService`) load the same snapshot off
   the main thread via `WipeStatusRefresh` (IO dispatcher, lifecycle/service-scope cancellation)
   and apply the shared `WipeStatusPresentation` rules; pending refreshes are cancelled in
-  `onDestroyView`/`onDestroy`. A UI/tile refresh must not perform duplicate support/tier readiness
-  queries or call readiness on the main thread.
+  `onDestroyView`/`onDestroy`. The tile lifecycle is additionally gated by
+  `TileStatusRefreshCoordinator` (F19), which cancels the in-flight refresh on
+  `onStopListening`/`onDestroy`, suppresses stale results, and exposes `canApply()`; tile updates
+  null-check `qsTile`. A UI/tile refresh must not perform duplicate support/tier readiness queries
+  or call readiness on the main thread.
 
 ### 2.5 Test seams
 
@@ -473,8 +489,10 @@ All local triggers converge on `Utils.fire(trigger, safe)`:
   available for pure tests.
 - `TileService`: tile availability reflects `prefs.isEnabled` and available wipe capability (any
   backend ready), not only `admin.isActive()`. The availability snapshot is loaded off the main
-  thread through the shared `WipeStatusRefresh`/`WipeStatusProvider` path and its service scope is
-  cancelled in `onDestroy` (F15); keep the existing tile delay/non-wipe behavior.
+  thread through the shared `WipeStatusRefresh`/`WipeStatusProvider` path; its lifecycle is driven
+  by `TileStatusRefreshCoordinator` so `onStopListening` and `onDestroy` cancel the refresh and
+  suppress late results, `applyAvailability` requires an active listening lifecycle, and `update`
+  null-checks `qsTile` (F15/F19). Keep the existing tile delay/non-wipe behavior.
 
 ### 5.2 P2P reset command
 
@@ -496,9 +514,15 @@ All local triggers converge on `Utils.fire(trigger, safe)`:
 - `executeLocalReset()` maps all `ResetResult` variants (`Initiated`, `BestEffort`, `Partial`,
   `DebugBlocked`, `Failed`, `NotSupported`); `Initiated`/`BestEffort`/`Partial` count as executed
   for status/ACK, with `Partial` sending a `partial` ACK (never `debug_blocked`/not executed) and
-  including the blocked-remainder reason. The ACK receiver maps every status (`confirmed`,
-  `best_effort`, `partial`, `debug_blocked`, `declined`, `failed`) to visible UI feedback,
-  including `debug_blocked` (LOW-05).
+  including the blocked-remainder reason. `ExecutionResult` carries the `WipeReport`,
+  attempted-backend/outcome summaries, and a possibly-destructive flag; `RemoteControlManager`
+  includes those fields in `RESET_ACK` and `P2PController` forwards them to `resetAckMessage`
+  (F19), so a `debug_blocked` ACK with earlier timed-out/possibly destructive attempts never claims
+  "no destructive work was executed"/"not executed". A defensive `DebugBlocked` result whose report
+  contains a timed-out/completed attempt maps to an honest `partial` ACK instead of
+  `debug_blocked`. The ACK receiver maps every status (`confirmed`, `best_effort`, `partial`,
+  `debug_blocked`, `declined`, `failed`) to visible UI feedback, including `debug_blocked`
+  (LOW-05).
 - Send `RESET_ACK` after the local attempt as best-effort; a failed/slow/absent ACK must not change
   the local result or delay the next trigger. Extract a pure/testable handler seam (e.g.
   `P2PResetCommandHandler`) taking execute + ack callbacks so JVM tests can assert single execution
@@ -541,13 +565,18 @@ Target `RemoteCommandProcessor.executeForceReset` behavior:
    where compatible (`reset_initiated` when full reset was accepted; a non-retryable terminal state
    for best-effort-only/failed/debug-blocked; `Partial` maps to terminal `failed` with result code
    `best_effort_partial` and an honest partial notification, never `debug_blocked`/not executed
-   after destructive work already completed). The row must never return to `queued`/`received`/
+   after destructive work already completed or a timeout may have performed destructive work; a
+   defensive `DebugBlocked` report containing a timed-out/completed attempt maps the same way
+   (F19). The row must never return to `queued`/`received`/
    `executing` for another destructive attempt. Force-reset server transitions are queued in the
    encrypted outbox via `queueTransition` only after the local terminal state is persisted and are
    drained separately by `drainOutbox` with bounded attempts and a per-call timeout. Outbox retries
    re-deliver server transition notifications only and never invoke `reset()` again or cause a
    destructive retry; queue timeout/error and later drain failures never block, retry, or alter
-   the local result. Local events are emitted from the persisted local state. Server transition
+   the local result. `drainOutbox` cancels and removes the rest of a command's transition chain on
+   fatal `Drop`, malformed entry, or exhausted `maxAttempts`, blocking later transitions so they
+   cannot be sent out of order (F19; query-only `deleteOutboxForCommand`, no schema change). Local
+   events are emitted from the persisted local state. Server transition
    failure must not mark the local command failed or pending.
 6. **No auto-resume.** On startup/processPending, any `force_reset` row left in `executing` was
    possibly already attempted: mark it terminal locally (`failed` / `interrupted_before_reset`) and
@@ -578,6 +607,8 @@ debug ON blocks with zero calls; interrupted `executing` is never executed; rede
 command is never executed; marker persistence failure prevents reset; `expireMissingPending` between
 row read and marker leaves the row expired with no reset; concurrent terminal update/redelivery and
 multi-engine runs execute once; reconcile waits on the shared journal lock; direct boot uses the
-correct debug gate; other command tests remain unchanged. `RemoteSyncCoordinator`/DAO tests cover
-bounded outbox retry/timeout, ordered chains, and deferred later transitions; no server
-schema/migration changes are required.
+correct debug gate; timeout partial results and timeout reports under Debug Mode map honestly to
+`failed`/`best_effort_partial` without "not executed"/"no destructive work" wording; other command
+tests remain unchanged. `RemoteSyncCoordinator`/DAO tests cover bounded outbox retry/timeout,
+ordered chains, deferred later transitions, and F19 chain cancellation/blocking after fatal `Drop`
+or exhausted `maxAttempts` (no out-of-order sends); no server schema/migration changes are required.

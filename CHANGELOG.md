@@ -5,10 +5,45 @@
 No app version, package, dependency, build-stack, or release artifact change yet. The second
 independent delta review of `v4.0.0..204d345` (`evidence/review-2.md`, local) returned **NO-GO** for
 freezing v4.0.1: two High blockers (NEW-01 startup Debug Mode reconciliation, NEW-02 local trigger
-process anchoring) and regressions NEW-03–NEW-08 require fix batches **F17–F19** and the **F20**
-verification gate. The published `v4.0.0` pre-release is marked **OUTDATED** (its binaries predate
+process anchoring) and regressions NEW-03–NEW-08 required fix batches **F17–F19** and the **F20**
+verification gate. F17–F19 (including F18-corr/D15) are complete; the **F20** verification gate
+remains pending. The published `v4.0.0` pre-release is marked **OUTDATED** (its binaries predate
 F1–F16) and must not be used for testing; a refreshed `v4.0.1` pre-release will follow after F20.
 Details: [`docs/orchestrator/REVIEWS.md`](docs/orchestrator/REVIEWS.md) and `ROADMAP.md`.
+
+## Unreleased — review-2 fix batch F19 (December 29, 2026)
+
+No app version, package, dependency, build-stack, or release artifact change; `v4.0.0` remains a
+pre-release marked **OUTDATED**. F19 addresses review-2 findings NEW-06 (timeout outcome honesty),
+NEW-05 (outbox chain blocking), and the remaining NEW-08 tile lifecycle/test closure. F20 remains
+pending.
+
+- **Timeout outcome honesty (NEW-06):** `WipeOrchestrator` now treats `TIMED_OUT` attempts as
+  possibly destructive at mid-sequence Debug Mode boundaries. `TIMED_OUT` followed by Debug Mode ON
+  returns `ResetResult.Partial` with the preserved report, coherent blocked backend IDs (remaining
+  full-reset + best-effort when blocked in the full-reset phase), and timeout-safe wording that
+  never claims "not executed"/"no destructive work". Best-effort results containing a timed-out
+  full reset report the factory reset as unconfirmed, and failure messages prefer timeout details.
+  `P2PResetCommandHandler.ExecutionResult` propagates the `WipeReport`, attempt summaries, and a
+  possibly-destructive flag; `RemoteControlManager` sends them in `RESET_ACK` and `P2PController`
+  passes them to `resetAckMessage`, which uses honest wording when attempts exist (and a defensive
+  `DebugBlocked` result with timed-out/completed attempts maps to an honest `partial` ACK). Remote
+  `force_reset` maps timeout `Partial` (and defensive timeout `DebugBlocked`) to terminal `failed`
+  with result code `best_effort_partial` and honest events.
+- **Outbox chain blocking (NEW-05):** `RemoteSyncCoordinator.drainOutbox` cancels and removes the
+  rest of a command's transition chain after a fatal `Drop`, malformed entry, or exhausted
+  `maxAttempts`, and blocks later transitions for that command in the same drain so they are never
+  sent out of order. Added query-only `RemoteCommandDao.deleteOutboxForCommand` (Room,
+  `DirectBootCommandDao`, `FakeRemoteCommandDao`; no schema/migration change). Outbox retries remain
+  server-notification-only and never retry the local wipe.
+- **Tile lifecycle/tests (NEW-08 remaining):** added JVM-testable `TileStatusRefreshCoordinator`;
+  `TileService` cancels the status refresh in `onStopListening`/`onDestroy`, suppresses late
+  results, gates apply on active listening lifecycle, and null-checks `qsTile` before updating.
+  Closed leftover NEW-05/NEW-06/NEW-08 test gaps; D15/F18-corr duplicate local trigger behavior is
+  unchanged (no `TriggerFlightGate`/`duplicateRejected`).
+- **Verification:** 486 non-destructive JVM unit tests (53 suites; 0 failures/errors/skips), 94 web
+  tests, `assembleDebug`, and unsigned `assembleRelease` passed locally; generated assets inspected
+  and restored. Commit/CI evidence recorded in the follow-up docs commit.
 
 ## Unreleased — review-2 fix batch F18-corr (December 29, 2026)
 

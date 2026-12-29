@@ -4,15 +4,15 @@ Public-safe tracking register for code review findings. It records confirmed tri
 severity, area, owner dispositions, and the fix batch owned by [`ROADMAP.md`](../../ROADMAP.md).
 Owner decisions are canonical in [`DECISIONS.md`](DECISIONS.md) (D10–D15, 2026-12-29).
 
-**Pre-stable gate (2026-12-29, updated after review-2 F18-corr):** **NO-GO for freezing v4.0.1.**
+**Pre-stable gate (2026-12-29, updated after review-2 F19):** **NO-GO for freezing v4.0.1.**
 Batches F1–F16 from review-1 are complete and verified, but the second independent delta review
 (`evidence/review-2.md`, local and gitignored) found two High blockers (NEW-01, NEW-02) and other
-regressions in the F1–F16 delta. F17 (NEW-01, NEW-07, NEW-08 storage/tests) and F18 (NEW-02,
-NEW-03) are complete (2026-12-29, F20 verification pending); NEW-04 was reclassified — not a
-defect — by owner decision D15, and F18-corr removes the dispatch rejection/coalescing (duplicate
-local triggers are accepted and queued sequentially). F19 and the F20 verification gate must close
-before a refreshed `v4.0.1` pre-release. The GitHub `v4.0.0` pre-release is marked **OUTDATED**.
-Stable promotion remains gated by project-owner approval and tester coverage/sign-off
+regressions in the F1–F16 delta. F17 (NEW-01, NEW-07, NEW-08 storage/tests), F18 (NEW-02, NEW-03),
+F18-corr (D15 duplicate local triggers accepted and queued sequentially) and F19 (NEW-05, NEW-06,
+remaining NEW-08 tile lifecycle/tests) are complete (2026-12-29, F20 verification pending);
+NEW-04 was reclassified — not a defect — by owner decision D15. Only the F20 verification gate
+must close before a refreshed `v4.0.1` pre-release. The GitHub `v4.0.0` pre-release is marked
+**OUTDATED**. Stable promotion remains gated by project-owner approval and tester coverage/sign-off
 (D9/D14/OPEN-2).
 
 ## Scope and method
@@ -64,13 +64,13 @@ Stable promotion remains gated by project-owner approval and tester coverage/sig
 | NEW-02 | High | Local triggers / async lifecycle | Fixed in F18; F20 verification pending | Local-trigger wipe is anchored to the dedicated foreground `TriggerExecutionService` (startForeground before task, no P2P/remote dependency); receivers/USB/JobService complete `goAsync()`/`jobFinished` at handoff, Activity triggers start the anchor and finish, and platform-refused foreground launches fall back once to the background dispatcher. Covered by `TriggerExecutionAnchorTest`/`TriggerActionTest`; device lifecycle/ANR checks are a tester gate. | F18 |
 | NEW-03 | Medium | P2P local reset / UI thread | Fixed in F18; F20 verification pending | Explicit local reset from the P2P screen runs off the main thread via `P2PLocalResetRunner`/`lifecycleScope`+IO; result delivery and message update occur on the main thread only while the fragment is added and has a view, preserving the confirmation dialog/messages. Covered by `P2PLocalResetRunnerTest`. | F18 |
 | NEW-04 | Medium | Local trigger dispatcher / duplicate triggers | Reclassified — not a defect (owner D15); F18 rejection removed in F18-corr; F20 verification pending | The earlier finding treated queued duplicate local triggers as a single-flight bypass. Owner D15 clarifies that an accidental double wipe is acceptable and preferable to a missed wipe: a recognized local trigger must not be rejected/coalesced because another is active. F18-corr removes `TriggerFlightGate`/`duplicateRejected`; a second local trigger is accepted and queued on the foreground/fallback single-thread anchor and runs its own complete lock/reset/recast sequence after the first (two sequential attempts). The process-wide `ResetExecutor` lock and `WipeAttemptRegistry` remain (D14). Covered by `TriggerActionTest`/`TriggerExecutionAnchorTest`. | F18-corr |
-| NEW-05 | Low | Remote outbox ordering | Open | Outbox transition chain is not stopped for a command after Drop or exhausted attempts, allowing later notifications out of order (server notification only; never retries the wipe). | F19 |
-| NEW-06 | Low | Outcome honesty after timeout | Open | TIMED_OUT followed by Debug Mode ON can still produce wording claiming no destructive work was executed; P2P ACK mapping ignores timeout attempts. | F19 |
+| NEW-05 | Low | Remote outbox ordering | Fixed in F19; F20 verification pending | Outbox transition chain is stopped and removed for a command after fatal `Drop`, malformed entry, or exhausted `maxAttempts`; later transitions are blocked instead of sent out of order (server notification only; never retries the wipe). Covered by `RemoteSyncCoordinatorTest` and `DirectBootCommandDaoTest`. | F19 |
+| NEW-06 | Low | Outcome honesty after timeout | Fixed in F19; F20 verification pending | `TIMED_OUT` attempts are treated as possibly destructive: timeout followed by Debug Mode ON returns an honest `Partial` with report and coherent blocked backend IDs and timeout-safe wording, never "not executed"/"no destructive work". P2P ACK mapping propagates the report/attempt summaries and possibly-destructive flag through `RESET_ACK`; remote `force_reset` maps timeout partial outcomes to terminal `failed` + `best_effort_partial` with honest events. Covered by `WipeOrchestratorTest`, `ResetExecutorTest`, `P2PResetCommandHandlerTest`, and `RemoteCommandProcessorTest`. | F19 |
 | NEW-07 | Low | Unlocked storage read robustness | Fixed in F17; F20 verification pending | Unlocked non-Debug reads fall back to the fresh DPS mirror when the credential store throws; Debug Mode remains fail-closed ON; credential-open failures are handled without crashing startup; trigger parameter read failures become controlled fail-closed parameters routed through the Debug Mode gate. Covered by `RobustPreferencesTest`. | F17 |
-| NEW-08 | Info/Low | Storage performance, Tile lifecycle, tests | Partially fixed (F17 storage/tests); remaining UI/work in F19 | F17 adds mirror-only/marker-only rollback tests, verifies/surfaces non-Debug mirror write failures, and debounces/flushed Recast text writes without weakening synchronous write-through freshness. Tile refresh cancellation and remaining closure stay in F19. | F17, F19 |
+| NEW-08 | Info/Low | Storage performance, Tile lifecycle, tests | Fixed in F17 (storage/tests) and F19 (tile lifecycle/tests); F20 verification pending | F17 adds mirror-only/marker-only rollback tests, verifies/surfaces non-Debug mirror write failures, and debounces/flushed Recast text writes without weakening synchronous write-through freshness. F19 adds the `TileStatusRefreshCoordinator` lifecycle seam, cancels tile status refresh in `onStopListening`/`onDestroy`, suppresses late results, gates apply on active listening lifecycle, null-checks `qsTile`, and closes the related test gaps. Covered by `TileStatusRefreshCoordinatorTest` and `WipeStatusRefreshTest`. | F17, F19 |
 
-**Review-2 fix gate:** F17–F19 must be completed and verified (F17–F18 and F18-corr complete
-2026-12-29; F19 pending), then the F20 focused verification review must confirm NEW-01–NEW-08 closed
+**Review-2 fix gate:** F17–F19 are complete and verified (F17, F18, F18-corr and F19 complete
+2026-12-29); only the F20 focused verification review remains. It must confirm NEW-01–NEW-08 closed
 (or explicitly accepted/reclassified by the owner) and D15 alignment (queued duplicate local
 triggers, no dispatch rejection) before version bump, signing, and the refreshed `v4.0.1`
 pre-release. Tester/device gates remain per `TESTER_GUIDE.md`.
@@ -393,7 +393,8 @@ release asset changed.
 - **NEW-08 (F17 part):** mirror-only/marker-only rollback tests plus non-Debug write commit/read-back
   verification and failure surfacing in `Preferences`/`RemoteBootPolicy`; Recast text edits
   debounce/flush and unchanged string/timer values are skipped without weakening synchronous
-  write-through freshness. Tile refresh cancellation and remaining NEW-08 closure remain F19.
+  write-through freshness. Tile refresh cancellation and remaining NEW-08 closure were completed
+  in F19 below.
 - **Gates:** local `testDebugUnitTest` 456/456 (50 suites), `assembleDebug`, unsigned
   `assembleRelease`, web tests 94/94; generated assets inspected and restored. Commit `2c9f19c`;
   [Android CI run 52545082351](https://github.com/lateo-im/WastedFork/actions/runs/52545082351) and
@@ -434,6 +435,41 @@ release asset changed.
   [wrapper validation run 52552820497](https://github.com/lateo-im/WastedFork/actions/runs/52552820497)
   succeeded. Non-destructive only; real receiver/Activity lifecycle, cached/frozen process, ANR and
   sequential duplicate-trigger checks are recorded in `TESTER_GUIDE.md` (D9/D14/OPEN-2).
+
+### F19 (2026-12-29)
+
+- **NEW-06 (outcome honesty after timeout):** `WipeOrchestrator` treats `COMPLETED` and
+  `TIMED_OUT` attempts as possibly destructive at every mid-sequence Debug Mode boundary. A
+  timeout followed by Debug Mode ON now returns `ResetResult.Partial` with the preserved report,
+  coherent blocked remaining backend IDs (including remaining full-reset + best-effort after a
+  full-reset timeout), and timeout-safe wording that never claims "not executed"/"no destructive
+  work". Best-effort results containing a timed-out full reset report the factory reset as
+  unconfirmed, and failure messages prefer timeout details. `P2PResetCommandHandler.ExecutionResult`
+  now carries the `WipeReport`, attempted backend IDs/outcome summaries, and a possibly-destructive
+  flag; `RemoteControlManager` includes them in `RESET_ACK`, `P2PController` forwards them to
+  `resetAckMessage`, and defensive `DebugBlocked`+timeout mapping becomes honest `partial`.
+  Remote `force_reset` maps timeout `Partial` (and defensive timeout `DebugBlocked`) to terminal
+  `failed` + `best_effort_partial` with honest events. Tests cover real best-effort timeout + Debug
+  Mode ON, full-reset timeout blocked IDs, P2P ACK mapping, and remote terminal/event mapping.
+- **NEW-05 (outbox chain blocking):** `RemoteSyncCoordinator.drainOutbox` stops a command's
+  transition chain on fatal `Drop`, malformed entry, or exhausted `maxAttempts`, marks the command
+  blocked for the rest of the drain, and removes its pending chain via the new query-only
+  `RemoteCommandDao.deleteOutboxForCommand` (implemented by Room, `DirectBootCommandDao`, and
+  `FakeRemoteCommandDao`; no schema change). Later transitions are never sent out of order; outbox
+  retries remain server-notification-only and never retry the local wipe. Tests cover fatal first
+  transition with chain cancellation and maxAttempts exhaustion without out-of-order sends.
+- **NEW-08 remaining (tile lifecycle/tests):** `TileStatusRefreshCoordinator` provides a pure
+  JVM-testable lifecycle seam; `TileService` cancels the in-flight status refresh in
+  `onStopListening`/`onDestroy`, suppresses stale/late results, gates apply on the active listening
+  lifecycle, and null-checks `qsTile` before updating. `TileStatusRefreshCoordinatorTest` covers
+  delivery/failure, stop cancellation/late suppression, restart stale-result suppression, destroy
+  suppression, and a static guard; `WipeStatusRefreshTest` static guard covers tile lifecycle/null
+  wiring. Leftover review-2 gap tests for NEW-05/NEW-06/NEW-08 are closed; F17/F18/F18-corr coverage
+  remains intact and D15 duplicate-trigger behavior is unchanged.
+- **Gates:** local `testDebugUnitTest` 486/486 (53 suites, 0 failures/errors/skips), `assembleDebug`,
+  unsigned `assembleRelease`, web tests 94/94; generated assets inspected and restored. Commit/CI
+  evidence recorded in the follow-up docs commit. Non-destructive only; device/tester gates remain
+  per `TESTER_GUIDE.md` (D9/D14/OPEN-2).
 
 ### F18-corr (2026-12-29)
 

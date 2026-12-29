@@ -35,8 +35,8 @@ privilege path.
   part) and F18 (NEW-02 foreground-service trigger anchor, NEW-03 P2P local reset off-main) are
   complete (2026-12-29); NEW-04 was reclassified — not a defect — by owner D15, and F18-corr
   removes the dispatch rejection (duplicate local triggers are accepted and queued sequentially).
-  F19 and the F20 verification gate remain
-  pending. The GitHub
+  F19 (timeout outcome honesty, outbox chain blocking, tile lifecycle/test closure) is complete
+  (2026-12-29); the F20 verification gate remains pending. The GitHub
   `v4.0.0` pre-release is marked **OUTDATED** (binaries predate F1–F16); do not use it for testing
   or installation. Do not bump/sign/publish v4.0.1 or promote stable until F20 and owner/tester
   sign-off (D9/D14/OPEN-2).

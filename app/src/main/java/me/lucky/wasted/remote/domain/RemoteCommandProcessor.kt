@@ -7,6 +7,8 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 
 import me.lucky.wasted.admin.ResetResult
+import me.lucky.wasted.admin.wipe.WipeOutcome
+import me.lucky.wasted.admin.wipe.WipeReport
 import me.lucky.wasted.remote.data.RemoteCommandDao
 import me.lucky.wasted.remote.data.RemoteCommandJournalEntity
 import me.lucky.wasted.remote.data.RemoteCredentialStore
@@ -546,8 +548,13 @@ class RemoteCommandProcessor(
                 resultCode = "best_effort_partial"
             }
             is ResetResult.DebugBlocked -> {
-                terminalState = STATE_DEBUG_BLOCKED
-                resultCode = "debug_mode"
+                if (result.hasPotentiallyDestructiveAttempt()) {
+                    terminalState = STATE_FAILED
+                    resultCode = "best_effort_partial"
+                } else {
+                    terminalState = STATE_DEBUG_BLOCKED
+                    resultCode = "debug_mode"
+                }
             }
             is ResetResult.Failed -> {
                 terminalState = STATE_FAILED
@@ -700,20 +707,62 @@ class RemoteCommandProcessor(
         }
     }
 
-    private fun emitDebugBlocked(commandId: String, reportHasAttempts: Boolean = false) {
+    private fun emitDebugBlocked(
+        commandId: String,
+        report: WipeReport = WipeReport(emptyList()),
+    ) {
+        val hasAttempts = report.attempts.isNotEmpty()
+        val potentiallyDestructive = report.hasPotentiallyDestructiveAttempt()
         events.emit(
             RemoteEvent(
                 kind = RemoteEvent.Kind.DEBUG_BLOCKED,
                 key = commandId,
                 title = "Force Reset blocked",
-                message = if (reportHasAttempts) {
-                    "Debug Mode is ON. The wipe sequence stopped before completing; " +
-                        "no full reset or best-effort wipe completed."
-                } else {
-                    "Debug Mode is ON. The command was logged and not executed."
+                message = when {
+                    potentiallyDestructive ->
+                        "Debug Mode is ON. The wipe sequence stopped after one or more attempts " +
+                            "that timed out or ran and may have performed destructive work; " +
+                            "no full reset or best-effort wipe completed."
+                    hasAttempts ->
+                        "Debug Mode is ON. The wipe sequence stopped before completing; " +
+                            "no full reset or best-effort wipe completed."
+                    else ->
+                        "Debug Mode is ON. The command was logged and not executed."
                 },
             ),
         )
+    }
+
+    private fun ResetResult.DebugBlocked.hasPotentiallyDestructiveAttempt(): Boolean =
+        report.hasPotentiallyDestructiveAttempt()
+
+    private fun WipeReport.hasPotentiallyDestructiveAttempt(): Boolean =
+        attempts.any {
+            it.outcome == WipeOutcome.ACCEPTED ||
+                it.outcome == WipeOutcome.COMPLETED ||
+                it.outcome == WipeOutcome.TIMED_OUT
+        }
+
+    private fun partialWipeMessage(message: String, report: WipeReport): String {
+        val clean = message.trim()
+        if (clean.isNotEmpty() &&
+            !clean.contains("not executed", ignoreCase = true) &&
+            !clean.contains("no destructive work", ignoreCase = true)
+        ) {
+            return clean
+        }
+        val timedOutIds = report.attempts
+            .filter { it.outcome == WipeOutcome.TIMED_OUT }
+            .map { it.backendId }
+        val detail = if (timedOutIds.isNotEmpty()) {
+            "timed-out attempts: ${timedOutIds.joinToString(", ")}"
+        } else if (report.attempts.isNotEmpty()) {
+            "earlier attempts: ${report.attempts.joinToString(", ") { it.backendId }}"
+        } else {
+            "no backend completed"
+        }
+        return "Partial wipe attempt stopped before completing ($detail); remaining backends " +
+            "were blocked and full factory reset was not confirmed."
     }
 
     private fun emitInterruptedForceResetFailed(commandId: String) {
@@ -750,16 +799,21 @@ class RemoteCommandProcessor(
                     kind = RemoteEvent.Kind.COMMAND_FAILED,
                     key = commandId,
                     title = "Force Reset partial",
-                    message = result.message.ifBlank {
-                        "Partial best-effort wipe completed before Debug Mode blocked the " +
-                            "remaining backends; full factory reset was not initiated."
-                    },
+                    message = partialWipeMessage(result.message, result.report),
                 ),
             )
-            is ResetResult.DebugBlocked -> emitDebugBlocked(
-                commandId,
-                reportHasAttempts = result.report.attempts.isNotEmpty(),
-            )
+            is ResetResult.DebugBlocked -> if (result.hasPotentiallyDestructiveAttempt()) {
+                events.emit(
+                    RemoteEvent(
+                        kind = RemoteEvent.Kind.COMMAND_FAILED,
+                        key = commandId,
+                        title = "Force Reset partial",
+                        message = partialWipeMessage(result.message, result.report),
+                    ),
+                )
+            } else {
+                emitDebugBlocked(commandId, result.report)
+            }
             is ResetResult.Failed -> events.emit(
                 RemoteEvent(
                     kind = RemoteEvent.Kind.COMMAND_FAILED,

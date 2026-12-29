@@ -108,7 +108,9 @@ class RemoteSyncCoordinator(
     /**
      * Retries due outbox entries with bounded attempts and a per-call timeout. Fatal failures are
      * dropped instead of looping forever; a retryable failure defers later transitions for the
-     * same command so chained state changes stay ordered.
+     * same command so chained state changes stay ordered. Once a command's transition is dropped
+     * (fatal failure, malformed entry, or exhausted maxAttempts), the rest of that command's
+     * transition chain is cancelled and blocked instead of being sent out of order.
      */
     suspend fun drainOutbox(limit: Int = 10): Int {
         val due = dao.dueOutbox(clock(), limit)
@@ -125,7 +127,8 @@ class RemoteSyncCoordinator(
                 json.decodeFromString(TransitionCommandParams.serializer(), entry.payload)
             }.getOrNull()
             if (params == null) {
-                dao.deleteOutbox(entry.id)
+                dropCommandChain(entry.id, commandId)
+                commandId?.let { blockedCommands.add(it) }
                 continue
             }
             when (val attempt = trySendOutbox(params)) {
@@ -133,11 +136,15 @@ class RemoteSyncCoordinator(
                     dao.deleteOutbox(entry.id)
                     sent++
                 }
-                OutboxAttempt.Drop -> dao.deleteOutbox(entry.id)
+                OutboxAttempt.Drop -> {
+                    dropCommandChain(entry.id, commandId)
+                    commandId?.let { blockedCommands.add(it) }
+                }
                 is OutboxAttempt.Retry -> {
                     val nextAttempt = entry.attemptCount + 1
                     if (nextAttempt >= retryPolicy.maxAttempts) {
-                        dao.deleteOutbox(entry.id)
+                        dropCommandChain(entry.id, commandId)
+                        commandId?.let { blockedCommands.add(it) }
                     } else {
                         val nextAttemptAt = clock() +
                             retryPolicy.delayMillis(entry.attemptCount, attempt.error)
@@ -151,6 +158,11 @@ class RemoteSyncCoordinator(
             }
         }
         return sent
+    }
+
+    private suspend fun dropCommandChain(entryId: String, commandId: String?) {
+        dao.deleteOutbox(entryId)
+        if (commandId != null) dao.deleteOutboxForCommand(commandId)
     }
 
     private sealed interface OutboxAttempt {

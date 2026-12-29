@@ -3,8 +3,10 @@ package me.lucky.wasted.p2p.protocol
 import me.lucky.wasted.admin.ResetExecutor
 import me.lucky.wasted.admin.ResetResult
 import me.lucky.wasted.admin.wipe.FakeWipeBackend
+import me.lucky.wasted.admin.wipe.WipeAttemptResult
 import me.lucky.wasted.admin.wipe.WipeCapability
 import me.lucky.wasted.admin.wipe.WipeOutcome
+import me.lucky.wasted.admin.wipe.WipeReport
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -219,6 +221,86 @@ class P2PResetCommandHandlerTest {
         assertEquals("partial", result.ackStatus)
         assertNotEquals("debug_blocked", result.ackStatus)
         assertEquals(listOf(result), acked)
+    }
+
+    @Test
+    fun `partial after timed out backend carries report and maps honestly`() {
+        val report = WipeReport(
+            listOf(
+                WipeAttemptResult(
+                    backendId = "root",
+                    capability = WipeCapability.BEST_EFFORT,
+                    outcome = WipeOutcome.TIMED_OUT,
+                    message = "Backend timed out after 100 ms; result not accepted or confirmed",
+                ),
+            ),
+        )
+        val result = P2PResetCommandHandler.mapResult(
+            ResetResult.Partial(
+                message = "Partial wipe attempt: one or more backends timed out and may have " +
+                    "performed destructive work before Debug Mode turned ON; remaining backends " +
+                    "were blocked and full factory reset was not confirmed.",
+                report = report,
+            ),
+        )
+
+        assertTrue(result.success)
+        assertTrue(result.executed)
+        assertEquals("partial", result.ackStatus)
+        assertEquals(report, result.report)
+        assertEquals(listOf("root"), result.attemptedBackendIds)
+        assertEquals(listOf("root:timed_out"), result.attemptSummaries)
+        assertTrue(result.possiblyDestructiveAttempt)
+        val ackMessage = P2PResetCommandHandler.resetAckMessage(
+            status = result.ackStatus,
+            deviceName = "Phone B",
+            reason = result.ackReason,
+            attempts = result.attemptSummaries,
+            possiblyDestructiveAttempt = result.possiblyDestructiveAttempt,
+        )!!
+        assertTrue(ackMessage.contains("timed out", ignoreCase = true))
+        assertFalse(ackMessage.contains("not executed", ignoreCase = true))
+        assertFalse(ackMessage.contains("no destructive work", ignoreCase = true))
+    }
+
+    @Test
+    fun `debug blocked carrying timed out attempt never claims no destructive work`() {
+        val report = WipeReport(
+            listOf(
+                WipeAttemptResult(
+                    backendId = "root",
+                    capability = WipeCapability.BEST_EFFORT,
+                    outcome = WipeOutcome.TIMED_OUT,
+                    message = "timed out",
+                ),
+            ),
+        )
+        val mapped = P2PResetCommandHandler.mapResult(
+            ResetResult.DebugBlocked(
+                "Debug Mode is ON — device reset was not executed",
+                report = report,
+            ),
+        )
+
+        assertTrue(mapped.executed)
+        assertEquals("partial", mapped.ackStatus)
+        assertEquals(report, mapped.report)
+        assertTrue(mapped.possiblyDestructiveAttempt)
+        assertFalse(mapped.userMessage.contains("not executed", ignoreCase = true))
+        assertTrue(
+            mapped.userMessage.contains("may have performed destructive work", ignoreCase = true),
+        )
+
+        val ackMessage = P2PResetCommandHandler.resetAckMessage(
+            status = "debug_blocked",
+            deviceName = "Phone B",
+            reason = "Debug Mode is ON — device reset was not executed",
+            attempts = mapped.attemptSummaries,
+            possiblyDestructiveAttempt = true,
+        )!!
+        assertTrue(ackMessage.contains("may have performed destructive work", ignoreCase = true))
+        assertFalse(ackMessage.contains("not executed", ignoreCase = true))
+        assertFalse(ackMessage.contains("no destructive work", ignoreCase = true))
     }
 
     @Test

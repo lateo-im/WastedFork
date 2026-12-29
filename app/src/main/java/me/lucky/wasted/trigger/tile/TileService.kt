@@ -6,10 +6,8 @@ import android.service.quicksettings.TileService
 import androidx.annotation.RequiresApi
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.isActive
 import java.util.*
 import kotlin.concurrent.timerTask
 
@@ -32,7 +30,11 @@ class TileService : TileService() {
     private val wipeStatusRefresh by lazy {
         WipeStatusRefresh(Dispatchers.IO) { admin.getWipeStatusSnapshot() }
     }
-    private var statusRefreshJob: Job? = null
+    private val statusCoordinator by lazy {
+        TileStatusRefreshCoordinator(wipeStatusRefresh) { status ->
+            applyAvailability(status)
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -47,14 +49,16 @@ class TileService : TileService() {
 
     override fun onStartListening() {
         super.onStartListening()
-        statusRefreshJob?.cancel()
-        statusRefreshJob = wipeStatusRefresh.launchInto(tileScope) { result ->
-            if (!tileScope.isActive) return@launchInto
-            applyAvailability(result.getOrNull())
-        }
+        statusCoordinator.start(tileScope)
+    }
+
+    override fun onStopListening() {
+        statusCoordinator.stop()
+        super.onStopListening()
     }
 
     private fun applyAvailability(status: WipeSupportStatus?) {
+        if (!statusCoordinator.canApply()) return
         val hasWipeCapability = WipeStatusPresentation.tileAvailable(prefs.isEnabled, status)
         update(if (hasWipeCapability) Tile.STATE_INACTIVE else Tile.STATE_UNAVAILABLE)
     }
@@ -85,8 +89,7 @@ class TileService : TileService() {
     }
 
     override fun onDestroy() {
-        statusRefreshJob?.cancel()
-        statusRefreshJob = null
+        statusCoordinator.destroy()
         tileScope.cancel()
         timer?.cancel()
         timer = null
@@ -94,7 +97,8 @@ class TileService : TileService() {
     }
 
     private fun update(tileState: Int) {
-        qsTile.state = tileState
-        qsTile.updateTile()
+        val tile = qsTile ?: return
+        tile.state = tileState
+        tile.updateTile()
     }
 }

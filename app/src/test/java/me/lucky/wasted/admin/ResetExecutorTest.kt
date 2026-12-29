@@ -222,6 +222,33 @@ class ResetExecutorTest {
     }
 
     @Test
+    fun `timed out best effort then debug mode on returns honest partial`() {
+        var debug = false
+        val root = FakeWipeBackend(
+            "root",
+            WipeCapability.BEST_EFFORT,
+            outcome = WipeOutcome.TIMED_OUT,
+            message = "Backend timed out after 100 ms; result not accepted or confirmed",
+            onAttempt = { debug = true },
+        )
+        val manual = FakeWipeBackend(
+            "manual",
+            WipeCapability.BEST_EFFORT,
+            outcome = WipeOutcome.COMPLETED,
+        )
+        val result = executor({ debug }, listOf(root, manual)).execute()
+
+        assertTrue(result is ResetResult.Partial)
+        val partial = result as ResetResult.Partial
+        assertEquals(WipeOutcome.TIMED_OUT, partial.report.attempts.single().outcome)
+        assertEquals(listOf("manual"), partial.blockedBackendIds)
+        assertEquals(0, manual.attemptCalls)
+        assertTrue(partial.message.contains("timed out", ignoreCase = true))
+        assertFalse(partial.message.contains("not executed", ignoreCase = true))
+        assertFalse(partial.message.contains("no destructive work", ignoreCase = true))
+    }
+
+    @Test
     fun `concurrent reset is rejected without a second wipe`() {
         val started = CountDownLatch(1)
         val release = CountDownLatch(1)

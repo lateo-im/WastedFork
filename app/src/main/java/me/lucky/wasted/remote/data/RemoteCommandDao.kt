@@ -60,4 +60,7 @@ interface RemoteCommandDao {
 
     @Query("DELETE FROM remote_outbox WHERE id = :id")
     suspend fun deleteOutbox(id: String)
+
+    @Query("DELETE FROM remote_outbox WHERE command_id = :commandId")
+    suspend fun deleteOutboxForCommand(commandId: String): Int
 }

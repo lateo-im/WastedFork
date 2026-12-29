@@ -411,6 +411,105 @@ class RemoteSyncCoordinatorTest {
     }
 
     @Test
+    fun `outbox drop stops later transitions for the same command chain`() = runBlocking {
+        val coordinator = coordinator()
+        coordinator.queueTransition(
+            TransitionCommandParams(
+                "device-1",
+                "c1",
+                RemoteCommandState.QUEUED,
+                RemoteCommandState.RECEIVED,
+            ),
+        )
+        coordinator.queueTransition(
+            TransitionCommandParams(
+                "device-1",
+                "c1",
+                RemoteCommandState.RECEIVED,
+                RemoteCommandState.EXECUTING,
+            ),
+        )
+        coordinator.queueTransition(
+            TransitionCommandParams(
+                "device-1",
+                "c1",
+                RemoteCommandState.EXECUTING,
+                RemoteCommandState.FAILED,
+                resultCode = "failed",
+            ),
+        )
+        coordinator.queueTransition(
+            TransitionCommandParams(
+                "device-1",
+                "c2",
+                RemoteCommandState.QUEUED,
+                RemoteCommandState.RECEIVED,
+            ),
+        )
+        api.transitionFailures.add(RemoteException(RemoteError.RlsDenied))
+
+        assertEquals(1, coordinator.drainOutbox())
+
+        assertEquals(2, api.transitionCalls)
+        assertEquals(listOf("c2"), api.sentTransitions.map { it.commandId })
+        assertTrue(dao.outbox.isEmpty())
+
+        assertEquals(0, coordinator.drainOutbox())
+        assertEquals(2, api.transitionCalls)
+        assertEquals(listOf("c2"), api.sentTransitions.map { it.commandId })
+    }
+
+    @Test
+    fun `outbox max attempts exhaustion interrupts the command chain without out of order sends`() =
+        runBlocking {
+            val coordinator = coordinator(
+                retryPolicy = RemoteRetryPolicy(maxAttempts = 2, baseDelayMillis = 10),
+            )
+            coordinator.queueTransition(
+                TransitionCommandParams(
+                    "device-1",
+                    "c1",
+                    RemoteCommandState.QUEUED,
+                    RemoteCommandState.RECEIVED,
+                ),
+            )
+            coordinator.queueTransition(
+                TransitionCommandParams(
+                    "device-1",
+                    "c1",
+                    RemoteCommandState.RECEIVED,
+                    RemoteCommandState.EXECUTING,
+                ),
+            )
+            coordinator.queueTransition(
+                TransitionCommandParams(
+                    "device-1",
+                    "c1",
+                    RemoteCommandState.EXECUTING,
+                    RemoteCommandState.RESET_INITIATED,
+                    resultCode = "accepted",
+                ),
+            )
+            api.transitionFailures.add(RemoteException(RemoteError.Network))
+            api.transitionFailures.add(RemoteException(RemoteError.Network))
+
+            assertEquals(0, coordinator.drainOutbox())
+            assertEquals(1, api.transitionCalls)
+            assertEquals(3, dao.outbox.size)
+
+            now += 10
+            assertEquals(0, coordinator.drainOutbox())
+            assertEquals(2, api.transitionCalls)
+            assertTrue(dao.outbox.isEmpty())
+            assertTrue(api.sentTransitions.isEmpty())
+
+            now += 10_000
+            assertEquals(0, coordinator.drainOutbox())
+            assertEquals(2, api.transitionCalls)
+            assertTrue(api.sentTransitions.isEmpty())
+        }
+
+    @Test
     fun `outbox transition timeout is bounded and drops after max attempts`() = runBlocking {
         api.transitionGate = CompletableDeferred()
         val coordinator = coordinator(

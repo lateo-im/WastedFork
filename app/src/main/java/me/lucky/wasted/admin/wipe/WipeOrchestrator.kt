@@ -43,11 +43,14 @@ class WipeOrchestrator(
 
         val attempts = mutableListOf<WipeAttemptResult>()
 
-        for (backend in fullResetBackends) {
+        for ((index, backend) in fullResetBackends.withIndex()) {
             if (readDebugModeFailClosed()) {
-                return ResetResult.DebugBlocked(
-                    DEBUG_BLOCKED_MESSAGE,
-                    WipeReport(attempts.toList()),
+                return debugBlockedMidSequence(
+                    attempts = attempts,
+                    remainingBackends = fullResetBackends.subList(
+                        index,
+                        fullResetBackends.size,
+                    ) + bestEffortBackends,
                 )
             }
             val attempt = attemptWithWatchdog(
@@ -66,8 +69,10 @@ class WipeOrchestrator(
             if (readDebugModeFailClosed()) {
                 return debugBlockedMidSequence(
                     attempts = attempts,
-                    bestEffortResults = bestEffortResults,
-                    remainingBackends = bestEffortBackends.subList(index, bestEffortBackends.size),
+                    remainingBackends = bestEffortBackends.subList(
+                        index,
+                        bestEffortBackends.size,
+                    ),
                 )
             }
             val elapsedMs = TimeUnit.NANOSECONDS.toMillis(
@@ -96,7 +101,7 @@ class WipeOrchestrator(
         val report = WipeReport(attempts.toList())
         return when {
             bestEffortResults.any { it.outcome == WipeOutcome.COMPLETED } ->
-                ResetResult.BestEffort(BEST_EFFORT_MESSAGE, report)
+                ResetResult.BestEffort(bestEffortMessage(attempts), report)
             attempts.none { it.outcome != WipeOutcome.NOT_APPLICABLE } ->
                 ResetResult.NotSupported(NOT_SUPPORTED_MESSAGE, report)
             else -> ResetResult.Failed(failureMessage(attempts), report)
@@ -205,18 +210,25 @@ class WipeOrchestrator(
 
     private fun debugBlockedMidSequence(
         attempts: List<WipeAttemptResult>,
-        bestEffortResults: List<WipeAttemptResult>,
         remainingBackends: List<WipeBackend>,
     ): ResetResult {
         val report = WipeReport(attempts.toList())
-        if (bestEffortResults.none { it.outcome == WipeOutcome.COMPLETED }) {
+        val possiblyDestructive = attempts.any {
+            it.outcome == WipeOutcome.COMPLETED || it.outcome == WipeOutcome.TIMED_OUT
+        }
+        if (!possiblyDestructive) {
             return ResetResult.DebugBlocked(DEBUG_BLOCKED_MESSAGE, report)
         }
         val blockedIds = remainingBackends.map { backendMetadata(it).first }
         val blocked = blockedIds.joinToString(", ")
         val suffix = if (blocked.isEmpty()) "" else " Remaining blocked: $blocked."
+        val baseMessage = if (attempts.any { it.outcome == WipeOutcome.COMPLETED }) {
+            PARTIAL_DEBUG_BLOCKED_MESSAGE
+        } else {
+            PARTIAL_TIMEOUT_DEBUG_BLOCKED_MESSAGE
+        }
         return ResetResult.Partial(
-            message = PARTIAL_DEBUG_BLOCKED_MESSAGE + suffix,
+            message = baseMessage + suffix,
             report = report,
             blockedBackendIds = blockedIds,
         )
@@ -228,11 +240,21 @@ class WipeOrchestrator(
         true
     }
 
+    private fun bestEffortMessage(attempts: List<WipeAttemptResult>): String =
+        if (attempts.any { it.outcome == WipeOutcome.TIMED_OUT }) {
+            BEST_EFFORT_TIMEOUT_MESSAGE
+        } else {
+            BEST_EFFORT_MESSAGE
+        }
+
     private fun failureMessage(attempts: List<WipeAttemptResult>): String {
+        val timedOutMessage = attempts.asSequence()
+            .filter { it.outcome == WipeOutcome.TIMED_OUT }
+            .mapNotNull { it.message?.trim()?.takeIf { message -> message.isNotEmpty() } }
+            .firstOrNull()
+        if (timedOutMessage != null) return timedOutMessage
         val failedMessage = attempts.asSequence()
-            .filter {
-                it.outcome == WipeOutcome.FAILED || it.outcome == WipeOutcome.TIMED_OUT
-            }
+            .filter { it.outcome == WipeOutcome.FAILED }
             .mapNotNull { it.message?.trim()?.takeIf { message -> message.isNotEmpty() } }
             .firstOrNull()
         return failedMessage ?: DEFAULT_FAILED_MESSAGE
@@ -244,9 +266,16 @@ class WipeOrchestrator(
         const val INITIATED_MESSAGE = "Device reset initiated"
         const val BEST_EFFORT_MESSAGE =
             "Best-effort wipe completed; full factory reset was not initiated"
+        const val BEST_EFFORT_TIMEOUT_MESSAGE =
+            "Best-effort wipe completed; full factory reset was not confirmed " +
+                "(one or more attempts timed out)"
         const val PARTIAL_DEBUG_BLOCKED_MESSAGE =
             "Partial best-effort wipe completed before Debug Mode turned ON; " +
                 "remaining backends were blocked and full factory reset was not initiated."
+        const val PARTIAL_TIMEOUT_DEBUG_BLOCKED_MESSAGE =
+            "Partial wipe attempt: one or more backends timed out and may have performed " +
+                "destructive work before Debug Mode turned ON; remaining backends were blocked " +
+                "and full factory reset was not confirmed."
         const val NOT_SUPPORTED_MESSAGE = "No wipe backend is available on this device"
         const val DEFAULT_FAILED_MESSAGE = "Reset failed — no wipe backend completed"
     }

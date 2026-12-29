@@ -86,4 +86,10 @@ class FakeRemoteCommandDao : RemoteCommandDao {
     override suspend fun deleteOutbox(id: String) {
         outbox.remove(id)
     }
+
+    override suspend fun deleteOutboxForCommand(commandId: String): Int {
+        val ids = outbox.values.filter { it.commandId == commandId }.map { it.id }
+        for (id in ids) outbox.remove(id)
+        return ids.size
+    }
 }

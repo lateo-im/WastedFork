@@ -74,6 +74,18 @@ class DirectBootCommandDaoTest {
     }
 
     @Test
+    fun `deleting outbox for a command removes only its chain`() = runBlocking {
+        val dao = DirectBootCommandDao()
+        dao.insertOutbox(outboxEntry("e1", "c1", 1L))
+        dao.insertOutbox(outboxEntry("e2", "c1", 2L))
+        dao.insertOutbox(outboxEntry("e3", "c2", 3L))
+
+        assertEquals(2, dao.deleteOutboxForCommand("c1"))
+
+        assertEquals(listOf("e3"), dao.dueOutbox(100L, 10).map { it.id })
+    }
+
+    @Test
     fun `deferring outbox entries delays a whole command chain`() = runBlocking {
         val dao = DirectBootCommandDao()
         dao.insertOutbox(outboxEntry("e1", "c1", 1L))

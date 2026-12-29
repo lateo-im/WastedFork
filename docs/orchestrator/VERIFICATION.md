@@ -209,6 +209,21 @@ device, emulator, ADB, or destructive operation used. Commands were run from the
 | GitHub Actions wrapper validation on commit `d9617ca` ([run `52557284375`](https://github.com/lateo-im/WastedFork/actions/runs/52557284375)) | **PASS** | Gradle wrapper validation succeeded. |
 | On-device checks | **NOT RUN** | Prohibited during implementation; sequential duplicate-trigger lifecycle checks remain approved tester gates (`TESTER_GUIDE.md`, D9/D14/OPEN-2). |
 
+## 3.10 Post-review F19 local verification (2026-12-29)
+
+Equipped local environment: portable JDK 17, Android SDK platform 36, Node 24, pnpm 12.18.0; no
+device, emulator, ADB, or destructive operation used. Commands were run from the repository root
+(web tests from `web/`).
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| `.\gradlew.bat testDebugUnitTest --no-daemon --console=plain` | **PASS** | 486 tests, 0 failures/errors/skips (53 suites), including new F19 timeout-outcome/P2P-ACK/remote tests, outbox Drop/maxAttempts chain tests, `TileStatusRefreshCoordinatorTest` (5), and extended tile static guards; existing F1–F18-corr and all orchestration/trigger/P2P/remote/provisioning/manual-wipe tests remained green. |
+| `.\gradlew.bat assembleDebug --no-daemon --console=plain` | **PASS** | Debug APK assembled; generated assets inspected and restored because they were incidental line-ending/hash churn only. |
+| `.\gradlew.bat assembleRelease --no-daemon --console=plain` | **PASS** | Unsigned release APK assembled for verification only (not published). |
+| `node --test tests/*.test.js` (`web/`) | **PASS** | 94 tests, 94 passed, 0 failed, 0 skipped. |
+| Commit/CI evidence | **PENDING** | Recorded in the follow-up docs commit after CI completes. |
+| On-device checks | **NOT RUN** | Prohibited during implementation; device/tester checks remain approved gates (`TESTER_GUIDE.md`, D9/D14/OPEN-2). |
+
 ## 4. Required test coverage by milestone
 
 Use pure JVM JUnit tests with fakes; existing helpers (`InMemorySharedPreferences`,
@@ -368,6 +383,16 @@ dispositions. Required non-destructive JVM coverage includes:
   rejection; process-wide `ResetExecutor` lock and `WipeAttemptRegistry` tests remain green. Real
   receiver/Activity lifecycle, cached/frozen process, ANR and sequential duplicate-trigger checks
   remain tester gates (`TESTER_GUIDE.md`, D9/D14/OPEN-2).
+- F19: timeout outcome honesty (`WipeOrchestrator` best-effort/full-reset `TIMED_OUT` + Debug Mode
+  ON returns `Partial` with report/blocked IDs and no "not executed"/"no destructive work" wording;
+  timeout best-effort wording; `ResetExecutor` timeout partial; P2P `ExecutionResult`/ACK mapping
+  carries report/attempt summaries/possibly-destructive flag and honest `resetAckMessage`; remote
+  timeout `Partial` and defensive timeout `DebugBlocked` map to `failed` + `best_effort_partial`
+  with honest events); outbox chain blocking (`RemoteSyncCoordinator.drainOutbox` stops/removes and
+  blocks later transitions after fatal `Drop` or exhausted `maxAttempts`, no out-of-order sends;
+  `DirectBootCommandDao` per-command delete); NEW-08 tile lifecycle (`TileStatusRefreshCoordinator`
+  stop/restart/destroy cancellation and late-result suppression, tile null guard, static guards).
+  D15/F18-corr duplicate-trigger tests remain green.
 
 ## 5. Milestone completion checklist
 

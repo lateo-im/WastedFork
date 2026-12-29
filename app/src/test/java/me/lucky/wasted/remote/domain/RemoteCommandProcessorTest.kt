@@ -10,6 +10,10 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 import me.lucky.wasted.Preferences
 import me.lucky.wasted.admin.ResetResult
+import me.lucky.wasted.admin.wipe.WipeAttemptResult
+import me.lucky.wasted.admin.wipe.WipeCapability
+import me.lucky.wasted.admin.wipe.WipeOutcome
+import me.lucky.wasted.admin.wipe.WipeReport
 import me.lucky.wasted.remote.data.RemoteBootPolicy
 import me.lucky.wasted.remote.data.RemoteCommandJournalEntity
 import me.lucky.wasted.remote.data.RemoteCredentialStore
@@ -389,6 +393,76 @@ class RemoteCommandProcessorTest {
         assertEquals(0, second.processed)
         assertEquals(1, resetCalls.size)
         assertEquals("failed", dao.commands.getValue("c1").state)
+    }
+
+    @Test
+    fun `timeout partial result maps honestly and is never retried`() = runBlocking {
+        val report = WipeReport(
+            listOf(
+                WipeAttemptResult(
+                    backendId = "root",
+                    capability = WipeCapability.BEST_EFFORT,
+                    outcome = WipeOutcome.TIMED_OUT,
+                    message = "Backend timed out after 100 ms; result not accepted or confirmed",
+                ),
+            ),
+        )
+        resetResult = ResetResult.Partial(
+            "Partial wipe attempt: one or more backends timed out and may have performed " +
+                "destructive work before Debug Mode turned ON; remaining backends were blocked " +
+                "and full factory reset was not confirmed.",
+            report = report,
+        )
+        seed("c1", type = "force_reset")
+
+        val first = processor().processPending()
+
+        assertEquals(1, first.processed)
+        assertEquals(1, resetCalls.size)
+        assertEquals("failed", dao.commands.getValue("c1").state)
+        assertEquals("executing->failed", queued().last())
+        assertEquals("best_effort_partial", queuedTransitions.last().resultCode)
+        val event = emitted.single()
+        assertEquals(RemoteEvent.Kind.COMMAND_FAILED, event.kind)
+        assertTrue(event.title.contains("partial", ignoreCase = true))
+        assertTrue(event.message.contains("timed out", ignoreCase = true))
+        assertTrue(event.message.contains("destructive work", ignoreCase = true))
+        assertFalse(event.message.contains("not executed", ignoreCase = true))
+        assertFalse(event.message.contains("no destructive work", ignoreCase = true))
+
+        val second = processor().processPending()
+        assertEquals(0, second.processed)
+        assertEquals(1, resetCalls.size)
+    }
+
+    @Test
+    fun `timed out report under debug blocked is never reported as not executed`() = runBlocking {
+        resetResult = ResetResult.DebugBlocked(
+            "Debug Mode is ON — device reset was not executed",
+            report = WipeReport(
+                listOf(
+                    WipeAttemptResult(
+                        backendId = "root",
+                        capability = WipeCapability.BEST_EFFORT,
+                        outcome = WipeOutcome.TIMED_OUT,
+                        message = "timed out",
+                    ),
+                ),
+            ),
+        )
+        seed("c1", type = "force_reset")
+
+        processor().processPending()
+
+        assertEquals("failed", dao.commands.getValue("c1").state)
+        assertEquals("executing->failed", queued().last())
+        assertEquals("best_effort_partial", queuedTransitions.last().resultCode)
+        val event = emitted.single()
+        assertEquals(RemoteEvent.Kind.COMMAND_FAILED, event.kind)
+        assertTrue(event.title.contains("partial", ignoreCase = true))
+        assertTrue(event.message.contains("timed-out attempts: root", ignoreCase = true))
+        assertFalse(event.message.contains("not executed", ignoreCase = true))
+        assertFalse(event.message.contains("no destructive work", ignoreCase = true))
     }
 
     @Test

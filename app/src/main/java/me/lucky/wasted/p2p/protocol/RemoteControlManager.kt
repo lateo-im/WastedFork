@@ -86,7 +86,7 @@ class RemoteControlManager(
     fun executeLocalReset(): P2PResetCommandHandler.ExecutionResult {
         Log.d(TAG, "Local action requested")
         val result = P2PResetCommandHandler.mapResult(ResetExecutor.create(context).execute())
-        if (!result.success) Log.i(TAG, "Local action not executed: ${result.ackStatus}")
+        if (!result.success) Log.i(TAG, "Local reset did not complete: ${result.ackStatus}")
         return result
     }
 
@@ -160,7 +160,7 @@ class RemoteControlManager(
     ) {
         scope.launch {
             try {
-                sendResetAck(peerId, peerName, result.ackStatus, result.ackReason)
+                sendResetAck(peerId, peerName, result)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -169,13 +169,19 @@ class RemoteControlManager(
         }
     }
 
-    private suspend fun sendResetAck(peerId: String, peerName: String, status: String, reason: String? = null) {
+    private suspend fun sendResetAck(
+        peerId: String,
+        peerName: String,
+        result: P2PResetCommandHandler.ExecutionResult,
+    ) {
         val peer = peerDao.getPeerById(peerId) ?: return
         val payload = mapOf(
-            "status" to status,
+            "status" to result.ackStatus,
             "deviceName" to getDeviceName(),
             "deviceId" to getDeviceId(),
-            "reason" to reason,
+            "reason" to result.ackReason,
+            "attempts" to result.attemptSummaries,
+            "possiblyDestructiveAttempt" to result.possiblyDestructiveAttempt,
         )
         val message = Message(
             fromDeviceId = getDeviceId(),

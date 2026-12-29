@@ -858,6 +858,121 @@ class WipeOrchestratorTest {
         }
     }
 
+    @Test
+    fun `best effort timeout followed by debug mode on returns honest partial instead of debug blocked`() {
+        val started = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        var debug = false
+        val root = FakeWipeBackend(
+            id = "root_timeout_debug",
+            capability = WipeCapability.BEST_EFFORT,
+            outcome = WipeOutcome.COMPLETED,
+            onAttempt = {
+                debug = true
+                started.countDown()
+                release.await()
+            },
+        )
+        val manual = backend(
+            "manual_timeout_debug",
+            WipeCapability.BEST_EFFORT,
+            WipeOutcome.COMPLETED,
+        )
+        val policy = WipeTimeoutPolicy(
+            fullResetAttemptTimeoutMs = 100,
+            bestEffortAttemptTimeoutMs = 100,
+            bestEffortOverallBudgetMs = 1_000,
+        )
+        try {
+            val result = WipeOrchestrator(
+                listOf(root, manual),
+                policy,
+                isDebugModeOn = { debug },
+            ).execute()
+
+            assertTrue(started.await(1, TimeUnit.SECONDS))
+            assertTrue(result is ResetResult.Partial)
+            val partial = result as ResetResult.Partial
+            val attempt = partial.report.attempts.single()
+            assertEquals("root_timeout_debug", attempt.backendId)
+            assertEquals(WipeOutcome.TIMED_OUT, attempt.outcome)
+            assertEquals(listOf("manual_timeout_debug"), partial.blockedBackendIds)
+            assertEquals(0, manual.attemptCalls)
+            assertTrue(partial.message.contains("timed out", ignoreCase = true))
+            assertTrue(
+                partial.message.contains("may have performed destructive work", ignoreCase = true),
+            )
+            assertTrue(partial.message.contains("Debug Mode", ignoreCase = true))
+            assertTrue(partial.message.contains("blocked", ignoreCase = true))
+            assertFalse(partial.message.contains("not executed", ignoreCase = true))
+            assertFalse(partial.message.contains("no destructive work", ignoreCase = true))
+        } finally {
+            release.countDown()
+            awaitAttemptFinished("root_timeout_debug")
+        }
+    }
+
+    @Test
+    fun `full reset timeout followed by debug mode on returns partial with coherent blocked ids`() {
+        var debug = false
+        val hung = backend(
+            "do_timeout_debug",
+            WipeCapability.FULL_RESET,
+            WipeOutcome.TIMED_OUT,
+            message = "Backend timed out after 100 ms; result not accepted or confirmed",
+            onAttempt = { debug = true },
+        )
+        val legacy = backend(
+            "legacy_blocked_by_debug",
+            WipeCapability.FULL_RESET,
+            WipeOutcome.ACCEPTED,
+        )
+        val manual = backend(
+            "manual_blocked_by_debug",
+            WipeCapability.BEST_EFFORT,
+            WipeOutcome.COMPLETED,
+        )
+
+        val result = WipeOrchestrator(listOf(hung, legacy, manual)) { debug }.execute()
+
+        assertTrue(result is ResetResult.Partial)
+        val partial = result as ResetResult.Partial
+        assertEquals(listOf("do_timeout_debug"), partial.report.attempts.map { it.backendId })
+        assertEquals(WipeOutcome.TIMED_OUT, partial.report.attempts.single().outcome)
+        assertEquals(
+            listOf("legacy_blocked_by_debug", "manual_blocked_by_debug"),
+            partial.blockedBackendIds,
+        )
+        assertEquals(0, legacy.attemptCalls)
+        assertEquals(0, manual.attemptCalls)
+        assertTrue(partial.message.contains("timed out", ignoreCase = true))
+        assertFalse(partial.message.contains("not executed", ignoreCase = true))
+        assertFalse(partial.message.contains("no destructive work", ignoreCase = true))
+    }
+
+    @Test
+    fun `timed out full reset followed by best effort completion reports unconfirmed reset`() {
+        val full = backend(
+            "do_timeout_then_best_effort",
+            WipeCapability.FULL_RESET,
+            WipeOutcome.TIMED_OUT,
+            message = "Backend timed out after 100 ms; result not accepted or confirmed",
+        )
+        val manual = backend(
+            "manual_after_full_timeout",
+            WipeCapability.BEST_EFFORT,
+            WipeOutcome.COMPLETED,
+        )
+
+        val result = WipeOrchestrator(listOf(full, manual)) { false }.execute()
+
+        assertTrue(result is ResetResult.BestEffort)
+        val bestEffort = result as ResetResult.BestEffort
+        assertTrue(bestEffort.message.contains("not confirmed", ignoreCase = true))
+        assertFalse(bestEffort.message.contains("not initiated", ignoreCase = true))
+        assertEquals(WipeOutcome.TIMED_OUT, bestEffort.report.attempts.first().outcome)
+    }
+
     private fun awaitAttemptFinished(backendId: String) {
         val deadlineNs = System.nanoTime() + TimeUnit.SECONDS.toNanos(3)
         while (WipeAttemptRegistry.isInFlight(backendId) && System.nanoTime() < deadlineNs) {

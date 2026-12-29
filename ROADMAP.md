@@ -36,8 +36,10 @@ to v4.0.1, signing, and publishing a refreshed pre-release. F17 (Debug Mode star
 unlocked storage robustness, NEW-08 storage/test hardening) and F18 (NEW-02 local trigger process
 anchor, NEW-03 P2P local reset off-main) are complete (2026-12-29); NEW-04 was reclassified — not a
 defect — by owner D15, and F18-corr removes the dispatch rejection so duplicate local triggers are
-accepted and queued sequentially. F19 and F20 remain pending. Stable promotion still requires
-project-owner approval and tester coverage/sign-off (D9/D14/OPEN-2).
+accepted and queued sequentially. F19 (timeout outcome honesty, outbox chain blocking, tile
+lifecycle/test closure) is complete (2026-12-29); only the F20 verification gate remains pending.
+Stable promotion still requires project-owner approval and tester coverage/sign-off
+(D9/D14/OPEN-2).
 
 ## Operating rules
 
@@ -804,8 +806,8 @@ stable; tester coverage/sign-off remains required (D9/D14/OPEN-2).
 
 ### F17 — Debug Mode startup reconciliation and unlocked storage robustness (NEW-01, NEW-07, NEW-08 storage/tests)
 
-**Status:** Complete (2026-12-29); F20 independent verification pending. F19 and F20 remain
-pending; `v4.0.0` remains a pre-release marked OUTDATED.
+**Status:** Complete (2026-12-29); F20 independent verification pending. `v4.0.0` remains a
+pre-release marked OUTDATED.
 
 - [x] Fix startup/unlock reconciliation between credential-protected state and the DPS mirror:
       direct-boot `debug_mode_on`/`debug_mode_off` must survive unlock; conflicting valid values
@@ -845,7 +847,7 @@ pending; `v4.0.0` remains a pre-release marked OUTDATED.
 ### F18 — Local trigger process anchoring and P2P local reset off-main (NEW-02, NEW-03; NEW-04 reclassified)
 
 **Status:** Complete (2026-12-29); NEW-04 rejection corrected in F18-corr below; F20 verification
-pending. F19 and F20 remain pending; `v4.0.0` remains a pre-release marked OUTDATED.
+pending. `v4.0.0` remains a pre-release marked OUTDATED.
 
 - [x] Anchor the local-trigger destructive sequence to a foreground/process-important component
       (e.g. dedicated foreground service/action) instead of unanchored daemon threads; complete
@@ -886,8 +888,8 @@ pending. F19 and F20 remain pending; `v4.0.0` remains a pre-release marked OUTDA
 
 ### F18-corr — Accept and queue duplicate local triggers (D15; corrects NEW-04)
 
-**Status:** Complete (2026-12-29); F20 verification pending. F19 and F20 remain pending;
-`v4.0.0` remains a pre-release marked OUTDATED.
+**Status:** Complete (2026-12-29); F20 verification pending. `v4.0.0` remains a pre-release marked
+OUTDATED.
 
 - [x] Record owner decision D15 in `DECISIONS.md` (linked to D13/D14) and update the superseded part
       of D14: a double wipe is acceptable and preferable to a missed wipe, so a recognized local
@@ -923,15 +925,47 @@ pending. F19 and F20 remain pending; `v4.0.0` remains a pre-release marked OUTDA
 
 ### F19 — Timeout outcome honesty, outbox chain blocking, remaining UI/test closure (NEW-05, NEW-06, NEW-08 remaining)
 
-- [ ] Treat `TIMED_OUT` attempts as possibly destructive for outcome wording: `TIMED_OUT` followed
+**Status:** Complete (2026-12-29); F20 verification pending. `v4.0.0` remains a pre-release marked
+OUTDATED.
+
+- [x] Treat `TIMED_OUT` attempts as possibly destructive for outcome wording: `TIMED_OUT` followed
       by Debug Mode ON must not report "no destructive work"; return an honest partial/neutral
       outcome and pass report/attempt details into P2P ACK mapping. Add root/ACK/remote tests.
-- [ ] Stop the outbox transition chain for a command after `Drop` or exhausted attempts; do not send
+- [x] Stop the outbox transition chain for a command after `Drop` or exhausted attempts; do not send
       later transitions out of order; add tests for fatal first transition and max-attempt
       exhaustion.
-- [ ] Complete remaining NEW-08 items: cancel tile status refresh in `onStopListening`/lifecycle,
+- [x] Complete remaining NEW-08 items: cancel tile status refresh in `onStopListening`/lifecycle,
       close leftover test gaps, update public-safe `REVIEWS.md`/`ROADMAP.md` evidence and any
       affected docs/CHANGELOG.
+- Evidence (2026-12-29): `WipeOrchestrator` treats completed or timed-out attempts as possibly
+  destructive at mid-sequence Debug Mode boundaries, returning `Partial` with the preserved report
+  and blocked remaining backend IDs (including full-reset timeouts and all remaining full-reset +
+  best-effort IDs) and timeout-safe wording; timed-out full resets in best-effort results report the
+  factory reset as unconfirmed, and failure messages prefer timeout details. P2P
+  `P2PResetCommandHandler.ExecutionResult` carries the `WipeReport`, attempted backend IDs/outcome
+  summaries, and a possibly-destructive flag; `RemoteControlManager` sends these in `RESET_ACK` and
+  `P2PController` passes them to `resetAckMessage`, which never claims "no destructive work"/"not
+  executed" after timed-out attempts (defensive `DebugBlocked`+timeout mapping also becomes honest
+  `partial`). Remote `force_reset` maps timeout `Partial` (and defensive timeout `DebugBlocked`) to
+  terminal `failed` + `best_effort_partial` with honest events. `RemoteSyncCoordinator.drainOutbox`
+  cancels and removes the rest of a command's transition chain on `Drop`, malformed entry, or
+  exhausted `maxAttempts` and blocks later entries in the same drain; new query-only
+  `RemoteCommandDao.deleteOutboxForCommand` implemented by Room/DirectBoot/Fake DAO (no schema
+  change). NEW-08 tile lifecycle is handled by JVM-testable `TileStatusRefreshCoordinator`:
+  `TileService` cancels the in-flight refresh in `onStopListening`/`onDestroy`, suppresses late
+  results, gates apply on active listening lifecycle, and null-checks `qsTile` before updating.
+  New tests: `WipeOrchestratorTest` +3 (best-effort timeout + Debug ON, full-reset timeout + Debug
+  ON coherent blocked IDs, timeout best-effort wording), `ResetExecutorTest` +1,
+  `P2PResetCommandHandlerTest` +2 (report propagation/ACK mapping, timeout report never "no
+  destructive"), `RemoteCommandProcessorTest` +2 (timeout partial terminal/event, timeout
+  DebugBlocked honest), `RemoteSyncCoordinatorTest` +2 (Drop chain stop, maxAttempts chain stop
+  without out-of-order sends), `DirectBootCommandDaoTest` +1 (per-command outbox delete),
+  `TileStatusRefreshCoordinatorTest` (5: delivery/failure, stop cancellation/late suppression,
+  restart stale-result suppression, destroy suppression, static guard) and
+  `WipeStatusRefreshTest` static guard extended for tile lifecycle/null checks. 486 JVM tests total
+  (53 suites), `assembleDebug`, unsigned `assembleRelease`, web tests 94/94 passed locally;
+  generated assets inspected and restored. Non-destructive only; device/tester gates remain per
+  `TESTER_GUIDE.md` (D9/D14/OPEN-2). Commit/CI evidence recorded in the follow-up docs commit.
 
 ### F20 — Review-2 verification gate and v4.0.1 readiness (NEW-01–NEW-08)
 
