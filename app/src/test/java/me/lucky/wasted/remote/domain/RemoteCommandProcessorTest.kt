@@ -1,6 +1,12 @@
 package me.lucky.wasted.remote.domain
 
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 
 import me.lucky.wasted.Preferences
 import me.lucky.wasted.admin.ResetResult
@@ -10,8 +16,12 @@ import me.lucky.wasted.remote.data.RemoteCredentialStore
 import me.lucky.wasted.remote.testing.FakeRemoteCommandDao
 import me.lucky.wasted.testing.InMemorySharedPreferences
 
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -22,16 +32,22 @@ class RemoteCommandProcessorTest {
         val attemptedTransitions = mutableListOf<TransitionCommandParams>()
         val failures = ArrayDeque<Throwable>()
         var failAll = false
+        var transitionGate: CompletableDeferred<Unit>? = null
+        var reconcileCalls = 0
+        var reconcileResponse: RemoteReconcileResponse? = null
 
         override suspend fun ensureAnonymousSession(forceNew: Boolean) = Unit
 
         override suspend fun claimEnrollment(params: ClaimEnrollmentParams): RemoteDeviceDto =
             error("not used")
 
-        override suspend fun reconcile(params: ReconcileParams): RemoteReconcileResponse =
-            error("not used")
+        override suspend fun reconcile(params: ReconcileParams): RemoteReconcileResponse {
+            reconcileCalls++
+            return reconcileResponse ?: error("not used")
+        }
 
         override suspend fun transitionCommand(params: TransitionCommandParams): RemoteCommandDto {
+            transitionGate?.await()
             attemptedTransitions.add(params)
             if (failAll) throw RemoteException(RemoteError.Network)
             failures.removeFirstOrNull()?.let { throw it }
@@ -63,6 +79,9 @@ class RemoteCommandProcessorTest {
     private val debugWrites = mutableListOf<Boolean>()
     private var debugWriteFails = false
     private val emitted = mutableListOf<RemoteEvent>()
+    private val queuedTransitions = mutableListOf<TransitionCommandParams>()
+    private var queueFailure: Throwable? = null
+    private var queueGate: CompletableDeferred<Unit>? = null
 
     private fun seed(commandId: String, type: String = "reset_timer", state: String = "queued") {
         dao.commands[commandId] = RemoteCommandJournalEntity(
@@ -75,10 +94,50 @@ class RemoteCommandProcessorTest {
         )
     }
 
+    private fun coordinator(
+        backingApi: RemoteApi = api,
+        timeoutMillis: Long = 10_000L,
+    ) = RemoteSyncCoordinator(
+        api = backingApi,
+        dao = dao,
+        credentials = credentials,
+        statusProvider = {
+            LocalRemoteStatus(
+                appliedGlobalSettingsRevision = 0L,
+                appliedDeviceSettingsRevision = 0L,
+                lockTimerMinutes = 1440,
+                usbTriggerEnabled = true,
+                lockTriggerEnabled = true,
+                timerRemainingSeconds = 0L,
+                timerRunning = false,
+                debugMode = debug,
+                resetSupported = true,
+                remoteEnabled = true,
+                batteryPercent = 73,
+                batteryCharging = false,
+                appVersion = "4.0.0",
+                androidSdk = 34,
+                androidRelease = "14",
+            )
+        },
+        settingsApplier = object : RemoteSettingsApplierPort {
+            override fun applyLockTimerMinutes(minutes: Int) = Unit
+            override fun applyUsbTrigger(enabled: Boolean) = Unit
+            override fun applyLockTrigger(enabled: Boolean) = Unit
+        },
+        isRemoteAvailable = { true },
+        events = RemoteEventSink { emitted.add(it) },
+        clock = { now },
+        transitionTimeoutMillis = timeoutMillis,
+    )
+
     private fun processor(
         debugProvider: () -> Boolean = { debug },
         bootDebugProvider: (() -> Boolean)? = null,
         setDebugModeProvider: ((Boolean) -> Unit)? = null,
+        queueProvider: (suspend (TransitionCommandParams) -> Unit)? = null,
+        resetProvider: (() -> ResetResult)? = null,
+        outboxQueueTimeoutMillis: Long = 2_000L,
     ) = RemoteCommandProcessor(
         api = api,
         dao = dao,
@@ -99,15 +158,26 @@ class RemoteCommandProcessorTest {
             }
             Unit
         },
-        reset = {
+        reset = resetProvider ?: {
             resetResult.also { resetCalls.add(it) }
+        },
+        queueTransition = queueProvider ?: { params ->
+            queueFailure?.let { throw it }
+            queueGate?.await()
+            queuedTransitions.add(params)
+            Unit
         },
         lock = { lockCalls++; true },
         events = RemoteEventSink { emitted.add(it) },
         clock = { now },
+        outboxQueueTimeoutMillis = outboxQueueTimeoutMillis,
     )
 
     private fun sent() = api.transitions.map {
+        "${it.expectedState.name.lowercase()}->${it.newState.name.lowercase()}"
+    }
+
+    private fun queued() = queuedTransitions.map {
         "${it.expectedState.name.lowercase()}->${it.newState.name.lowercase()}"
     }
 
@@ -164,9 +234,11 @@ class RemoteCommandProcessorTest {
 
         processor().processPending()
 
-        assertEquals(listOf("queued->received", "received->debug_blocked"), sent())
+        assertEquals(listOf("queued->received", "received->debug_blocked"), queued())
+        assertEquals("debug_mode", queuedTransitions.last().resultCode)
         assertEquals("debug_blocked", dao.commands.getValue("c1").state)
         assertTrue(resetCalls.isEmpty())
+        assertTrue(api.attemptedTransitions.isEmpty())
         assertEquals(listOf(RemoteEvent.Kind.DEBUG_BLOCKED), emitted.map { it.kind })
     }
 
@@ -183,7 +255,8 @@ class RemoteCommandProcessorTest {
             assertEquals("debug_blocked", dao.commands.getValue("c1").state)
             assertTrue(resetCalls.isEmpty())
             assertTrue(api.transitions.isEmpty())
-            assertTrue(api.attemptedTransitions.isNotEmpty())
+            assertTrue(api.attemptedTransitions.isEmpty())
+            assertEquals(listOf("queued->received", "received->debug_blocked"), queued())
             assertEquals(listOf(RemoteEvent.Kind.DEBUG_BLOCKED), emitted.map { it.kind })
         }
 
@@ -209,7 +282,12 @@ class RemoteCommandProcessorTest {
         assertEquals("debug_blocked", row.state)
         assertEquals(now, row.executingAt)
         assertEquals(now, row.terminalAt)
-        assertEquals("executing->debug_blocked", sent().last())
+        assertEquals(
+            listOf("queued->received", "received->executing", "executing->debug_blocked"),
+            queued(),
+        )
+        assertEquals("debug_mode", queuedTransitions.last().resultCode)
+        assertTrue(api.attemptedTransitions.isEmpty())
         assertEquals(listOf(RemoteEvent.Kind.DEBUG_BLOCKED), emitted.map { it.kind })
     }
 
@@ -224,7 +302,11 @@ class RemoteCommandProcessorTest {
         assertEquals(1, resetCalls.size)
         assertEquals("reset_initiated", dao.commands.getValue("c1").state)
         assertTrue(api.transitions.isEmpty())
-        assertTrue(api.attemptedTransitions.isNotEmpty())
+        assertTrue(api.attemptedTransitions.isEmpty())
+        assertEquals(
+            listOf("queued->received", "received->executing", "executing->reset_initiated"),
+            queued(),
+        )
         assertEquals(listOf(RemoteEvent.Kind.FORCE_RESET_INITIATED), emitted.map { it.kind })
     }
 
@@ -236,8 +318,10 @@ class RemoteCommandProcessorTest {
 
         assertEquals(
             listOf("queued->received", "received->executing", "executing->reset_initiated"),
-            sent(),
+            queued(),
         )
+        assertEquals("accepted", queuedTransitions.last().resultCode)
+        assertTrue(sent().isEmpty())
         assertEquals("reset_initiated", dao.commands.getValue("c1").state)
         assertEquals(1, resetCalls.size)
         assertEquals(listOf(RemoteEvent.Kind.FORCE_RESET_INITIATED), emitted.map { it.kind })
@@ -268,8 +352,8 @@ class RemoteCommandProcessorTest {
         assertEquals(1, first.processed)
         assertEquals(1, resetCalls.size)
         assertEquals("failed", dao.commands.getValue("c1").state)
-        assertEquals("executing->failed", sent().last())
-        assertEquals("best_effort", api.transitions.last().resultCode)
+        assertEquals("executing->failed", queued().last())
+        assertEquals("best_effort", queuedTransitions.last().resultCode)
         assertEquals(listOf(RemoteEvent.Kind.COMMAND_FAILED), emitted.map { it.kind })
         assertFalse(emitted.single().kind == RemoteEvent.Kind.FORCE_RESET_INITIATED)
         assertTrue(emitted.single().message.contains("Best-effort", ignoreCase = true))
@@ -290,8 +374,9 @@ class RemoteCommandProcessorTest {
 
         assertEquals(1, resetCalls.size)
         assertEquals("failed", dao.commands.getValue("c1").state)
-        assertEquals("executing->failed", sent().last())
-        assertEquals("failed", api.transitions.last().resultCode)
+        assertEquals("executing->failed", queued().last())
+        assertEquals("failed", queuedTransitions.last().resultCode)
+        assertTrue(api.attemptedTransitions.isEmpty())
     }
 
     @Test
@@ -305,10 +390,12 @@ class RemoteCommandProcessorTest {
 
             assertEquals("failed", dao.commands.getValue("c1").state)
             assertTrue(resetCalls.isEmpty())
-            val attempted = api.attemptedTransitions.single()
-            assertEquals(RemoteCommandState.EXECUTING, attempted.expectedState)
-            assertEquals(RemoteCommandState.FAILED, attempted.newState)
-            assertEquals("interrupted_before_reset", attempted.resultCode)
+            assertTrue(api.attemptedTransitions.isEmpty())
+            assertEquals(
+                listOf("queued->received", "received->executing", "executing->failed"),
+                queued(),
+            )
+            assertEquals("interrupted_before_reset", queuedTransitions.last().resultCode)
             assertEquals(listOf(RemoteEvent.Kind.COMMAND_FAILED), emitted.map { it.kind })
         }
 
@@ -636,5 +723,311 @@ class RemoteCommandProcessorTest {
         assertEquals("failed", dao.commands.getValue("c1").state)
         assertEquals(listOf(RemoteEvent.Kind.COMMAND_FAILED), emitted.map { it.kind })
         assertTrue(debugWrites.isEmpty())
+    }
+
+    @Test
+    fun `force reset invokes reset immediately after marker and persists terminal state first`() =
+        runBlocking {
+            val resetObservedStates = mutableListOf<String>()
+            var queuedDuringReset = -1
+            val queueStates = mutableListOf<String>()
+            seed("c1", type = "force_reset")
+
+            val outcome = withTimeout(2_000) {
+                processor(
+                    resetProvider = {
+                        resetObservedStates.add(dao.commands.getValue("c1").state)
+                        queuedDuringReset = queuedTransitions.size
+                        ResetResult.Initiated("Device reset initiated").also { resetCalls.add(it) }
+                    },
+                    queueProvider = { params ->
+                        queueStates.add(dao.commands.getValue(params.commandId).state)
+                        queuedTransitions.add(params)
+                    },
+                ).processPending()
+            }
+
+            assertEquals(1, outcome.processed)
+            assertEquals(1, resetCalls.size)
+            assertEquals(listOf("executing"), resetObservedStates)
+            assertEquals(0, queuedDuringReset)
+            assertTrue(queueStates.isNotEmpty())
+            assertTrue(queueStates.all { it == "reset_initiated" })
+            assertEquals(
+                listOf("queued->received", "received->executing", "executing->reset_initiated"),
+                queued(),
+            )
+            assertEquals("reset_initiated", dao.commands.getValue("c1").state)
+        }
+
+    @Test
+    fun `force reset does not wait for a suspending server transition`() = runBlocking {
+        api.transitionGate = CompletableDeferred()
+        seed("c1", type = "force_reset")
+        val coordinator = coordinator()
+
+        val outcome = withTimeout(1_000) {
+            processor(queueProvider = coordinator::queueTransition).processPending()
+        }
+
+        assertEquals(1, outcome.processed)
+        assertEquals(1, resetCalls.size)
+        assertEquals("reset_initiated", dao.commands.getValue("c1").state)
+        assertEquals(3, dao.outbox.size)
+        assertTrue(api.attemptedTransitions.isEmpty())
+    }
+
+    @Test
+    fun `outbox queue error never blocks or alters force reset result`() = runBlocking {
+        queueFailure = IllegalStateException("outbox unavailable")
+        seed("c1", type = "force_reset")
+
+        val outcome = withTimeout(1_000) { processor().processPending() }
+
+        assertEquals(1, outcome.processed)
+        assertEquals(1, resetCalls.size)
+        assertEquals("reset_initiated", dao.commands.getValue("c1").state)
+        assertEquals(listOf(RemoteEvent.Kind.FORCE_RESET_INITIATED), emitted.map { it.kind })
+    }
+
+    @Test
+    fun `outbox queue timeout never blocks or alters force reset result`() = runBlocking {
+        queueGate = CompletableDeferred()
+        seed("c1", type = "force_reset")
+
+        val outcome = withTimeout(1_000) {
+            processor(outboxQueueTimeoutMillis = 50L).processPending()
+        }
+
+        assertEquals(1, outcome.processed)
+        assertEquals(1, resetCalls.size)
+        assertEquals("reset_initiated", dao.commands.getValue("c1").state)
+        assertEquals(listOf(RemoteEvent.Kind.FORCE_RESET_INITIATED), emitted.map { it.kind })
+        assertTrue(queuedTransitions.isEmpty())
+    }
+
+    @Test
+    fun `debug blocked force reset queues notifications after local terminal state`() =
+        runBlocking {
+            debug = true
+            val queueStates = mutableListOf<String>()
+            seed("c1", type = "force_reset")
+
+            processor(
+                queueProvider = { params ->
+                    queueStates.add(dao.commands.getValue(params.commandId).state)
+                    queuedTransitions.add(params)
+                },
+            ).processPending()
+
+            assertEquals(listOf("debug_blocked"), queueStates.distinct())
+            assertEquals(listOf("queued->received", "received->debug_blocked"), queued())
+            assertEquals("debug_blocked", dao.commands.getValue("c1").state)
+        }
+
+    @Test
+    fun `expire missing pending between marker re-read and update keeps row expired`() =
+        runBlocking {
+            seed("c1", type = "force_reset")
+            dao.beforeUpdate = { _, _, state ->
+                if (state == "executing") dao.expireMissingPending(listOf("other"), now)
+            }
+
+            val outcome = processor().processPending()
+
+            assertEquals(1, outcome.failed)
+            assertEquals("expired", dao.commands.getValue("c1").state)
+            assertTrue(resetCalls.isEmpty())
+            assertTrue(queuedTransitions.isEmpty())
+            assertTrue(emitted.isEmpty())
+        }
+
+    @Test
+    fun `row expired before marker re-read leaves row expired and reset uncalled`() = runBlocking {
+        seed("c1", type = "force_reset")
+        dao.beforeCommandRead = { id ->
+            if (id == "c1") dao.expireMissingPending(emptyList(), now)
+        }
+
+        val outcome = processor().processPending()
+
+        assertEquals(1, outcome.failed)
+        assertEquals("expired", dao.commands.getValue("c1").state)
+        assertTrue(resetCalls.isEmpty())
+        assertTrue(queuedTransitions.isEmpty())
+        assertTrue(emitted.isEmpty())
+    }
+
+    @Test
+    fun `debug blocked path does not resurrect an expired force reset`() = runBlocking {
+        debug = true
+        seed("c1", type = "force_reset")
+        dao.beforeUpdate = { _, _, state ->
+            if (state == "debug_blocked") dao.expireMissingPending(emptyList(), now)
+        }
+
+        val outcome = processor().processPending()
+
+        assertEquals(1, outcome.failed)
+        assertEquals("expired", dao.commands.getValue("c1").state)
+        assertTrue(resetCalls.isEmpty())
+        assertTrue(queuedTransitions.isEmpty())
+        assertTrue(emitted.isEmpty())
+    }
+
+    @Test
+    fun `concurrent terminal update and redelivery while executing are not overwritten`() =
+        runBlocking {
+            val started = CountDownLatch(1)
+            val release = CountDownLatch(1)
+            seed("c1", type = "force_reset")
+            val proc = processor(
+                resetProvider = {
+                    started.countDown()
+                    check(release.await(5, TimeUnit.SECONDS)) { "reset release timeout" }
+                    ResetResult.Initiated("Device reset initiated").also { resetCalls.add(it) }
+                },
+            )
+
+            val job = async(Dispatchers.Default) { proc.processPending() }
+            try {
+                assertTrue(started.await(5, TimeUnit.SECONDS))
+                assertEquals("executing", dao.commands.getValue("c1").state)
+                val redelivered = dao.insertCommand(
+                    RemoteCommandJournalEntity(
+                        commandId = "c1",
+                        type = "force_reset",
+                        state = "queued",
+                        receivedAt = now,
+                        executingAt = null,
+                        terminalAt = null,
+                    ),
+                )
+                assertEquals(-1L, redelivered)
+                assertEquals(0, dao.expireMissingPending(emptyList(), now + 1))
+                assertEquals(
+                    1,
+                    dao.updateCommandState(
+                        "c1",
+                        listOf("executing"),
+                        "failed",
+                        now,
+                        now + 1,
+                    ),
+                )
+                assertEquals("failed", dao.commands.getValue("c1").state)
+            } finally {
+                release.countDown()
+            }
+
+            val outcome = withTimeout(5_000) { job.await() }
+            assertEquals(1, outcome.processed)
+            assertEquals(1, resetCalls.size)
+            assertEquals("failed", dao.commands.getValue("c1").state)
+            assertTrue(queuedTransitions.isEmpty())
+        }
+
+    @Test
+    fun `multi engine concurrent force reset executes once`() = runBlocking {
+        val started = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        seed("c1", type = "force_reset")
+        val first = processor(
+            resetProvider = {
+                started.countDown()
+                check(release.await(5, TimeUnit.SECONDS)) { "reset release timeout" }
+                ResetResult.Initiated("Device reset initiated").also { resetCalls.add(it) }
+            },
+        )
+        val second = processor()
+
+        val firstJob = async(Dispatchers.Default) { first.processPending() }
+        try {
+            assertTrue(started.await(5, TimeUnit.SECONDS))
+        } catch (failure: Throwable) {
+            release.countDown()
+            throw failure
+        }
+        val secondJob = async(Dispatchers.Default) { second.processPending() }
+        try {
+            delay(100)
+            assertTrue(resetCalls.isEmpty())
+        } finally {
+            release.countDown()
+        }
+
+        val firstOutcome = withTimeout(5_000) { firstJob.await() }
+        val secondOutcome = withTimeout(5_000) { secondJob.await() }
+
+        assertEquals(1, firstOutcome.processed)
+        assertEquals(0, secondOutcome.processed)
+        assertEquals(1, resetCalls.size)
+        assertEquals("reset_initiated", dao.commands.getValue("c1").state)
+        assertEquals(
+            listOf("queued->received", "received->executing", "executing->reset_initiated"),
+            queued(),
+        )
+    }
+
+    @Test
+    fun `reconcile waits for the processor journal lock`() = runBlocking {
+        val started = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        seed("c1", type = "force_reset")
+        api.reconcileResponse = RemoteReconcileResponse(
+            serverTime = "t",
+            device = RemoteDeviceDto(
+                id = "device-1",
+                accountId = "account-1",
+                installationId = "installation-1",
+                name = "Phone",
+                enrolledAt = "t",
+            ),
+            settings = RemoteSettingsDto(
+                globalRevision = 0L,
+                deviceRevision = 0L,
+                lockTimerMinutes = 1440,
+                usbTriggerEnabled = true,
+                lockTriggerEnabled = true,
+                initialized = true,
+            ),
+            commands = emptyList(),
+        )
+        val coordinator = coordinator()
+        val proc = processor(
+            queueProvider = coordinator::queueTransition,
+            resetProvider = {
+                started.countDown()
+                check(release.await(5, TimeUnit.SECONDS)) { "reset release timeout" }
+                ResetResult.Initiated("Device reset initiated").also { resetCalls.add(it) }
+            },
+        )
+
+        val processorJob = async(Dispatchers.Default) { proc.processPending() }
+        try {
+            assertTrue(started.await(5, TimeUnit.SECONDS))
+        } catch (failure: Throwable) {
+            release.countDown()
+            throw failure
+        }
+        val reconcileJob = async(Dispatchers.Default) { coordinator.syncNow() }
+        try {
+            val enteredWhileProcessorHeldLock = withTimeoutOrNull(200) {
+                while (api.reconcileCalls == 0) delay(10)
+                true
+            }
+            assertNull(enteredWhileProcessorHeldLock)
+        } finally {
+            release.countDown()
+        }
+
+        val syncOutcome = withTimeout(5_000) { reconcileJob.await() }
+        val processorOutcome = withTimeout(5_000) { processorJob.await() }
+
+        assertTrue(syncOutcome is SyncOutcome.Success)
+        assertEquals(1, api.reconcileCalls)
+        assertEquals(1, processorOutcome.processed)
+        assertEquals(1, resetCalls.size)
+        assertEquals("reset_initiated", dao.commands.getValue("c1").state)
     }
 }

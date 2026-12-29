@@ -386,30 +386,42 @@ Target `RemoteCommandProcessor.executeForceReset` behavior:
 
 1. **No support pre-check gate.** Remove `resetSupported` from the processor/`RemoteEngine` wiring;
    `ResetExecutor`/orchestrator decides per backend.
-2. **Debug Mode first.** If Debug Mode is ON/unreadable, persist local terminal `debug_blocked` and
-   attempt to notify the server (`received`/`executing` → `debug_blocked`, whichever applies) as
-   best-effort; emit the local event; **zero** reset calls. Server transition failure must not
+2. **Debug Mode first.** If Debug Mode is ON/unreadable, persist local terminal `debug_blocked`
+   first and enqueue the matching server notification (`queued` → `received` when needed, then
+   `received`/`executing` → `debug_blocked`) in the bounded best-effort outbox; emit the local
+   event; **zero** reset calls. No server transition is awaited; queue failure/timeout must not
    cause the row to remain pending for destructive retry.
-3. **Attempt marker before the destructive call.** If Debug Mode is OFF, persist the local attempt
-   marker (`executing` with its timestamp) **synchronously before** calling `reset()`. If persisting
-   the marker fails, do **not** call the reset (no unmarked destructive attempt) and report failure.
-   Only after the marker is persisted, optionally/best-effort notify server `→ executing`; its
-   failure is ignored for gating.
-4. **Execute once.** Invoke `reset()` (which re-reads Debug Mode at every backend boundary via
-   `ResetExecutor`). Do not wait for, retry, or require any server transition (including
-   `reset_initiated`) before or after the call.
+3. **Attempt marker before the destructive call.** If Debug Mode is OFF, re-read the row and persist
+   the local attempt marker (`executing` with its timestamp) synchronously and conditionally on the
+   row still being `queued`/`received` **before** calling `reset()`. If the row is no longer pending
+   (for example expired/superseded by reconcile) or persisting the marker fails, do **not** call the
+   reset (no unmarked destructive attempt) and report failure without resurrecting a terminal or
+   expired row. No server transition is sent or awaited before the destructive call.
+4. **Execute immediately.** Invoke `reset()` immediately after the persisted marker (it re-reads
+   Debug Mode at every backend boundary via `ResetExecutor`). Do not wait for, retry, or require
+   any server transition (including `reset_initiated`) before or after the call.
 5. **Persist terminal local state.** After `reset()` returns (or throws—`ResetExecutor` normally
-   catches), persist a terminal, non-retryable local force-reset outcome. Use existing journal states
+   catches), persist a terminal, non-retryable local force-reset outcome conditional on the local
+   `executing` state and before any server notification or event. Use existing journal states
    where compatible (`reset_initiated` when full reset was accepted; a non-retryable terminal state
    for best-effort-only/failed/debug-blocked). The row must never return to `queued`/`received`/
-   `executing` for another destructive attempt. Server transitions/events are best-effort
-   notifications attempted after/around the local decision; their failure must not mark the local
-   command failed or pending.
+   `executing` for another destructive attempt. Force-reset server transitions are queued in the
+   encrypted outbox via `queueTransition` only after the local terminal state is persisted and are
+   drained separately by `drainOutbox` with bounded attempts and a per-call timeout; queue
+   timeout/error and later drain failures never block, retry, or alter the local result. Local
+   events are emitted from the persisted local state. Server transition failure must not mark the
+   local command failed or pending.
 6. **No auto-resume.** On startup/processPending, any `force_reset` row left in `executing` was
-   possibly already attempted: mark it terminal locally (baseline uses `failed` /
-   `interrupted_before_reset`) and notify server best-effort; never call `reset()` for it.
-7. **Redelivery/idempotence.** A repeated server delivery of the same command ID must be ignored by
-   the local journal (`insertCommand` IGNORE + terminal/non-pending state), never re-executed.
+   possibly already attempted: mark it terminal locally (`failed` / `interrupted_before_reset`) and
+   enqueue its best-effort server notification chain in the outbox; never call `reset()` for it.
+7. **Redelivery/idempotence and journal concurrency.** A repeated server delivery of the same
+   command ID is ignored by the local journal (`insertCommand` IGNORE + terminal/non-pending
+   state), never re-executed. Every journal state update is conditional on expected states
+   (`queued`/`received`/`executing`) and callers check the affected row count; force reset re-reads
+   the row before writing the marker so an expired/superseded row stays terminal. Reconcile
+   (`RemoteSyncCoordinator`) and command processing (`RemoteCommandProcessor`) share a process-wide
+   journal lock (`RemoteJournalLock`), serializing `expireMissingPending`/redelivery with marker and
+   terminal writes across engines. Local Room DAO changes are query-only (no schema/migration).
 8. **Direct boot (D13 accepted limitation).** Keep the direct-boot composition and
    `bootPolicy.debugMode` as the fail-closed gate in that mode; remove only the server/support
    pre-gates. Because the direct-boot journal is process-local in memory, a `force_reset` may be
@@ -422,7 +434,12 @@ Target `RemoteCommandProcessor.executeForceReset` behavior:
    `applied` (F2, `debug_mode_write_failed` otherwise).
 
 `RemoteCommandProcessorTest` updates: force reset executes once with all server transitions failing;
+a suspending/non-returning server transition never delays reset and transitions are queued only
+after terminal local state; outbox queue timeout/error never blocks or alters the local result;
 debug ON blocks with zero calls; interrupted `executing` is never executed; redelivered/terminal
-command is never executed; marker persistence failure prevents reset; direct boot uses the correct
-debug gate; other command tests remain unchanged. `RemoteSyncCoordinator`/DAO tests stay green; no
-server schema/migration changes are required.
+command is never executed; marker persistence failure prevents reset; `expireMissingPending` between
+row read and marker leaves the row expired with no reset; concurrent terminal update/redelivery and
+multi-engine runs execute once; reconcile waits on the shared journal lock; direct boot uses the
+correct debug gate; other command tests remain unchanged. `RemoteSyncCoordinator`/DAO tests cover
+bounded outbox retry/timeout, ordered chains, and deferred later transitions; no server
+schema/migration changes are required.

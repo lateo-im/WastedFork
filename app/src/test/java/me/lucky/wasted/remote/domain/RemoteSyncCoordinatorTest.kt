@@ -4,6 +4,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 
 import me.lucky.wasted.remote.data.RemoteCommandJournalEntity
 import me.lucky.wasted.remote.data.RemoteCredentialStore
@@ -44,8 +45,10 @@ class RemoteSyncCoordinatorTest {
         var transitionCalls = 0
         val reconcileFailures = ArrayDeque<Throwable>()
         val transitionFailures = ArrayDeque<Throwable>()
+        val sentTransitions = mutableListOf<TransitionCommandParams>()
         val reconcileStarted = CompletableDeferred<Unit>()
         var gate: CompletableDeferred<Unit>? = null
+        var transitionGate: CompletableDeferred<Unit>? = null
         var response: RemoteReconcileResponse? = null
 
         override suspend fun ensureAnonymousSession(forceNew: Boolean) {
@@ -65,7 +68,9 @@ class RemoteSyncCoordinatorTest {
 
         override suspend fun transitionCommand(params: TransitionCommandParams): RemoteCommandDto {
             transitionCalls++
+            transitionGate?.await()
             transitionFailures.removeFirstOrNull()?.let { throw it }
+            sentTransitions.add(params)
             return RemoteCommandDto(
                 id = params.commandId,
                 actionId = "action",
@@ -90,7 +95,10 @@ class RemoteSyncCoordinatorTest {
     private val sleeps = mutableListOf<Long>()
     private val emitted = mutableListOf<RemoteEvent>()
 
-    private fun coordinator() = RemoteSyncCoordinator(
+    private fun coordinator(
+        retryPolicy: RemoteRetryPolicy = RemoteRetryPolicy(),
+        transitionTimeoutMillis: Long = 10_000L,
+    ) = RemoteSyncCoordinator(
         api = api,
         dao = dao,
         credentials = credentials,
@@ -116,8 +124,10 @@ class RemoteSyncCoordinatorTest {
         isRemoteAvailable = { available },
         settingsApplier = settings,
         events = RemoteEventSink { emitted.add(it) },
+        retryPolicy = retryPolicy,
         clock = { now },
         sleep = { sleeps.add(it) },
+        transitionTimeoutMillis = transitionTimeoutMillis,
     )
 
     private fun command(id: String) = RemoteCommandDto(
@@ -352,5 +362,74 @@ class RemoteSyncCoordinatorTest {
         )
         assertEquals(0, coordinator.drainOutbox())
         assertTrue(dao.outbox.isEmpty())
+    }
+
+    @Test
+    fun `outbox preserves chained order and defers later transitions on retry`() = runBlocking {
+        val coordinator = coordinator()
+        coordinator.queueTransition(
+            TransitionCommandParams("device-1", "c1", RemoteCommandState.QUEUED, RemoteCommandState.RECEIVED),
+        )
+        coordinator.queueTransition(
+            TransitionCommandParams("device-1", "c1", RemoteCommandState.RECEIVED, RemoteCommandState.EXECUTING),
+        )
+        coordinator.queueTransition(
+            TransitionCommandParams(
+                "device-1",
+                "c1",
+                RemoteCommandState.EXECUTING,
+                RemoteCommandState.RESET_INITIATED,
+                resultCode = "accepted",
+            ),
+        )
+        api.transitionFailures.add(RemoteException(RemoteError.Network))
+
+        assertEquals(0, coordinator.drainOutbox())
+
+        assertEquals(1, api.transitionCalls)
+        assertEquals(3, dao.outbox.size)
+        val ordered = dao.outbox.values.sortedBy { it.createdAt }
+        assertEquals(1, ordered[0].attemptCount)
+        assertEquals(0, ordered[1].attemptCount)
+        assertEquals(0, ordered[2].attemptCount)
+        assertTrue(ordered.all { it.nextAttemptAt >= now + 1_000 })
+
+        now += 1_000
+        assertEquals(3, coordinator.drainOutbox())
+        assertTrue(dao.outbox.isEmpty())
+        assertEquals(
+            listOf(
+                "queued->received",
+                "received->executing",
+                "executing->reset_initiated",
+            ),
+            api.sentTransitions.map {
+                "${it.expectedState.name.lowercase()}->${it.newState.name.lowercase()}"
+            },
+        )
+        assertEquals("accepted", api.sentTransitions.last().resultCode)
+    }
+
+    @Test
+    fun `outbox transition timeout is bounded and drops after max attempts`() = runBlocking {
+        api.transitionGate = CompletableDeferred()
+        val coordinator = coordinator(
+            retryPolicy = RemoteRetryPolicy(maxAttempts = 2, baseDelayMillis = 10),
+            transitionTimeoutMillis = 20L,
+        )
+        coordinator.queueTransition(
+            TransitionCommandParams("device-1", "c1", RemoteCommandState.QUEUED, RemoteCommandState.RECEIVED),
+        )
+
+        assertEquals(0, withTimeout(1_000) { coordinator.drainOutbox() })
+        assertEquals(1, dao.outbox.size)
+        val firstAttempt = dao.outbox.values.single()
+        assertEquals(1, firstAttempt.attemptCount)
+        assertTrue(firstAttempt.nextAttemptAt > now)
+
+        now += 10
+        assertEquals(0, withTimeout(1_000) { coordinator.drainOutbox() })
+        assertTrue(dao.outbox.isEmpty())
+        assertEquals(2, api.transitionCalls)
     }
 }

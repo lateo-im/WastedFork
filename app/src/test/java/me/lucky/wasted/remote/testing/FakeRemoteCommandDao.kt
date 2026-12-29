@@ -8,6 +8,9 @@ class FakeRemoteCommandDao : RemoteCommandDao {
     val commands = LinkedHashMap<String, RemoteCommandJournalEntity>()
     val outbox = LinkedHashMap<String, RemoteOutboxEntity>()
     var updateFailure: (commandId: String, state: String) -> Throwable? = { _, _ -> null }
+    var beforeCommandRead: suspend (commandId: String) -> Unit = {}
+    var beforeUpdate: suspend (commandId: String, expectedStates: List<String>, state: String) -> Unit =
+        { _, _, _ -> }
 
     override suspend fun insertCommand(command: RemoteCommandJournalEntity): Long =
         if (commands.containsKey(command.commandId)) {
@@ -17,8 +20,10 @@ class FakeRemoteCommandDao : RemoteCommandDao {
             1
         }
 
-    override suspend fun commandById(commandId: String): RemoteCommandJournalEntity? =
-        commands[commandId]
+    override suspend fun commandById(commandId: String): RemoteCommandJournalEntity? {
+        beforeCommandRead(commandId)
+        return commands[commandId]
+    }
 
     override suspend fun commandsInStates(states: List<String>): List<RemoteCommandJournalEntity> =
         commands.values.filter { it.state in states }
@@ -35,12 +40,15 @@ class FakeRemoteCommandDao : RemoteCommandDao {
 
     override suspend fun updateCommandState(
         commandId: String,
+        expectedStates: List<String>,
         state: String,
         executingAt: Long?,
         terminalAt: Long?,
     ): Int {
+        beforeUpdate(commandId, expectedStates, state)
         updateFailure(commandId, state)?.let { throw it }
         val existing = commands[commandId] ?: return 0
+        if (existing.state !in expectedStates) return 0
         commands[commandId] = existing.copy(
             state = state,
             executingAt = executingAt,
@@ -65,6 +73,14 @@ class FakeRemoteCommandDao : RemoteCommandDao {
 
     override suspend fun updateOutboxAttempt(id: String, attemptCount: Int, nextAttemptAt: Long) {
         outbox[id]?.let { outbox[id] = it.copy(attemptCount = attemptCount, nextAttemptAt = nextAttemptAt) }
+    }
+
+    override suspend fun deferOutboxForCommand(commandId: String, nextAttemptAt: Long) {
+        for ((id, entry) in outbox.entries.toList()) {
+            if (entry.commandId == commandId && entry.nextAttemptAt < nextAttemptAt) {
+                outbox[id] = entry.copy(nextAttemptAt = nextAttemptAt)
+            }
+        }
     }
 
     override suspend fun deleteOutbox(id: String) {

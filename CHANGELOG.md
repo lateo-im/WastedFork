@@ -1,5 +1,28 @@
 # Changelog
 
+## Unreleased — post-review fixes F4–F6 (December 29, 2026)
+
+No app version, package, dependency, build-stack, or release artifact change; `v4.0.0` remains a
+pre-release until the remaining review fix batches and tester coverage close.
+
+- **F4 — non-blocking remote `force_reset` notifications (HIGH-01):** after the durable conditional
+  `executing` marker, `RemoteCommandProcessor` calls reset immediately; terminal local state is
+  persisted before local events or any server notification. Force-reset server transitions are
+  queued after terminal state through `RemoteEngine` → `RemoteSyncCoordinator.queueTransition` and
+  drained separately by `drainOutbox` with bounded attempts and per-call timeout, so queue or
+  drain failures/timeouts never block or alter the local wipe result. Awaited force-reset
+  transitions (`notifyExecutingBestEffort`) were removed; docs now describe the outbox behavior.
+- **F5 — direct-boot journal limitation (HIGH-02, D13):** unchanged; no direct-boot exactly-once
+  promise was added. Normal credential-protected mode remains exactly-once; final verification
+  remains F16.
+- **F6 — conditional journal updates and shared journal lock (MED-03):** journal state updates are
+  conditional on expected states with affected-row checks; force reset re-reads the row before its
+  marker; reconcile and processor share a process-wide journal lock across engines; outbox chains
+  are ordered and deferred on retry. Local Room DAO query changes only (no schema/migration or
+  Supabase SQL change); direct-boot in-memory behavior remains under D13.
+- **Verification:** 337 non-destructive JVM unit tests, 94 web tests, `assembleDebug`, and unsigned
+  `assembleRelease` passed locally; CI run evidence is recorded in `ROADMAP.md`/`REVIEWS.md`.
+
 ## Unreleased — post-review fixes F1–F3 (December 29, 2026)
 
 No app version, package, dependency, build-stack, or release artifact change; `v4.0.0` remains a

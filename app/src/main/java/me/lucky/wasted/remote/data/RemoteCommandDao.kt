@@ -25,10 +25,12 @@ interface RemoteCommandDao {
 
     @Query(
         "UPDATE remote_command_journal SET state = :state, executing_at = :executingAt, " +
-            "terminal_at = :terminalAt WHERE command_id = :commandId",
+            "terminal_at = :terminalAt " +
+            "WHERE command_id = :commandId AND state IN (:expectedStates)",
     )
     suspend fun updateCommandState(
         commandId: String,
+        expectedStates: List<String>,
         state: String,
         executingAt: Long?,
         terminalAt: Long?,
@@ -48,6 +50,13 @@ interface RemoteCommandDao {
             "next_attempt_at = :nextAttemptAt WHERE id = :id",
     )
     suspend fun updateOutboxAttempt(id: String, attemptCount: Int, nextAttemptAt: Long)
+
+    @Query(
+        "UPDATE remote_outbox SET next_attempt_at = " +
+            "CASE WHEN next_attempt_at < :nextAttemptAt THEN :nextAttemptAt ELSE next_attempt_at END " +
+            "WHERE command_id = :commandId",
+    )
+    suspend fun deferOutboxForCommand(commandId: String, nextAttemptAt: Long)
 
     @Query("DELETE FROM remote_outbox WHERE id = :id")
     suspend fun deleteOutbox(id: String)

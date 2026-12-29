@@ -27,8 +27,8 @@ Owner decisions are canonical in [`DECISIONS.md`](DECISIONS.md) (D10–D14, 2026
 | Total findings | 17 |
 | Accepted risk / accepted limitation by owner decision | 2 (`HIGH-02`, `LOW-01`) |
 | Policy resolved and documentation aligned | 1 (`MED-05`) |
-| Fixed in post-review fix batches | 3 (`CRIT-01`, `HIGH-05`, `MED-04`; F1–F3) |
-| Findings with fix batches remaining | 11 |
+| Fixed in post-review fix batches | 5 (`CRIT-01`, `HIGH-01`, `HIGH-05`, `MED-03`, `MED-04`; F1–F4, F6) |
+| Findings with fix batches remaining | 9 |
 | Rejected as false positive | 0 |
 | Unresolved security-sensitive findings with details withheld | 0 |
 
@@ -37,14 +37,14 @@ Owner decisions are canonical in [`DECISIONS.md`](DECISIONS.md) (D10–D14, 2026
 | ID | Severity | Area | Triage / disposition | Public-safe summary | Batch |
 | --- | --- | --- | --- | --- | --- |
 | CRIT-01 | Critical | Debug Mode / local triggers / direct boot | Fixed (F1; verified) | Confirmed; fixed by synchronous write-through to the fresh device-protected plaintext mirror on every relevant write from every writer; direct-boot triggers/gate read the fresh mirror. Fix is write-through freshness, not protected storage (D10/D11). | F1 |
-| HIGH-01 | High | Remote `force_reset` | Confirmed; fix pending | Best-effort server transitions are awaited before reset; a slow/offline server can delay or block a recognized wipe. | F4 |
+| HIGH-01 | High | Remote `force_reset` | Fixed (F4; verified) | Confirmed; fixed by persisting the conditional marker, invoking reset immediately without awaited server transitions, persisting terminal local state before any notification, and queuing force-reset transitions in a bounded best-effort outbox drained separately (`queueTransition`/`drainOutbox`). Outbox timeout/error never blocks or alters the local result. | F4 |
 | HIGH-02 | High | Remote `force_reset` / direct boot / idempotence | Confirmed; accepted limitation (D13) | Direct-boot command journal is memory-only; process death, reboot, a new engine instance, or redelivery can re-execute `force_reset`. Accepted for emergency erasure and documented; normal mode remains exactly-once. | F5 (docs) |
 | HIGH-03 | High | Orchestration / local triggers / reliability | Confirmed; fix pending (D14 option A) | No per-backend timeout/isolation and local wipe runs synchronously on the caller/main thread; a hung backend can block fallbacks or cause ANR. | F7 |
 | HIGH-04 | High | Dhizuku / Device Owner provisioning / compatibility | Confirmed (static defect; runtime matrix pending) | Hidden-API exemptions do not cover nested binder classes correctly and are not applied to one DPM bridge; privileged binder paths may fail on Android 9+. | F8 |
 | HIGH-05 | High | Debug Mode / persistence / remote | Fixed (F2; verified) | Confirmed; fixed with verified Debug Mode writes (commit + read-back, failure propagation); failed persistence now reports `debug_mode_write_failed` with failed state/event and no false `applied` claim. | F2 |
 | MED-01 | Medium | Orchestration / outcome honesty / P2P / remote | Confirmed; fix pending | Mid-sequence `DebugBlocked` discards an already-completed best-effort outcome; ACK/remote state may report "not executed" after partial destructive work. | F9 |
 | MED-02 | Medium | Device Owner provisioning | Confirmed; fix pending | Setup-state snapshot exists only in memory; process death during provisioning can leave setup state altered without recovery. | F10 |
-| MED-03 | Medium | Remote `force_reset` / journal concurrency | Confirmed; fix pending | Unconditional journal state updates and separate reconcile/processor locks allow a race that can resurrect an expired/superseded command. | F6 |
+| MED-03 | Medium | Remote `force_reset` / journal concurrency | Fixed (F6; verified) | Confirmed; fixed with expected-state conditional journal updates and row-count checks, row re-read before the marker, and a shared process-wide journal lock serializing reconcile and processor across engines; expired/superseded rows are not resurrected. | F6 |
 | MED-04 | Medium | Debug Mode / fail-closed / persistence | Fixed (F3; verified) | Confirmed; fixed with an explicit initialization/version marker (plus separate plaintext marker store): wrong type, decode/read failure, and initialized-but-missing/lost state fail closed ON in every build type; explicit stored values win; fresh release install remains OFF. Platform XML behavior remains device-validation scope. | F3 |
 | MED-05 | Medium | P2P setup UI / documentation | Policy resolved: option B (D12); docs aligned, optional UI/test hardening pending | P2P Device Owner setup retains legacy optional Shizuku-assisted profile/package helpers; documented as an explicit setup-only exception with equivalent manual Android Settings instructions. Provisioner itself never deletes. | F11 |
 | MED-06 | Medium | Manual wipe backend / compatibility / tests | Confirmed (one sub-claim corrected); fix pending | Android manual-wipe port has untested app-data directory deletion semantics, API 29 scoped-storage risk, and skips loose files in the external root. | F12 |
@@ -79,8 +79,9 @@ No finding was discarded as a false positive. The following scope corrections we
 - **LOW-01 (D10):** accepted risk under the emergency-erasure threat model; no protected-storage
   dependency is added to the pre-unlock path. A protected-store variant is deferred to a future
   branch only after tester/hardware validation.
-- **Review §5 item 4 (outbox):** confirmed; `queueTransition` has no production callers and
-  best-effort force-reset transitions are not queued. Folded into HIGH-01/F4.
+- **Review §5 item 4 (outbox):** confirmed; fixed by F4: force-reset transitions now use
+  `queueTransition` from production wiring and are drained separately by `drainOutbox` with bounded
+  attempts/timeouts; queue or drain failures never gate or alter the local wipe result.
 - **Review §5 item 7 (ACK):** confirmed as a real code gap and registered as LOW-05.
 - **Review §5 item 6 (CI/APK claims):** not contradicted, but not verified in this static triage
   (no build/test/CI/artifact execution). It is a verification limitation, not a code finding.
@@ -96,7 +97,7 @@ No finding was discarded as a false positive. The following scope corrections we
 | 5 | Debug Mode tests cover pure `resolve` and happy-path boot policy only; no commit-failure, wrong-type, corrupt-store, or real `Preferences`/Tink tests. | Closed by F1–F3 (2026-12-29; fake storage/editor/Tink commit seam tests) |
 | 6 | No "best-effort `COMPLETED` then Debug Mode ON" outcome/mapping test. | F9 |
 | 7 | No provisioning test for process death between setup-state write and restore. | F10 |
-| 8 | No `expireMissingPending` vs `executing` marker race test or multi-engine test. | F6 |
+| 8 | No `expireMissingPending` vs `executing` marker race test or multi-engine test. | Closed by F6 (2026-12-29) |
 | 9 | `ManualWipeBackendTest` uses only `FakePort`; no `AndroidManualWipePort` filesystem tests. | F12 |
 | 10 | P2P tests cover the handler and `isPairedPeer` helper only; no full `P2PController` ingress-gate test with revoked/unpaired/unauthenticated transport cases. | F16 |
 | 11 | Root/Shizuku tests cover the dispatcher/structured shell, not real libsu bind/readiness, bind timeout/disconnect, or non-prompting readiness behavior. | F13, F16 |
@@ -149,3 +150,24 @@ No finding was discarded as a false positive. The following scope corrections we
   [Android CI run 52460389338](https://github.com/lateo-im/WastedFork/actions/runs/52460389338) and
   [wrapper validation run 52460389461](https://github.com/lateo-im/WastedFork/actions/runs/52460389461)
   succeeded.
+
+### F4–F6 (2026-12-29)
+
+- **F4:** `RemoteCommandProcessor` invokes `reset()` immediately after the durable conditional
+  `executing` marker, persists terminal local state before events or server notifications, emits
+  local events from that state, and queues force-reset transition chains after it. `RemoteEngine`
+  wires production `RemoteSyncCoordinator.queueTransition`; `drainOutbox` bounds attempts/timeouts
+  and defers chained transitions on retry. `RemoteCommandProcessorTest`/`RemoteSyncCoordinatorTest`
+  cover a suspending transition fake (reset called once without waiting), terminal-state ordering,
+  outbox queue error/timeout isolation, bounded drain timeout, and ordered retry chains.
+- **F5:** D13/D7 unchanged; no direct-boot exactly-once promise was added in updated docs; final
+  confirmation remains F16.
+- **F6:** expected-state conditional journal updates with row-count checks in
+  `RemoteCommandDao`/`DirectBootCommandDao`/`FakeRemoteCommandDao`; row re-read before the marker;
+  shared `RemoteJournalLock` serializes reconcile and processor across engines; query-only local
+  Room DAO changes (no schema/migration or server SQL changes). Tests cover
+  `expireMissingPending` between read and marker (row stays expired, reset uncalled), expired
+  debug-blocked rows, concurrent terminal update/redelivery, multi-engine single execution,
+  reconcile lock wait, and direct-boot DAO conditional/defer behavior.
+- **Gates:** local `testDebugUnitTest` 337/337, `assembleDebug`, unsigned `assembleRelease`, web
+  tests 94/94; generated assets inspected and restored. CI evidence recorded below after runs.

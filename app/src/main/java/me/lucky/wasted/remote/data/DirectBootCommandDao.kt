@@ -53,11 +53,13 @@ class DirectBootCommandDao : RemoteCommandDao {
 
     override suspend fun updateCommandState(
         commandId: String,
+        expectedStates: List<String>,
         state: String,
         executingAt: Long?,
         terminalAt: Long?,
     ): Int {
         val old = commands[commandId] ?: return 0
+        if (old.state !in expectedStates) return 0
         commands[commandId] = RemoteCommandJournalEntity(
             commandId = old.commandId,
             type = old.type,
@@ -95,6 +97,14 @@ class DirectBootCommandDao : RemoteCommandDao {
             attemptCount = attemptCount,
             nextAttemptAt = nextAttemptAt,
         )
+    }
+
+    override suspend fun deferOutboxForCommand(commandId: String, nextAttemptAt: Long) {
+        for ((id, entry) in outbox.entries.toList()) {
+            if (entry.commandId == commandId && entry.nextAttemptAt < nextAttemptAt) {
+                outbox[id] = entry.copy(nextAttemptAt = nextAttemptAt)
+            }
+        }
     }
 
     override suspend fun deleteOutbox(id: String) {

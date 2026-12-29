@@ -149,6 +149,7 @@ class RemoteEngine private constructor(
                     }.getOrDefault(false)
                 },
                 events = events,
+                queueTransition = coordinator::queueTransition,
             )
 
             return RemoteEngine(repository, credentials, coordinator, processor)

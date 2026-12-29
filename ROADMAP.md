@@ -476,14 +476,25 @@ F1–F3 (gate/storage) are complete (2026-12-29, commit `8adf437`, CI green).
 
 ### F4 — Remote `force_reset` non-blocking notifications (HIGH-01, review §5 item 4)
 
-- [ ] Call `reset()` immediately after the durable local marker; persist terminal local state
+- [x] Call `reset()` immediately after the durable local marker; persist terminal local state
       before any server notification; remove the awaited `notifyExecutingBestEffort` from the
       destructive path.
-- [ ] Move transition/event notifications to a bounded best-effort/queued outbox path with
+- [x] Move transition/event notifications to a bounded best-effort/queued outbox path with
       production callers (`queueTransition`/`drainOutbox`) and no coupling to reset completion;
       update documentation claims accordingly.
-- [ ] Tests: transition fake that suspends/never returns → reset called once without waiting;
+- [x] Tests: transition fake that suspends/never returns → reset called once without waiting;
       terminal local state persisted; outbox timeout/error never blocks or alters local result.
+- Evidence (2026-12-29): `RemoteCommandProcessor` re-reads the row, conditionally persists the
+  `executing` marker, calls `reset()` immediately (no awaited force-reset server transition), and
+  persists the conditional terminal state before local events or queued notifications. Force-reset
+  transitions are queued after terminal state through `RemoteEngine` →
+  `RemoteSyncCoordinator.queueTransition` and drained separately by `drainOutbox` with bounded
+  attempts (`RemoteRetryPolicy.maxAttempts`) and per-call timeout; queue timeout/error and drain
+  failures are isolated from the local result. Tests cover a suspending transition fake, immediate
+  single reset, terminal-before-notification ordering, outbox queue error/timeout, bounded drain
+  timeout, ordered retry chains, and debug-blocked queueing; README/ARCHITECTURE/CHANGELOG updated.
+  337 JVM tests, `assembleDebug`, unsigned `assembleRelease`, 94 web tests passed locally; CI
+  evidence recorded below.
 
 ### F5 — Direct-boot journal limitation documented (HIGH-02; D13)
 
@@ -493,14 +504,25 @@ F1–F3 (gate/storage) are complete (2026-12-29, commit `8adf437`, CI green).
       direct-boot limitation and remove exactly-once claims for direct boot (2026-12-29).
 - [ ] Confirm in F16 verification review that normal-mode idempotence/redelivery tests remain green
       and no doc promises direct-boot exactly-once.
+- F4–F6 verification note (2026-12-29): D13/D7 unchanged; no direct-boot exactly-once promise was
+  introduced in the updated remote documentation; final confirmation remains F16.
 
 ### F6 — Conditional journal updates and reconcile/processor serialization (MED-03)
 
-- [ ] Make journal state updates conditional on expected states (`queued`/`received`/`executing`)
+- [x] Make journal state updates conditional on expected states (`queued`/`received`/`executing`)
       and check affected row count; serialize reconcile and processor or use a shared lock/
       transaction; re-read the row before writing the marker.
-- [ ] Tests: `expireMissingPending` between read and marker leaves the row expired and reset
+- [x] Tests: `expireMissingPending` between read and marker leaves the row expired and reset
       uncalled; concurrent terminal update/redelivery; existing journal tests updated.
+- Evidence (2026-12-29): `RemoteCommandDao.updateCommandState` requires expected states and
+  processor callers check affected row counts; force reset re-reads the row before its marker.
+  `RemoteJournalLock` serializes `RemoteCommandProcessor.processPending` and
+  `RemoteSyncCoordinator` reconcile across engines; `DirectBootCommandDao`/`FakeRemoteCommandDao`
+  implement conditional updates and outbox deferral. Local Room DAO query changes only (no schema/
+  migration or Supabase SQL changes); direct-boot in-memory behavior remains under D13. Tests cover
+  `expireMissingPending` between read and marker, expired debug-blocked rows, concurrent terminal
+  update/redelivery, multi-engine single execution, reconcile lock wait, and ordered/bounded outbox
+  chains. 337 JVM tests, builds, and 94 web tests passed locally; CI evidence recorded below.
 
 ### F7 — Off-main trigger execution and backend timeout/isolation (HIGH-03; D14 option A)
 

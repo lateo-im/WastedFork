@@ -1,12 +1,14 @@
 package me.lucky.wasted.remote.domain
 
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicLong
 
 import android.util.Log
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 
 import me.lucky.wasted.remote.data.RemoteCommandDao
@@ -38,12 +40,13 @@ class RemoteSyncCoordinator(
     private val retryPolicy: RemoteRetryPolicy = RemoteRetryPolicy(),
     private val clock: () -> Long = System::currentTimeMillis,
     private val sleep: suspend (Long) -> Unit = { delay(it) },
+    private val transitionTimeoutMillis: Long = 10_000L,
 ) {
     companion object {
         private const val KIND_TRANSITION = "transition"
         private const val SYNC_RESTORED_GAP_MS = 5 * 60_000L
         private val json = Json { encodeDefaults = true }
-        private val reconcileMutex = Mutex()
+        private val lastOutboxCreatedAt = AtomicLong(0L)
     }
 
     private val mutex = Mutex()
@@ -75,26 +78,45 @@ class RemoteSyncCoordinator(
     suspend fun pendingCommands(): List<RemoteCommandJournalEntity> =
         dao.commandsInStates(listOf("queued", "received", "executing"))
 
-    /** Queue a server transition for retry after a retryable failure. */
+    /**
+     * Queue a server transition for best-effort delivery through the encrypted outbox.
+     * Ordering within a command is preserved by a strictly increasing local `created_at`.
+     */
     suspend fun queueTransition(params: TransitionCommandParams) {
+        val now = clock()
         dao.insertOutbox(
             RemoteOutboxEntity(
                 id = UUID.randomUUID().toString(),
                 kind = KIND_TRANSITION,
                 commandId = params.commandId,
                 payload = json.encodeToString(TransitionCommandParams.serializer(), params),
-                createdAt = clock(),
+                createdAt = nextOutboxCreatedAt(now),
                 attemptCount = 0,
-                nextAttemptAt = clock(),
+                nextAttemptAt = now,
             ),
         )
     }
 
-    /** Retries due outbox entries; fatal failures are dropped instead of looping forever. */
+    private fun nextOutboxCreatedAt(now: Long): Long {
+        while (true) {
+            val previous = lastOutboxCreatedAt.get()
+            val next = maxOf(now, previous + 1)
+            if (lastOutboxCreatedAt.compareAndSet(previous, next)) return next
+        }
+    }
+
+    /**
+     * Retries due outbox entries with bounded attempts and a per-call timeout. Fatal failures are
+     * dropped instead of looping forever; a retryable failure defers later transitions for the
+     * same command so chained state changes stay ordered.
+     */
     suspend fun drainOutbox(limit: Int = 10): Int {
         val due = dao.dueOutbox(clock(), limit)
         var sent = 0
+        val blockedCommands = mutableSetOf<String>()
         for (entry in due) {
+            val commandId = entry.commandId
+            if (commandId != null && commandId in blockedCommands) continue
             if (entry.kind != KIND_TRANSITION) {
                 dao.deleteOutbox(entry.id)
                 continue
@@ -106,30 +128,55 @@ class RemoteSyncCoordinator(
                 dao.deleteOutbox(entry.id)
                 continue
             }
-            try {
-                api.transitionCommand(params)
-                dao.deleteOutbox(entry.id)
-                sent++
-            } catch (e: RemoteException) {
-                val retry = retryPolicy.shouldRetry(e.error) &&
-                    entry.attemptCount + 1 < retryPolicy.maxAttempts
-                if (retry) {
-                    dao.updateOutboxAttempt(
-                        entry.id,
-                        entry.attemptCount + 1,
-                        clock() + retryPolicy.delayMillis(entry.attemptCount, e.error),
-                    )
-                } else {
+            when (val attempt = trySendOutbox(params)) {
+                OutboxAttempt.Sent -> {
                     dao.deleteOutbox(entry.id)
+                    sent++
                 }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                // keep the entry for a later attempt
+                OutboxAttempt.Drop -> dao.deleteOutbox(entry.id)
+                is OutboxAttempt.Retry -> {
+                    val nextAttempt = entry.attemptCount + 1
+                    if (nextAttempt >= retryPolicy.maxAttempts) {
+                        dao.deleteOutbox(entry.id)
+                    } else {
+                        val nextAttemptAt = clock() +
+                            retryPolicy.delayMillis(entry.attemptCount, attempt.error)
+                        dao.updateOutboxAttempt(entry.id, nextAttempt, nextAttemptAt)
+                        commandId?.let {
+                            dao.deferOutboxForCommand(it, nextAttemptAt)
+                            blockedCommands.add(it)
+                        }
+                    }
+                }
             }
         }
         return sent
     }
+
+    private sealed interface OutboxAttempt {
+        data object Sent : OutboxAttempt
+        data object Drop : OutboxAttempt
+        data class Retry(val error: RemoteError) : OutboxAttempt
+    }
+
+    private suspend fun trySendOutbox(params: TransitionCommandParams): OutboxAttempt =
+        try {
+            val completed = withTimeoutOrNull(transitionTimeoutMillis) {
+                api.transitionCommand(params)
+                true
+            }
+            if (completed == true) OutboxAttempt.Sent else OutboxAttempt.Retry(RemoteError.Network)
+        } catch (e: RemoteException) {
+            if (retryPolicy.shouldRetry(e.error)) {
+                OutboxAttempt.Retry(e.error)
+            } else {
+                OutboxAttempt.Drop
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            OutboxAttempt.Retry(RemoteError.Network)
+        }
 
     /** Applies the server-resolved effective settings when either revision is newer. */
     private fun applyAccountSettings(settings: RemoteSettingsDto) {
@@ -159,7 +206,7 @@ class RemoteSyncCoordinator(
     }
 
     private suspend fun runReconcile(deviceId: String): SyncOutcome =
-        reconcileMutex.withLock { runReconcileLocked(deviceId) }
+        RemoteJournalLock.mutex.withLock { runReconcileLocked(deviceId) }
 
     private suspend fun runReconcileLocked(deviceId: String): SyncOutcome {
         drainOutbox()
