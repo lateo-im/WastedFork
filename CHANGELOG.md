@@ -33,8 +33,8 @@ batches F1–F16 complete; owner/tester sign-off pending.**
   aligned with owner decisions D10–D14 and the pre-stable gate status (no D10–D14 changes).
 - **Verification:** 442 non-destructive JVM unit tests (48 suites; 0 failures/errors/skips), 94 web
   tests, `assembleDebug`, and unsigned `assembleRelease` passed locally; generated assets
-  inspected and restored. Commit/CI evidence is recorded in the F16 evidence follow-up in
-  `ROADMAP.md`/`REVIEWS.md`/`VERIFICATION.md`.
+  inspected and restored. Commit `40426d9` passed Android CI (run `52479500994`) and Gradle wrapper
+  validation (run `52479500990`); evidence is recorded in `ROADMAP.md`/`REVIEWS.md`/`VERIFICATION.md`.
 
 ## Unreleased — post-review fixes F13–F15 (December 29, 2026)
 

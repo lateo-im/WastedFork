@@ -4,9 +4,10 @@ Public-safe tracking register for code review findings. It records confirmed tri
 severity, area, owner dispositions, and the fix batch owned by [`ROADMAP.md`](../../ROADMAP.md).
 Owner decisions are canonical in [`DECISIONS.md`](DECISIONS.md) (D10–D14, 2026-12-29).
 
-**Pre-stable gate (2026-12-29):** automated post-review batches F1–F16 are complete and locally
-verified; `v4.0.0` remains a pre-release pending project-owner promotion approval and tester
-coverage/sign-off (D9/D14/OPEN-2). F16 does not promote the release or change tags/assets.
+**Pre-stable gate (2026-12-29):** automated post-review batches F1–F16 are complete and verified
+(local gates + CI green); `v4.0.0` remains a pre-release pending project-owner promotion approval
+and tester coverage/sign-off (D9/D14/OPEN-2). F16 does not promote the release or change
+tags/assets.
 
 ## Scope and method
 
@@ -330,5 +331,7 @@ release asset changed.
   pre-stable status, `Partial`/`NotSupported` outcome field). `REVIEWS.md` and `ROADMAP.md`
   status/evidence aligned.
 - **Gates:** local `testDebugUnitTest` 442/442 (48 suites), `assembleDebug`, unsigned
-  `assembleRelease`, web tests 94/94; generated assets inspected and restored. Commit/CI evidence
-  recorded in the follow-up docs commit.
+  `assembleRelease`, web tests 94/94; generated assets inspected and restored. Commit `40426d9`;
+  [Android CI run 52479500994](https://github.com/lateo-im/WastedFork/actions/runs/52479500994) and
+  [wrapper validation run 52479500990](https://github.com/lateo-im/WastedFork/actions/runs/52479500990)
+  succeeded.

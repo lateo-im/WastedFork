@@ -10,7 +10,7 @@
 | Database / SQL release | `3.0.0`, schema version `1`; no migrations, no update bundle, no dashboard redeploy |
 | Package / SDK | `me.lucky.wasted`; minSdk 24, compile/target SDK 36 |
 | License | GPL-3.0 |
-| Status | **Pre-release published 2026-12-28; post-review automated fix batches F1–F16 complete 2026-12-29 — remains pre-release pending project-owner promotion approval and tester coverage/sign-off (D9/D14/OPEN-2)** |
+| Status | **Pre-release published 2026-12-28; post-review automated fix batches F1–F16 complete and verified in local gates/CI 2026-12-29 — remains pre-release pending project-owner promotion approval and tester coverage/sign-off (D9/D14/OPEN-2)** |
 | Tag / commit | `v4.0.0` → `61c8f51cd7abbd38fcbf0a30e4b1c8f086080f89` |
 | Signed APK SHA-256 | `73b026afdef31827fc45403a18cd022b025d0b218a369d3e39af9ac03270f777` (20,748,416 bytes) |
 | Signer certificate SHA-256 | `ed9953edf912c616b4acdc4d12ee873522cc0aa202b6c6da250aa50d2e3caca5` |
@@ -49,11 +49,11 @@ comparison table and `CHANGELOG.md`. It remains an app-only release with no data
 
 > **Post-review closure (2026-12-29):** review findings, dispositions, and fix batches F1–F16 are
 > tracked in [`REVIEWS.md`](REVIEWS.md), [`DECISIONS.md`](DECISIONS.md) (D10–D14), and `ROADMAP.md`
-> (F1–F16). Automated fix batches F1–F16 are complete; local JVM/build/web gates pass and CI
-> evidence is recorded in `ROADMAP.md`/`REVIEWS.md` after the push. Stable promotion remains gated
-> by project-owner approval and owner-approved tester coverage/sign-off (D9/D14/OPEN-2). `v4.0.0`
-> remains a pre-release; no release tag or asset was changed by F16. The staged tester program is
-> in [`TESTER_GUIDE.md`](TESTER_GUIDE.md) with reports in
+> (F1–F16). Automated fix batches F1–F16 are complete and verified in local gates and CI on commit
+> `40426d9` (Android CI run `52479500994`, wrapper validation run `52479500990`). Stable promotion
+> remains gated by project-owner approval and owner-approved tester coverage/sign-off
+> (D9/D14/OPEN-2). `v4.0.0` remains a pre-release; no release tag or asset was changed by F16. The
+> staged tester program is in [`TESTER_GUIDE.md`](TESTER_GUIDE.md) with reports in
 > [`TESTER_REPORT_TEMPLATE.md`](TESTER_REPORT_TEMPLATE.md). Accepted limitations under D13:
 > direct-boot `force_reset` may re-execute until the server marks it terminal/expired; normal mode
 > remains exactly-once.
@@ -197,14 +197,16 @@ Prepared in the repository:
 - [x] This release runbook and tester guidance.
 - [x] User-facing README updated with release status and app-only SQL note.
 - [x] Local non-destructive verification prepared (JVM 442, web 94, debug and unsigned release APK;
-      F16 re-verified 2026-12-29 with generated assets inspected and restored).
+      F16 re-verified 2026-12-29 with generated assets inspected and restored; commit `40426d9`
+      passed Android CI run `52479500994` and wrapper validation run `52479500990`).
 - [x] Signed APK built and verified: `Wasted-v4.0.0.apk`, SHA-256 `73b026af...`, certificate SHA-256
       `ed9953ed...`; signing files moved out before publication.
 - [x] Tag `v4.0.0` and GitHub Release published as pre-release with signed APK + checksum, plus the
       debug APK + checksum for non-destructive tester checks.
 - [x] Post-review triage register, owner decisions D10–D14, fix batches, and staged tester
       guide/report template documented (2026-12-29); `v4.0.0` remains pre-release.
-- [x] Automated post-review fix batches F1–F16 complete and verified in local gates (2026-12-29;
-      CI links in `ROADMAP.md`/`REVIEWS.md`); no tag, release, or release asset changed by F16.
+- [x] Automated post-review fix batches F1–F16 complete and verified in local gates/CI (2026-12-29;
+      commit `40426d9`, Android CI run `52479500994`, wrapper validation run `52479500990`); no tag,
+      release, or release asset changed by F16.
 - [ ] Tester coverage/sign-off recorded per `TESTER_GUIDE.md` and project owner approves stable
       promotion (D9/D14/OPEN-2); `v4.0.0` remains pre-release until then.

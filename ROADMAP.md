@@ -23,9 +23,9 @@ risk/limitations (`LOW-01`, `HIGH-02`); fix batches F1–F16 are tracked below a
 **Release 4.0.0 remains a pre-release**; stable promotion is gated by project-owner promotion
 approval and tester coverage/sign-off (D9/D14/OPEN-2).
 
-**Pre-stable gate (2026-12-29):** automated post-review batches F1–F16 are complete; project
-owner/tester sign-off is pending. `v4.0.0` stays a pre-release and no tag, release, or release
-asset was changed by F16.
+**Pre-stable gate (2026-12-29):** automated post-review batches F1–F16 are complete and verified
+(local gates + CI green); project owner/tester sign-off is pending. `v4.0.0` stays a pre-release
+and no tag, release, or release asset was changed by F16.
 
 ## Operating rules
 
@@ -427,8 +427,8 @@ F9–F12 (outcome honesty, provisioning recovery, setup helper guard, manual wip
 (2026-12-29, commit `e064d02`, CI green).
 F13–F15 (root readiness, account diagnostics redaction, async support/tier status) are complete
 (2026-12-29, commit `c8eb1b5`, CI green).
-F16 (verification closure, tester program, pre-stable gate) is complete (2026-12-29; local gates
-green; CI evidence recorded below). All automated post-review fix batches F1–F16 are complete;
+F16 (verification closure, tester program, pre-stable gate) is complete (2026-12-29, commit
+`40426d9`, CI green). All automated post-review fix batches F1–F16 are complete;
 `v4.0.0` remains a pre-release pending project-owner promotion approval and tester coverage/sign-off
 (D9/D14/OPEN-2).
 
@@ -777,8 +777,10 @@ change release assets.
   `DirectBootCommandDaoTest`, `ManualWipeLocalPortTest`, `RootShellClientTest`, new
   `P2PIngressGateTest`/`ShizukuReadinessTest`); detailed evidence in `REVIEWS.md` F16 section.
   Docs aligned in README/DECISIONS/ARCHITECTURE/RELEASE/CHANGELOG/AGENTS/TESTER_GUIDE/
-  VERIFICATION; `v4.0.0` remains pre-release with owner/tester sign-off pending. Full evidence:
-  commit/CI recorded in the follow-up docs commit below.
+  VERIFICATION; `v4.0.0` remains pre-release with owner/tester sign-off pending. Commit `40426d9`;
+  [Android CI run 52479500994](https://github.com/lateo-im/WastedFork/actions/runs/52479500994) and
+  [wrapper validation run 52479500990](https://github.com/lateo-im/WastedFork/actions/runs/52479500990)
+  succeeded.
 
 ## Future enhancements (not pre-stable gates)
 
