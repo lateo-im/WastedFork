@@ -876,7 +876,10 @@ pending; `v4.0.0` remains a pre-release marked OUTDATED.
       (trigger FGS mask). 470 JVM tests total (52 suites), `assembleDebug`, unsigned
       `assembleRelease`, and 94 web tests passed locally; generated assets inspected and restored.
       Non-destructive only; real lifecycle/ANR/cached-process checks added to `TESTER_GUIDE.md`
-      (D9/D14/OPEN-2). Commit/CI evidence recorded in `REVIEWS.md`/`VERIFICATION.md`.
+      (D9/D14/OPEN-2). Commit `3457834`;
+      [Android CI run 52552820371](https://github.com/lateo-im/WastedFork/actions/runs/52552820371)
+      and [wrapper validation run 52552820497](https://github.com/lateo-im/WastedFork/actions/runs/52552820497)
+      succeeded.
 
 ### F19 — Timeout outcome honesty, outbox chain blocking, remaining UI/test closure (NEW-05, NEW-06, NEW-08 remaining)
 

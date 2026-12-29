@@ -40,8 +40,9 @@ F20 verification gate remain pending.
   tests, `assembleDebug`, and unsigned `assembleRelease` passed locally; generated assets inspected
   and restored. New coverage: `TriggerExecutionAnchorTest` (6), `P2PLocalResetRunnerTest` (3),
   `TriggerActionTest` (+4 handoff/duplicate/dispatch-failure cases), `ForegroundSubsystemsTest`
-  (+1 trigger foreground mask). Device lifecycle/ANR/cached-process checks remain approved tester
-  gates (D9/D14/OPEN-2).
+  (+1 trigger foreground mask). Commit `3457834` passed Android CI (run `52552820371`) and Gradle
+  wrapper validation (run `52552820497`). Device lifecycle/ANR/cached-process checks remain
+  approved tester gates (D9/D14/OPEN-2).
 
 ## Unreleased — review-2 fix batch F17 (December 29, 2026)
 

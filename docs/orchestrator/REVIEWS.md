@@ -420,7 +420,8 @@ release asset changed.
   handoff before action completion, ignored-trigger handoff, duplicate rejection with the first
   action blocked on a latch, and dispatch-failure gate release.
 - **Gates:** local `testDebugUnitTest` 470/470 (52 suites), `assembleDebug`, unsigned
-  `assembleRelease`, web tests 94/94; generated assets inspected and restored. Non-destructive
-  only; real receiver/Activity lifecycle, cached/frozen process, ANR and duplicate-trigger checks
-  are recorded in `TESTER_GUIDE.md` (D9/D14/OPEN-2). Commit/CI evidence is recorded in
-  `ROADMAP.md`/`VERIFICATION.md`; final CI run IDs are added after the push.
+  `assembleRelease`, web tests 94/94; generated assets inspected and restored. Commit `3457834`;
+  [Android CI run 52552820371](https://github.com/lateo-im/WastedFork/actions/runs/52552820371) and
+  [wrapper validation run 52552820497](https://github.com/lateo-im/WastedFork/actions/runs/52552820497)
+  succeeded. Non-destructive only; real receiver/Activity lifecycle, cached/frozen process, ANR and
+  duplicate-trigger checks are recorded in `TESTER_GUIDE.md` (D9/D14/OPEN-2).

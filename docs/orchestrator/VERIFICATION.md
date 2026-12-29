@@ -189,7 +189,8 @@ device, emulator, ADB, or destructive operation used. Commands were run from the
 | `.\gradlew.bat assembleDebug --no-daemon --console=plain` | **PASS** | Debug APK assembled; generated assets inspected and restored because they were incidental line-ending/hash churn only. |
 | `.\gradlew.bat assembleRelease --no-daemon --console=plain` | **PASS** | Unsigned release APK assembled for verification only (not published). |
 | `node --test tests/*.test.js` (`web/`) | **PASS** | 94 tests, 94 passed, 0 failed, 0 skipped. |
-| GitHub Actions | Pending push | Android CI and wrapper validation run IDs are recorded in `ROADMAP.md`/`REVIEWS.md` after the F18 commit is pushed. |
+| GitHub Actions Android CI on commit `3457834` ([run `52552820371`](https://github.com/lateo-im/WastedFork/actions/runs/52552820371)) | **PASS** | Web tests, JVM unit tests, `assembleDebug`, and unsigned `assembleRelease` succeeded (3m 20s). |
+| GitHub Actions wrapper validation on commit `3457834` ([run `52552820497`](https://github.com/lateo-im/WastedFork/actions/runs/52552820497)) | **PASS** | Gradle wrapper validation succeeded. |
 | On-device checks | **NOT RUN** | Prohibited during implementation; F18 real lifecycle/ANR/cached-process and duplicate-trigger checks remain in the approved tester matrix (`TESTER_GUIDE.md`, D9/D14/OPEN-2). |
 
 ## 4. Required test coverage by milestone
