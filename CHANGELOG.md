@@ -46,8 +46,8 @@ pending.
   warning helper/static guard; 499 JVM tests total across 54 suites; `TESTER_GUIDE.md` adds the
   first-finish/second-start duplicate-trigger boundary check. Local gates: `testDebugUnitTest`
   499/499, `assembleDebug`, unsigned `assembleRelease`, web tests 94/94; generated assets inspected
-  and restored. Commit/CI evidence recorded after push. Non-destructive only; F20 independent
-  re-verification pending.
+  and restored. Commit `fd5e0f0` passed Android CI (run `52570607008`) and Gradle wrapper validation
+  (run `52570607005`). Non-destructive only; F20 independent re-verification pending.
 
 ## Unreleased — review-2 fix batch F19 (December 29, 2026)
 

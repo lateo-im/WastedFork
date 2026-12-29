@@ -561,7 +561,9 @@ release asset changed.
   failed" and aligned the related service anchor/R-1/R-2/R-3/R-4 contract text; related docs
   reviewed for residual "ignored/rejected" wording.
 - **Gates:** local `testDebugUnitTest` 499/499 (54 suites, 0 failures/errors/skips), `assembleDebug`,
-  unsigned `assembleRelease`, web tests 94/94; generated assets inspected and restored. Non-destructive
-  only; F20 independent re-verification remains pending; `v4.0.0` remains OUTDATED and no version
-  bump/tag/release was performed. Commit/CI evidence is recorded in the follow-up verification docs
-  commit after push.
+  unsigned `assembleRelease`, web tests 94/94; generated assets inspected and restored. Commit
+  `fd5e0f0`;
+  [Android CI run 52570607008](https://github.com/lateo-im/WastedFork/actions/runs/52570607008) and
+  [wrapper validation run 52570607005](https://github.com/lateo-im/WastedFork/actions/runs/52570607005)
+  succeeded. Non-destructive only; F20 independent re-verification remains pending; `v4.0.0` remains
+  OUTDATED and no version bump/tag/release was performed.

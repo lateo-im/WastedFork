@@ -1015,8 +1015,10 @@ pre-release marked OUTDATED; no version bump, tag, or release.
   `UnlockReconciliationTest` (+2 warning helper/static guard); 499 JVM tests (54 suites), 0
   failures/errors/skips, `assembleDebug`, unsigned `assembleRelease`, and 94 web tests passed
   locally; generated assets inspected and restored. Non-destructive only; device/tester gates
-  remain per `TESTER_GUIDE.md` (D9/D14/OPEN-2). Commit/CI evidence is recorded in the follow-up
-  verification docs commit after push (see `REVIEWS.md`/`VERIFICATION.md`).
+  remain per `TESTER_GUIDE.md` (D9/D14/OPEN-2). Commit `fd5e0f0`;
+  [Android CI run 52570607008](https://github.com/lateo-im/WastedFork/actions/runs/52570607008) and
+  [wrapper validation run 52570607005](https://github.com/lateo-im/WastedFork/actions/runs/52570607005)
+  succeeded.
 
 ### F20 — Review-2/review-3 verification gate and v4.0.1 readiness (NEW-01–NEW-08, R-1–R-5)
 
