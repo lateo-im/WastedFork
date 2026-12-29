@@ -161,6 +161,20 @@ device, emulator, ADB, or destructive operation used. Commands were run from the
 | GitHub Actions wrapper validation on commit `40426d9` ([run `52479500990`](https://github.com/lateo-im/WastedFork/actions/runs/52479500990)) | **PASS** | Gradle wrapper validation succeeded (31s). |
 | On-device checks | **NOT RUN** | Prohibited during implementation; device/binder checks remain approved tester gates (D9/D14/OPEN-2). |
 
+## 3.7 Post-review F17 local verification (2026-12-29)
+
+Equipped local environment: portable JDK 17, Android SDK platform 36, Node 24, pnpm 12.18.0; no
+device, emulator, ADB, or destructive operation used. Commands were run from the repository root
+(web tests from `web/`).
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| `.\gradlew.bat testDebugUnitTest --no-daemon --console=plain` | **PASS** | 456 tests, 0 failures/errors/skips (50 suites), including new `UnlockReconciliationTest` (10) and `RobustPreferencesTest` (4); existing F1–F16 and all orchestration/trigger/P2P/remote/provisioning/manual-wipe tests remained green. |
+| `.\gradlew.bat assembleDebug --no-daemon --console=plain` | **PASS** | Debug APK assembled; generated assets inspected and restored because they were incidental line-ending/hash churn only. |
+| `.\gradlew.bat assembleRelease --no-daemon --console=plain` | **PASS** | Unsigned release APK assembled for verification only (not published). |
+| `node --test tests/*.test.js` (`web/`) | **PASS** | 94 tests, 94 passed, 0 failed, 0 skipped. |
+| On-device checks | **NOT RUN** | Prohibited during implementation; F17 direct-boot unlock Debug Mode checks remain approved tester gates (`TESTER_GUIDE.md`, D9/D14/OPEN-2). |
+
 ## 4. Required test coverage by milestone
 
 Use pure JVM JUnit tests with fakes; existing helpers (`InMemorySharedPreferences`,
@@ -296,6 +310,16 @@ dispositions. Required non-destructive JVM coverage includes:
   alignment (outbox retries are server-notification-only, manual port tests pure/local seam with
   device checks in tester matrix) and equipped/CI gates; `v4.0.0` remains pre-release pending
   owner/tester sign-off.
+
+### Second review fix batches (review-2; F17 required here, F18–F20 in ROADMAP)
+
+- F17: startup/unlock Debug Mode reconciliation with one explicit authority and fail-closed corrupt
+  handling (direct-boot `debug_mode_on`/`debug_mode_off` survive unlock; corrupt/initialized-empty/
+  wrong-type/unreadable credential plus valid mirror `false` stays fail-closed ON, never `false`);
+  failed reconciliation outcomes propagated/logged; credential-store `readThrows` mirror fallback
+  for non-Debug reads with Debug Mode fail-closed and controlled trigger parameters; mirror-only
+  and marker-only rollback; non-Debug mirror write failure verification/visibility; Recast text
+  write coalescing without weakening synchronous DPS write-through freshness.
 
 ## 5. Milestone completion checklist
 

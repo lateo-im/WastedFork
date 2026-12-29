@@ -24,7 +24,11 @@ Owner decisions D10–D14 in [`DECISIONS.md`](DECISIONS.md) define the current p
   read the same fresh plaintext DPS store; `RemoteBootPolicy` has no Tink/Keystore dependency and
   its lock/timer/trigger snapshot writes are synchronous. No mandatory protected/encrypted
   pre-unlock storage dependency may block trigger delivery or the wipe path; a protected
-  authoritative store is a future hardening candidate only after tester validation.
+  authoritative store is a future hardening candidate only after tester validation. Non-Debug
+  writes verify commit results and read-back on both stores; a mirror write failure is logged and
+  surfaced through the `Preferences` failure hook instead of silently leaving stale direct-boot
+  values. High-frequency text edits (Recast fields) are coalesced with a short debounce and
+  flushed on pause/destroy while each actual write remains a synchronous write-through.
 - **Debug Mode (D11):** upstream Wasted feature retained as the single global suppression gate.
   ON or corrupt/unreadable state means zero destructive calls, re-read at boundaries; unset defaults
   to debug builds ON and release builds OFF; explicit stored value wins; Remote Management enable
@@ -35,6 +39,16 @@ Owner decisions D10–D14 in [`DECISIONS.md`](DECISIONS.md) define the current p
   type. Debug Mode writes use commit + read-back verification and propagate failure; remote
   `debug_mode_on`/`debug_mode_off` commands are marked `applied` only after confirmed persistence,
   otherwise they report `debug_mode_write_failed` with failed state/event and no applied claim.
+  On unlock, `UnlockReconciliation` is the single startup sequence shared by `Application`,
+  `RestartReceiver`, and `ForegroundService`: a valid explicit DPS mirror Debug Mode value is
+  authoritative over a valid explicit credential value (so direct-boot `debug_mode_on` and
+  `debug_mode_off` survive unlock), while corrupt, wrong-type, initialized-empty, or unreadable
+  state in either store fails closed ON and is never overwritten with `false` from the other
+  store. Failed reconciliation outcomes are returned/logged by callers and exposed for UI warning.
+  When the credential store throws on unlocked non-Debug reads, getters fall back to the fresh DPS
+  mirror; Debug Mode stays fail-closed ON, trigger parameter read failures become controlled
+  fail-closed parameters routed through the Debug Mode gate, and `Application.initializeAfterUnlock`
+  catches initialization errors without an unhandled exception.
 - **Device Owner setup exception (D12):** `DeviceOwnerProvisioner` never deletes accounts, managed
   profiles, or packages. Legacy P2P-screen setup helpers (`Remove Profile`, `Disable Account
   Packages`) remain optional, explicitly confirmed setup-only actions documented with equivalent

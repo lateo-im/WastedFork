@@ -32,8 +32,10 @@ and no tag, release, or release asset was changed by F16.
 (NEW-01 startup Debug Mode reconciliation, NEW-02 local trigger process anchoring) plus
 NEW-03–NEW-08 regressions. The GitHub `v4.0.0` pre-release is marked **OUTDATED** (its binaries
 predate F1–F16). Fix batches **F17–F19** and the **F20 verification gate** must close before bumping
-to v4.0.1, signing, and publishing a refreshed pre-release. Stable promotion still requires
-project-owner approval and tester coverage/sign-off (D9/D14/OPEN-2).
+to v4.0.1, signing, and publishing a refreshed pre-release. F17 (Debug Mode startup reconciliation,
+unlocked storage robustness, NEW-08 storage/test hardening) is complete (2026-12-29); F18–F19 and
+F20 remain pending. Stable promotion still requires project-owner approval and tester
+coverage/sign-off (D9/D14/OPEN-2).
 
 ## Operating rules
 
@@ -800,21 +802,40 @@ stable; tester coverage/sign-off remains required (D9/D14/OPEN-2).
 
 ### F17 — Debug Mode startup reconciliation and unlocked storage robustness (NEW-01, NEW-07, NEW-08 storage/tests)
 
-- [ ] Fix startup/unlock reconciliation between credential-protected state and the DPS mirror:
+**Status:** Complete (2026-12-29); F20 independent verification pending. F18–F19 and F20 remain
+pending; `v4.0.0` remains a pre-release marked OUTDATED.
+
+- [x] Fix startup/unlock reconciliation between credential-protected state and the DPS mirror:
       direct-boot `debug_mode_on`/`debug_mode_off` must survive unlock; conflicting valid values
       follow one explicit authority/order; corrupt, initialized-empty, wrong-type, or unreadable
       credential state must never be overwritten to `false` by a valid mirror value. Keep Debug Mode
       fail-closed and propagate failed reconciliation outcomes to callers/UI/logs.
-- [ ] Harden unlocked trigger/startup reads when the credential-protected store throws: use the
+- [x] Harden unlocked trigger/startup reads when the credential-protected store throws: use the
       fresh DPS mirror where safe or produce a controlled fail-closed/DebugBlocked outcome; never
       leak an unhandled exception from `Utils.fire` or `Application.initializeAfterUnlock`.
-- [ ] Storage/test hardening from NEW-08: add mirror-only rollback tests; handle/verify mirror write
+- [x] Storage/test hardening from NEW-08: add mirror-only rollback tests; handle/verify mirror write
       failures for non-Debug settings; reduce main-thread synchronous-commit jank where possible
       without weakening DPS write-through freshness.
-- [ ] Tests: direct-boot `debug_mode_on` then unlock preserves ON; symmetric direct-boot
+- [x] Tests: direct-boot `debug_mode_on` then unlock preserves ON; symmetric direct-boot
       `debug_mode_off`; corrupt/initialized-empty/wrong-type CE plus valid DPS `false` stays
       fail-closed ON (or explicit failure, never `false`); credential-store `readThrows`;
       mirror-only rollback; startup ordering sequence.
+- Evidence (2026-12-29): shared `UnlockReconciliation` startup sequence (reconcile Debug Mode with
+  explicit DPS-mirror authority for valid explicit conflicts, safe apply/sync, returned/logged
+  failure result and UI warning) wired into `Application`, `RestartReceiver`, and
+  `ForegroundService`; `Preferences`/`RemoteBootPolicy` fail-closed reconciliation never overwrites
+  corrupt/initialized-empty/wrong-type/unreadable credential state with `false`; unlocked non-Debug
+  reads and credential-open failures fall back to the fresh DPS mirror while Debug Mode stays
+  fail-closed ON; `Utils.fire` routes unreadable trigger configuration through controlled
+  fail-closed parameters and the Debug Mode gate; non-Debug writes verify commit/read-back and
+  surface mirror failures; Recast text writes debounce/flush and skip unchanged values. New tests:
+  `UnlockReconciliationTest` (10: direct-boot on/off survival, initialized-empty/wrong-type/
+  unreadable/construction-failure fail-closed, mirror-only and marker-only rollback, applyTo
+  guard), `RobustPreferencesTest` (4: credential `readThrows` mirror fallback + DebugBlocked zero
+  calls, trigger parameter fail-closed path, non-Debug mirror commit/read-back failure surfacing);
+  456 JVM tests total (50 suites), `assembleDebug`, unsigned `assembleRelease`, 94 web tests passed
+  locally; generated assets inspected and restored. Non-destructive only; device/binder gates remain
+  per `TESTER_GUIDE.md` (D9/D14/OPEN-2).
 
 ### F18 — Local trigger process anchoring, dispatcher single-flight, P2P local reset off-main (NEW-02, NEW-03, NEW-04)
 

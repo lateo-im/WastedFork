@@ -189,9 +189,14 @@ object DebugModePolicy {
         try {
             val editor = prefs.edit()
             when {
-                previous.stored != null -> editor
-                    .putInt(STATE_VERSION_KEY, STATE_VERSION)
-                    .putBoolean(DEBUG_MODE_KEY, previous.stored)
+                previous.stored != null -> {
+                    if (previous.initialized) {
+                        editor.putInt(STATE_VERSION_KEY, STATE_VERSION)
+                    } else {
+                        editor.remove(STATE_VERSION_KEY)
+                    }
+                    editor.putBoolean(DEBUG_MODE_KEY, previous.stored)
+                }
                 previous.initialized -> editor
                     .putInt(STATE_VERSION_KEY, STATE_VERSION)
                     .remove(DEBUG_MODE_KEY)

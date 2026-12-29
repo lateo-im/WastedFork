@@ -27,6 +27,8 @@ import kotlinx.coroutines.launch
 import me.lucky.wasted.Preferences
 import me.lucky.wasted.R
 import me.lucky.wasted.Trigger
+import me.lucky.wasted.UnlockReconciliation
+import me.lucky.wasted.UnlockReconciliationResult
 import me.lucky.wasted.Utils
 import me.lucky.wasted.p2p.P2PController
 import me.lucky.wasted.remote.RemoteEngine
@@ -82,14 +84,36 @@ class ForegroundService : Service() {
         override fun onReceive(context: Context?, intent: Intent?) {
             if (intent?.action != Intent.ACTION_USER_UNLOCKED) return
             Log.i(TAG, "USER_UNLOCKED received; switching remote to credential storage")
-            (application as? me.lucky.wasted.Application)?.initializeAfterUnlock()
-            RemoteBootPolicy.new(this@ForegroundService)
-                .applyTo(Preferences.new(this@ForegroundService))
+            val result = reconcileAfterUnlock()
+            if (!result.success) {
+                Log.e(TAG, "Unlock reconciliation failed: ${result.errors.joinToString("; ")}")
+            }
             RemoteRuntime.reset()
             prefs = null
             stopRemote()
             reconfigure()
         }
+    }
+
+    private fun reconcileAfterUnlock(): UnlockReconciliationResult {
+        val app = application as? me.lucky.wasted.Application
+        if (app != null) return app.initializeAfterUnlock() ?: reconcileDirectly()
+        return reconcileDirectly()
+    }
+
+    private fun reconcileDirectly(): UnlockReconciliationResult = try {
+        UnlockReconciliation.reconcile(
+            Preferences.new(this@ForegroundService),
+            RemoteBootPolicy.new(this@ForegroundService),
+        ) { message -> Log.e(TAG, message) }
+    } catch (t: Throwable) {
+        UnlockReconciliationResult(
+            debugModeReconciled = false,
+            debugMode = true,
+            directBootSnapshotApplied = false,
+            mirrorSynced = false,
+            errors = listOf("unlock_reconciliation_failed:${t.javaClass.simpleName}"),
+        )
     }
 
     override fun onCreate() {

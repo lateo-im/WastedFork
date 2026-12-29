@@ -3,14 +3,19 @@ package me.lucky.wasted.trigger.shared
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.util.Log
 import androidx.core.content.ContextCompat
 
 import me.lucky.wasted.Preferences
+import me.lucky.wasted.UnlockReconciliation
+import me.lucky.wasted.UnlockReconciliationResult
 import me.lucky.wasted.remote.data.RemoteBootPolicy
 import me.lucky.wasted.remote.data.RemoteConfigStore
 import me.lucky.wasted.remote.data.RemoteRuntime
 
 class RestartReceiver : BroadcastReceiver() {
+    private val tag = "RestartReceiver"
+
     override fun onReceive(context: Context?, intent: Intent?) {
         if (intent?.action != Intent.ACTION_LOCKED_BOOT_COMPLETED &&
             intent?.action != Intent.ACTION_BOOT_COMPLETED &&
@@ -19,8 +24,8 @@ class RestartReceiver : BroadcastReceiver() {
         val ctx = context ?: return
         val remoteConfigStore = RemoteConfigStore.new(ctx)
         val remoteActive = remoteConfigStore.remoteEnabled && remoteConfigStore.isConfigured
-        android.util.Log.i(
-            "RestartReceiver",
+        Log.i(
+            tag,
             "action=${intent.action} remoteActive=$remoteActive running=${ForegroundService.isRunning}",
         )
 
@@ -49,15 +54,17 @@ class RestartReceiver : BroadcastReceiver() {
         // restart the remote subsystem would create back-to-back clients for one unlock.
         if (intent.action == Intent.ACTION_USER_UNLOCKED && ForegroundService.isRunning) return
 
-        val prefs = Preferences.new(ctx)
-
         if (intent.action == Intent.ACTION_USER_UNLOCKED) {
             // Apply direct-boot policy changes to credential storage before the normal engine
             // starts, then discard the direct-boot client so it reloads the normal session.
-            (ctx.applicationContext as? me.lucky.wasted.Application)?.initializeAfterUnlock()
-            RemoteBootPolicy.new(ctx).applyTo(Preferences.new(ctx))
+            val result = reconcileAfterUnlock(ctx)
+            if (result != null && !result.success) {
+                Log.e(tag, "Unlock reconciliation failed: ${result.errors.joinToString("; ")}")
+            }
             RemoteRuntime.reset()
         }
+
+        val prefs = Preferences.new(ctx)
 
         val needsForeground = ForegroundRequirement.isRequired(
             enabled = prefs.isEnabled,
@@ -80,6 +87,25 @@ class RestartReceiver : BroadcastReceiver() {
                             ForegroundService.ACTION_RECONFIGURE
                         },
                     ),
+            )
+        }
+    }
+
+    private fun reconcileAfterUnlock(ctx: Context): UnlockReconciliationResult? {
+        val app = ctx.applicationContext as? me.lucky.wasted.Application
+        if (app != null) return app.initializeAfterUnlock()
+        return try {
+            UnlockReconciliation.reconcile(
+                Preferences.new(ctx),
+                RemoteBootPolicy.new(ctx),
+            ) { message -> Log.e(tag, message) }
+        } catch (t: Throwable) {
+            UnlockReconciliationResult(
+                debugModeReconciled = false,
+                debugMode = true,
+                directBootSnapshotApplied = false,
+                mirrorSynced = false,
+                errors = listOf("unlock_reconciliation_failed:${t.javaClass.simpleName}"),
             )
         }
     }

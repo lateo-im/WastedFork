@@ -11,6 +11,7 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.LayoutInflater
+import android.widget.Toast
 import android.view.View
 import android.view.ViewGroup
 import androidx.activity.result.contract.ActivityResultContracts
@@ -50,6 +51,7 @@ class MainFragment : Fragment() {
         WipeStatusRefresh(Dispatchers.IO) { admin.getWipeStatusSnapshot() }
     }
     private var protectionRefreshJob: Job? = null
+    private var shownUnlockWarning: String? = null
 
     private val prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == "triggers") {
@@ -88,6 +90,20 @@ class MainFragment : Fragment() {
         // Shizuku app (after starting/granting permission), Settings (after removing accounts/granting files access)
         refreshSecretColor()
         refreshProtectionUI()
+        showUnlockReconciliationWarning()
+    }
+
+    private fun showUnlockReconciliationWarning() {
+        val result = (ctx.applicationContext as? WastedApp)?.lastUnlockReconciliation ?: return
+        if (result.success) return
+        val key = result.errors.joinToString("|")
+        if (key == shownUnlockWarning) return
+        shownUnlockWarning = key
+        Toast.makeText(
+            ctx,
+            "Storage warning: settings were not fully reconciled. Debug Mode stays ON.",
+            Toast.LENGTH_LONG,
+        ).show()
     }
 
     private fun refreshSecretColor() {

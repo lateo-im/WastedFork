@@ -1,6 +1,7 @@
 package me.lucky.wasted.settings
 
 import android.content.Context
+import android.util.Log
 
 import me.lucky.wasted.ApplicationOption
 import me.lucky.wasted.Preferences
@@ -49,6 +50,7 @@ class LocalSettingsApplier internal constructor(
     private val effects: LocalSettingsEffects,
 ) {
     companion object {
+        private const val TAG = "LocalSettingsApplier"
         private const val MAX_LOCK_TIMER_MINUTES = 525_600
 
         fun create(ctx: Context) = LocalSettingsApplier(
@@ -101,7 +103,7 @@ class LocalSettingsApplier internal constructor(
 
     fun setLockTimerMinutes(minutes: Int) {
         val safeMinutes = minutes.coerceIn(1, MAX_LOCK_TIMER_MINUTES)
-        prefs.triggerLockCount = safeMinutes
+        if (prefs.triggerLockCount != safeMinutes) prefs.triggerLockCount = safeMinutes
         bootPolicy.lockTimerMinutes = safeMinutes
     }
 
@@ -120,19 +122,27 @@ class LocalSettingsApplier internal constructor(
     }
 
     fun setRecastAction(action: String) {
-        prefs.recastAction = action.trim()
+        val normalized = action.trim()
+        if (prefs.recastAction == normalized) return
+        prefs.recastAction = normalized
     }
 
     fun setRecastReceiver(receiver: String) {
-        prefs.recastReceiver = receiver.trim()
+        val normalized = receiver.trim()
+        if (prefs.recastReceiver == normalized) return
+        prefs.recastReceiver = normalized
     }
 
     fun setRecastExtraKey(key: String) {
-        prefs.recastExtraKey = key.trim()
+        val normalized = key.trim()
+        if (prefs.recastExtraKey == normalized) return
+        prefs.recastExtraKey = normalized
     }
 
     fun setRecastExtraValue(value: String) {
-        prefs.recastExtraValue = value.trim()
+        val normalized = value.trim()
+        if (prefs.recastExtraValue == normalized) return
+        prefs.recastExtraValue = normalized
     }
 
     fun setRemoteResetConfirmationEnabled(enabled: Boolean) {
@@ -157,7 +167,9 @@ class LocalSettingsApplier internal constructor(
         effects.setEnabled(settings.appEnabled)
         effects.updateForegroundRequiredEnabled()
         effects.updateApplicationEnabled()
-        bootPolicy.syncFrom(prefs)
+        if (!bootPolicy.syncFrom(prefs)) {
+            Log.e(TAG, "DPS mirror sync failed after settings snapshot apply")
+        }
         if (!settings.appEnabled) effects.cancelTimer()
     }
 }

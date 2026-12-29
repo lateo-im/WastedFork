@@ -142,16 +142,21 @@ class Utils(private val ctx: Context) {
         )
 
     fun fire(trigger: Trigger, safe: Boolean = true, onComplete: () -> Unit = {}) {
-        val currentPrefs = prefs
+        val parameters = TriggerAction.parametersFromPreferences(
+            preferences = { prefs },
+            trigger = trigger,
+            safe = safe,
+            onError = { exc ->
+                Log.e(
+                    TAG,
+                    "Trigger configuration unreadable (${exc.javaClass.simpleName}); " +
+                        "routing through fail-closed Debug Mode gate",
+                )
+            },
+        )
         TriggerAction.executeAsync(
             trigger = trigger,
-            parameters = TriggerAction.Parameters(
-                isEnabled = currentPrefs.isEnabled,
-                triggerMask = currentPrefs.triggers,
-                isWipeData = currentPrefs.isWipeData,
-                isRecastEnabled = currentPrefs.isRecastEnabled,
-                safe = safe,
-            ),
+            parameters = parameters,
             lock = { DeviceAdminManager(ctx).lockNow() },
             reset = { ResetExecutor.create(ctx).execute() },
             recast = { recast() },

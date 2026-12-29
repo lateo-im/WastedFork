@@ -10,6 +10,33 @@ verification gate. The published `v4.0.0` pre-release is marked **OUTDATED** (it
 F1–F16) and must not be used for testing; a refreshed `v4.0.1` pre-release will follow after F20.
 Details: [`docs/orchestrator/REVIEWS.md`](docs/orchestrator/REVIEWS.md) and `ROADMAP.md`.
 
+## Unreleased — review-2 fix batch F17 (December 29, 2026)
+
+No app version, package, dependency, build-stack, or release artifact change; `v4.0.0` remains a
+pre-release marked **OUTDATED**. F17 addresses review-2 findings NEW-01 (startup Debug Mode
+reconciliation), NEW-07 (unlocked credential-store read robustness), and the F17 storage/test part
+of NEW-08; F18–F19 and the F20 verification gate remain pending.
+
+- **Startup/unlock Debug Mode reconciliation (NEW-01):** `UnlockReconciliation` is the single
+  startup sequence in `Application`, `RestartReceiver`, and `ForegroundService`. A valid explicit
+  DPS mirror Debug Mode value (including direct-boot `debug_mode_on` and symmetric `debug_mode_off`)
+  is authoritative over a valid credential value; corrupt, initialized-empty, wrong-type, or
+  unreadable credential state stays fail-closed ON and is never overwritten with `false` from the
+  mirror; failed reconciliation results are returned/logged and exposed to UI warning.
+- **Unlocked storage robustness (NEW-07):** unlocked non-Debug preference reads fall back to the
+  fresh DPS mirror when the credential store throws; Debug Mode remains fail-closed ON; credential
+  store construction failure is handled without crashing startup; trigger parameter read failures
+  become controlled fail-closed parameters routed through the Debug Mode gate (`Utils.fire` and
+  `Application.initializeAfterUnlock` never leak unhandled exceptions).
+- **Storage/test hardening (NEW-08 F17):** `DebugModePolicy.writeVerified` rollback is covered when
+  only the mirror commit/drop or marker commit fails; non-Debug writes verify commit and read-back
+  on both stores and surface mirror failures (logged/hook) instead of silently staling the mirror;
+  Recast text edits are debounced with flush on pause/destroy and unchanged values are skipped
+  without weakening synchronous write-through freshness.
+- **Verification:** 456 non-destructive JVM unit tests (50 suites; 0 failures/errors/skips), 94 web
+  tests, `assembleDebug`, and unsigned `assembleRelease` passed locally; generated assets inspected
+  and restored. Device/binder checks remain approved tester gates (D9/D14/OPEN-2).
+
 ## Unreleased — post-review closure F16 (December 29, 2026)
 
 No app version, package, dependency, build-stack, or release artifact change; `v4.0.0` remains a

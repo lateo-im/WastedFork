@@ -4,11 +4,12 @@ Public-safe tracking register for code review findings. It records confirmed tri
 severity, area, owner dispositions, and the fix batch owned by [`ROADMAP.md`](../../ROADMAP.md).
 Owner decisions are canonical in [`DECISIONS.md`](DECISIONS.md) (D10–D14, 2026-12-29).
 
-**Pre-stable gate (2026-12-29, updated after review-2):** **NO-GO for freezing v4.0.1.** Batches
-F1–F16 from review-1 are complete and verified, but the second independent delta review
+**Pre-stable gate (2026-12-29, updated after review-2 F17):** **NO-GO for freezing v4.0.1.**
+Batches F1–F16 from review-1 are complete and verified, but the second independent delta review
 (`evidence/review-2.md`, local and gitignored) found two High blockers (NEW-01, NEW-02) and other
-regressions in the F1–F16 delta. The GitHub `v4.0.0` pre-release is marked **OUTDATED**; fix batches
-F17–F19 and the F20 verification gate must close before a refreshed `v4.0.1` pre-release. Stable
+regressions in the F1–F16 delta. F17 (NEW-01, NEW-07, NEW-08 storage/tests) is complete
+(2026-12-29, F20 verification pending); F18–F19 and the F20 verification gate must close before a
+refreshed `v4.0.1` pre-release. The GitHub `v4.0.0` pre-release is marked **OUTDATED**. Stable
 promotion remains gated by project-owner approval and tester coverage/sign-off (D9/D14/OPEN-2).
 
 ## Scope and method
@@ -56,14 +57,14 @@ promotion remains gated by project-owner approval and tester coverage/sign-off (
 
 | ID | Severity | Area | Status | Public-safe summary | Batch |
 | --- | --- | --- | --- | --- | --- |
-| NEW-01 | High | Debug Mode / direct boot / startup reconciliation | Open; blocker | Startup/unlock reconciliation between credential-protected and device-protected state can lose a direct-boot Debug Mode update or undo fail-closed corrupt-store handling. Details withheld until fixed. | F17 |
+| NEW-01 | High | Debug Mode / direct boot / startup reconciliation | Fixed in F17; F20 verification pending | Startup/unlock reconciliation now uses one explicit authority: a valid explicit direct-boot DPS Debug Mode value (on/off) wins over a valid credential value, while corrupt, initialized-empty, wrong-type, or unreadable state stays fail-closed ON and is never overwritten with false. Failed outcomes are returned/logged and surfaced to UI. Covered by `UnlockReconciliationTest`/`RobustPreferencesTest`. | F17 |
 | NEW-02 | High | Local triggers / async lifecycle | Open; blocker | Asynchronous local-trigger wipe lacks a process lifecycle anchor: broadcast completion is held for the whole sequence and Activity triggers can leave work on an unanchored daemon thread. Details withheld until fixed. | F18 |
 | NEW-03 | Medium | P2P local reset / UI thread | Open | Explicit local reset from the P2P screen runs synchronously on the main thread. | F18 |
 | NEW-04 | Medium | Local trigger dispatcher / single-flight | Open | Single-thread background dispatcher queues duplicate triggers so the second can bypass single-flight after the first finishes. | F18 |
 | NEW-05 | Low | Remote outbox ordering | Open | Outbox transition chain is not stopped for a command after Drop or exhausted attempts, allowing later notifications out of order (server notification only; never retries the wipe). | F19 |
 | NEW-06 | Low | Outcome honesty after timeout | Open | TIMED_OUT followed by Debug Mode ON can still produce wording claiming no destructive work was executed; P2P ACK mapping ignores timeout attempts. | F19 |
-| NEW-07 | Low | Unlocked storage read robustness | Open | Unlocked trigger/startup reads can still throw if the credential-protected store is unreadable instead of falling back or failing closed in a controlled result. | F17 |
-| NEW-08 | Info/Low | Storage performance, Tile lifecycle, tests | Open | Residual test/UI notes: mirror-only rollback test, storage commit jank/failure visibility, tile refresh cancellation, and related gaps. | F17, F19 |
+| NEW-07 | Low | Unlocked storage read robustness | Fixed in F17; F20 verification pending | Unlocked non-Debug reads fall back to the fresh DPS mirror when the credential store throws; Debug Mode remains fail-closed ON; credential-open failures are handled without crashing startup; trigger parameter read failures become controlled fail-closed parameters routed through the Debug Mode gate. Covered by `RobustPreferencesTest`. | F17 |
+| NEW-08 | Info/Low | Storage performance, Tile lifecycle, tests | Partially fixed (F17 storage/tests); remaining UI/work in F19 | F17 adds mirror-only/marker-only rollback tests, verifies/surfaces non-Debug mirror write failures, and debounces/flushed Recast text writes without weakening synchronous write-through freshness. Tile refresh cancellation and remaining closure stay in F19. | F17, F19 |
 
 **Review-2 fix gate:** F17–F19 must be completed and verified, then the F20 focused verification
 review must confirm NEW-01–NEW-08 closed (or explicitly accepted by the owner) before version bump,
@@ -362,3 +363,27 @@ release asset changed.
   [Android CI run 52479500994](https://github.com/lateo-im/WastedFork/actions/runs/52479500994) and
   [wrapper validation run 52479500990](https://github.com/lateo-im/WastedFork/actions/runs/52479500990)
   succeeded.
+
+### F17 (2026-12-29)
+
+- **NEW-01:** shared `UnlockReconciliation` startup sequence (Debug Mode reconciliation, safe
+  direct-boot snapshot apply, DPS mirror sync) used by `Application`, `RestartReceiver`, and
+  `ForegroundService`; valid explicit direct-boot DPS Debug Mode value wins over valid credential
+  value (direct-boot `debug_mode_on`/`debug_mode_off` survive unlock); corrupt/initialized-empty/
+  wrong-type/unreadable credential or mirror state stays fail-closed ON without overwrite; failed
+  results are returned/logged and exposed for UI warning. `UnlockReconciliationTest` covers both
+  direct-boot directions, corrupt-state variants, construction failure, rollback, and applyTo
+  guard.
+- **NEW-07:** `Preferences` non-Debug reads fall back to the fresh DPS mirror when the credential
+  store throws; Debug Mode stays fail-closed ON; `Preferences.create`/`Application` handle credential
+  open/initialization exceptions without crashing; `TriggerAction.parametersFromPreferences` routes
+  unreadable trigger configuration through controlled fail-closed parameters and the Debug Mode
+  gate. `RobustPreferencesTest` covers credential `readThrows` fallback + zero-call `DebugBlocked`,
+  controlled parameter failure, and startup open failure.
+- **NEW-08 (F17 part):** mirror-only/marker-only rollback tests plus non-Debug write commit/read-back
+  verification and failure surfacing in `Preferences`/`RemoteBootPolicy`; Recast text edits
+  debounce/flush and unchanged string/timer values are skipped without weakening synchronous
+  write-through freshness. Tile refresh cancellation and remaining NEW-08 closure remain F19.
+- **Gates:** local `testDebugUnitTest` 456/456 (50 suites), `assembleDebug`, unsigned
+  `assembleRelease`, web tests 94/94; generated assets inspected and restored. Commit/CI evidence is
+  recorded in `ROADMAP.md` after push.

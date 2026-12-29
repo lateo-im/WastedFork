@@ -2,6 +2,7 @@ package me.lucky.wasted.trigger.shared
 
 import java.util.concurrent.atomic.AtomicBoolean
 
+import me.lucky.wasted.Preferences
 import me.lucky.wasted.Trigger
 import me.lucky.wasted.admin.ResetResult
 
@@ -29,6 +30,36 @@ object TriggerAction {
         val resetFailed: Boolean = false,
         val recastAttempted: Boolean = false,
     )
+
+    /**
+     * Reads trigger parameters fail-closed: if the preference provider throws, force a full
+     * trigger attempt through [ResetExecutor]'s fail-closed Debug Mode gate (which reads ON)
+     * without recast, instead of propagating an unhandled exception or silently ignoring it.
+     */
+    fun parametersFromPreferences(
+        preferences: () -> Preferences,
+        trigger: Trigger,
+        safe: Boolean,
+        onError: (Throwable) -> Unit = {},
+    ): Parameters = try {
+        val current = preferences()
+        Parameters(
+            isEnabled = current.isEnabled,
+            triggerMask = current.triggers,
+            isWipeData = current.isWipeData,
+            isRecastEnabled = current.isRecastEnabled,
+            safe = safe,
+        )
+    } catch (t: Throwable) {
+        onError(t)
+        Parameters(
+            isEnabled = true,
+            triggerMask = trigger.value,
+            isWipeData = true,
+            isRecastEnabled = false,
+            safe = safe,
+        )
+    }
 
     fun execute(
         trigger: Trigger,
