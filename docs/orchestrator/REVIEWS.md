@@ -201,4 +201,7 @@ No finding was discarded as a false positive. The following scope corrections we
   exemption failure/unsupported, CLI fallback). No device run; API 28–36 binder matrix is a tester
   gate in `TESTER_GUIDE.md`; dependency version unchanged (`hiddenapibypass` 6.1).
 - **Gates:** local `testDebugUnitTest` 370/370, `assembleDebug`, unsigned `assembleRelease`, web
-  tests 94/94; generated assets inspected and restored. CI evidence recorded below after runs.
+  tests 94/94; generated assets inspected and restored. Commit `2fb8ec1`;
+  [Android CI run 52467686937](https://github.com/lateo-im/WastedFork/actions/runs/52467686937) and
+  [wrapper validation run 52467687008](https://github.com/lateo-im/WastedFork/actions/runs/52467687008)
+  succeeded.

@@ -417,7 +417,7 @@ as pre-release until the pre-stable gate closes.** Suggested order: F1–F3 (gat
 pre-stable gate: F1–F4, F6–F11, F12–F16 (F5 documentation limitation completed 2026-12-29).
 F1–F3 (gate/storage) are complete (2026-12-29, commit `8adf437`, CI green).
 F4–F6 (remote) are complete (2026-12-29, commit `e813bab`, CI green).
-F7–F8 (runtime/bridges) are complete (2026-12-29; local gates green, CI evidence recorded below).
+F7–F8 (runtime/bridges) are complete (2026-12-29, commit `2fb8ec1`, CI green).
 
 ### F1 — Direct-boot configuration freshness and threat-model documentation (CRIT-01, LOW-01; D10/D11)
 
@@ -554,8 +554,10 @@ F7–F8 (runtime/bridges) are complete (2026-12-29; local gates green, CI eviden
   is not reported accepted, the overall budget bounds and skips remaining attempts, duplicate
   overlap is skipped, and sequences are time-bounded; `TriggerActionTest` proves off-caller
   dispatch, prompt return while reset blocks, and unchanged lock-failure/recast behavior. 370 JVM
-  tests, `assembleDebug`, unsigned `assembleRelease`, and 94 web tests passed locally; CI evidence
-  recorded below.
+  tests, `assembleDebug`, unsigned `assembleRelease`, and 94 web tests passed locally. Commit
+  `2fb8ec1`; [Android CI run 52467686937](https://github.com/lateo-im/WastedFork/actions/runs/52467686937)
+  and [wrapper validation run 52467687008](https://github.com/lateo-im/WastedFork/actions/runs/52467687008)
+  succeeded.
 
 ### F8 — Hidden-API exemptions and DPM binder bridges (HIGH-04)
 
@@ -581,8 +583,11 @@ F7–F8 (runtime/bridges) are complete (2026-12-29; local gates green, CI eviden
   false/throw/missing method), `DhizukuWipeBackendTest`, and `DeviceOwnerProvisionerTest`
   (explicit failure + CLI fallback). No device or emulator was used; the Dhizuku/Device Owner
   binder matrix on API 28–36 is recorded as a tester gate in `TESTER_GUIDE.md`. No dependency
-  changes (`hiddenapibypass` remains 6.1). 370 JVM tests, builds, and 94 web tests passed locally;
-  CI evidence recorded below.
+  changes (`hiddenapibypass` remains 6.1). 370 JVM tests, builds, and 94 web tests passed locally.
+  Commit `2fb8ec1`;
+  [Android CI run 52467686937](https://github.com/lateo-im/WastedFork/actions/runs/52467686937) and
+  [wrapper validation run 52467687008](https://github.com/lateo-im/WastedFork/actions/runs/52467687008)
+  succeeded.
 
 ### F9 — Partial outcome honesty and P2P ACK mapping (MED-01, LOW-05)
 

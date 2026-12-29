@@ -27,8 +27,9 @@ pre-release until the remaining review fix batches and tester coverage close.
   device binder validation is recorded as a tester gate (no device run during implementation).
   `hiddenapibypass` stays at 6.1; no dependency changes.
 - **Verification:** 370 non-destructive JVM unit tests, 94 web tests, `assembleDebug`, and unsigned
-  `assembleRelease` passed locally; generated assets restored after inspection; CI evidence recorded
-  in `ROADMAP.md`/`REVIEWS.md`.
+  `assembleRelease` passed locally; generated assets restored after inspection; commit `2fb8ec1`
+  passed Android CI (run `52467686937`) and Gradle wrapper validation (run `52467687008`); evidence
+  is recorded in `ROADMAP.md`/`REVIEWS.md`.
 
 ## Unreleased — post-review fixes F4–F6 (December 29, 2026)
 
