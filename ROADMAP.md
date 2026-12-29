@@ -834,8 +834,11 @@ pending; `v4.0.0` remains a pre-release marked OUTDATED.
   guard), `RobustPreferencesTest` (4: credential `readThrows` mirror fallback + DebugBlocked zero
   calls, trigger parameter fail-closed path, non-Debug mirror commit/read-back failure surfacing);
   456 JVM tests total (50 suites), `assembleDebug`, unsigned `assembleRelease`, 94 web tests passed
-  locally; generated assets inspected and restored. Non-destructive only; device/binder gates remain
-  per `TESTER_GUIDE.md` (D9/D14/OPEN-2).
+  locally; generated assets inspected and restored. Commit `2c9f19c`;
+  [Android CI run 52545082351](https://github.com/lateo-im/WastedFork/actions/runs/52545082351) and
+  [wrapper validation run 52545082163](https://github.com/lateo-im/WastedFork/actions/runs/52545082163)
+  succeeded. Non-destructive only; device/binder gates remain per `TESTER_GUIDE.md`
+  (D9/D14/OPEN-2).
 
 ### F18 — Local trigger process anchoring, dispatcher single-flight, P2P local reset off-main (NEW-02, NEW-03, NEW-04)
 

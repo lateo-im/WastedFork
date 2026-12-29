@@ -385,5 +385,7 @@ release asset changed.
   debounce/flush and unchanged string/timer values are skipped without weakening synchronous
   write-through freshness. Tile refresh cancellation and remaining NEW-08 closure remain F19.
 - **Gates:** local `testDebugUnitTest` 456/456 (50 suites), `assembleDebug`, unsigned
-  `assembleRelease`, web tests 94/94; generated assets inspected and restored. Commit/CI evidence is
-  recorded in `ROADMAP.md` after push.
+  `assembleRelease`, web tests 94/94; generated assets inspected and restored. Commit `2c9f19c`;
+  [Android CI run 52545082351](https://github.com/lateo-im/WastedFork/actions/runs/52545082351) and
+  [wrapper validation run 52545082163](https://github.com/lateo-im/WastedFork/actions/runs/52545082163)
+  succeeded.

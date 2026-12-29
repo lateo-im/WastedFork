@@ -35,7 +35,9 @@ of NEW-08; F18–F19 and the F20 verification gate remain pending.
   without weakening synchronous write-through freshness.
 - **Verification:** 456 non-destructive JVM unit tests (50 suites; 0 failures/errors/skips), 94 web
   tests, `assembleDebug`, and unsigned `assembleRelease` passed locally; generated assets inspected
-  and restored. Device/binder checks remain approved tester gates (D9/D14/OPEN-2).
+  and restored. Commit `2c9f19c` passed Android CI (run `52545082351`) and Gradle wrapper validation
+  (run `52545082163`); evidence is recorded in `ROADMAP.md`/`REVIEWS.md`/`VERIFICATION.md`.
+  Device/binder checks remain approved tester gates (D9/D14/OPEN-2).
 
 ## Unreleased — post-review closure F16 (December 29, 2026)
 
