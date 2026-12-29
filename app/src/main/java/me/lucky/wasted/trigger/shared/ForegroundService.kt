@@ -14,6 +14,8 @@ import android.os.UserManager
 import android.util.Log
 import androidx.core.app.NotificationCompat
 
+import java.util.concurrent.atomic.AtomicBoolean
+
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -414,7 +416,19 @@ class ForegroundService : Service() {
             if (!utils.isDeviceLocked()) return
             val extras = intent.extras ?: return
             if (!extras.getBoolean(KEY_1) && !extras.getBoolean(KEY_2)) return
-            utils.fire(Trigger.USB)
+            val pending = goAsync()
+            val finished = AtomicBoolean(false)
+            val finish = {
+                if (finished.compareAndSet(false, true)) {
+                    runCatching { pending.finish() }
+                }
+            }
+            try {
+                utils.fire(Trigger.USB, onComplete = finish)
+            } catch (t: Throwable) {
+                finish()
+                throw t
+            }
         }
     }
 }

@@ -4,12 +4,13 @@ import android.app.admin.DevicePolicyManager
 import android.content.ComponentName
 import android.content.Context
 import android.os.Build
-import android.os.IBinder
-import android.os.IInterface
 import android.util.Log
 
 import java.lang.reflect.InvocationTargetException
 import java.lang.reflect.Method
+
+import me.lucky.wasted.admin.privilege.DpmBinderReflection
+import me.lucky.wasted.admin.privilege.HiddenApiExemptions
 
 import rikka.shizuku.ShizukuBinderWrapper
 
@@ -38,17 +39,37 @@ interface DeviceOwnerBinder {
 /**
  * Isolated reflection/private-API bridge to the system DevicePolicyManager binder.
  *
- * The DPM binder is wrapped with [ShizukuBinderWrapper] so the call is attributed to the
- * ADB-level Shizuku process. Method lookup is signature-tolerant across Android versions;
- * when a required private API is unavailable or blocked (for example by hidden-API
- * restrictions), the bridge returns [BinderProvisioningOutcome.Unsupported] so the
- * provisioner can use the structured-shell `dpm set-device-owner` fallback instead of crashing.
+ * Hidden-API exemptions are applied through [HiddenApiExemptions] before reflecting on
+ * `DevicePolicyManager.mService` and the nested `IDevicePolicyManager$Stub`. The DPM binder is
+ * wrapped with [ShizukuBinderWrapper] so the call is attributed to the ADB-level Shizuku process.
+ * Method lookup is signature-tolerant across Android versions; when a required private API is
+ * unavailable, blocked by hidden-API restrictions, or exemptions fail, the bridge returns
+ * [BinderProvisioningOutcome.Unsupported]/[BinderProvisioningOutcome.Failed] so the provisioner
+ * can use the structured-shell `dpm set-device-owner` fallback instead of crashing.
  */
-class DeviceOwnerBinderBridge(
-    context: Context,
-    private val sdkInt: Int = Build.VERSION.SDK_INT,
+class DeviceOwnerBinderBridge internal constructor(
+    private val sdkInt: Int,
+    private val exemptionProvider: () -> HiddenApiExemptions.Result,
+    private val wrappedServiceProvider: () -> Any?,
+    private val interfaceMethodsProvider: (String) -> List<Method>,
 ) : DeviceOwnerBinder {
-    private val appContext = context.applicationContext ?: context
+    constructor(
+        context: Context,
+        sdkInt: Int = Build.VERSION.SDK_INT,
+    ) : this(
+        sdkInt = sdkInt,
+        exemptionProvider = { HiddenApiExemptions.ensureAdminExemptions() },
+        wrappedServiceProvider = {
+            val appContext = context.applicationContext ?: context
+            val dpm = appContext.getSystemService(DevicePolicyManager::class.java)
+            DpmBinderReflection.wrappedInterface(
+                manager = dpm,
+                managerClass = DevicePolicyManager::class.java,
+                wrapBinder = { ShizukuBinderWrapper(it) },
+            )
+        },
+        interfaceMethodsProvider = { name -> interfaceMethods(name) },
+    )
 
     override fun setActiveAdminAndDeviceOwner(
         packageName: String,
@@ -60,8 +81,21 @@ class DeviceOwnerBinderBridge(
                 "Privileged Device Owner binder requires Android 7.0+",
             )
         }
+        when (val exemption = exemptionResult()) {
+            HiddenApiExemptions.Result.Applied,
+            HiddenApiExemptions.Result.NotRequired,
+            -> Unit
+            is HiddenApiExemptions.Result.Unsupported ->
+                return BinderProvisioningOutcome.Unsupported(
+                    "Hidden API exemption unsupported: ${exemption.reason}",
+                )
+            is HiddenApiExemptions.Result.Failed ->
+                return BinderProvisioningOutcome.Failed(
+                    "Hidden API exemption failed: ${exemption.reason}",
+                )
+        }
         return try {
-            val service = wrappedDpmService()
+            val service = wrappedServiceProvider()
                 ?: return BinderProvisioningOutcome.Unsupported(
                     "DevicePolicyManager binder is unavailable",
                 )
@@ -106,8 +140,21 @@ class DeviceOwnerBinderBridge(
 
     override fun forceUpdateUserSetupComplete(userId: Int) {
         try {
-            val service = wrappedDpmService() ?: return
-            val method = interfaceMethods("forceUpdateUserSetupComplete")
+            when (val exemption = exemptionResult()) {
+                HiddenApiExemptions.Result.Applied,
+                HiddenApiExemptions.Result.NotRequired,
+                -> Unit
+                is HiddenApiExemptions.Result.Unsupported -> {
+                    Log.w(TAG, "Hidden API exemption unsupported for forceUpdate: ${exemption.reason}")
+                    return
+                }
+                is HiddenApiExemptions.Result.Failed -> {
+                    Log.w(TAG, "Hidden API exemption failed for forceUpdate: ${exemption.reason}")
+                    return
+                }
+            }
+            val service = wrappedServiceProvider() ?: return
+            val method = interfaceMethodsProvider("forceUpdateUserSetupComplete")
                 .firstOrNull { candidate ->
                     candidate.parameterTypes.size == 1 &&
                         accepts(candidate.parameterTypes[0], userId)
@@ -119,29 +166,10 @@ class DeviceOwnerBinderBridge(
         }
     }
 
-    private fun wrappedDpmService(): Any? {
-        val dpm = appContext.getSystemService(DevicePolicyManager::class.java)
-            ?: return null
-        val serviceField = DevicePolicyManager::class.java.getDeclaredField("mService")
-        serviceField.isAccessible = true
-        val rawService = serviceField.get(dpm) ?: return null
-        val binder = when (rawService) {
-            is IBinder -> rawService
-            is IInterface -> rawService.asBinder()
-            else -> return null
-        }
-        val wrappedBinder = ShizukuBinderWrapper(binder)
-        val stubClass = Class.forName("android.app.admin.IDevicePolicyManager\$Stub")
-        val asInterface = stubClass.getMethod("asInterface", IBinder::class.java)
-        return asInterface.invoke(null, wrappedBinder)
-    }
-
-    private fun interfaceMethods(name: String): List<Method> = try {
-        Class.forName(DEVICE_POLICY_INTERFACE)
-            .methods
-            .filter { it.name == name }
-    } catch (_: Throwable) {
-        emptyList()
+    private fun exemptionResult(): HiddenApiExemptions.Result = try {
+        exemptionProvider()
+    } catch (t: Throwable) {
+        HiddenApiExemptions.Result.Failed(t.describe())
     }
 
     private fun invokeCompatible(
@@ -149,7 +177,7 @@ class DeviceOwnerBinderBridge(
         methodName: String,
         argCandidates: List<List<Any>>,
     ): InvokeOutcome {
-        val candidates = interfaceMethods(methodName)
+        val candidates = interfaceMethodsProvider(methodName)
         if (candidates.isEmpty()) {
             return InvokeOutcome.Unsupported(
                 "$methodName is not available on Android API $sdkInt",
@@ -212,6 +240,13 @@ class DeviceOwnerBinderBridge(
     companion object {
         private const val TAG = "DeviceOwnerBinderBridge"
         private const val OWNER_NAME = "Wasted"
-        private const val DEVICE_POLICY_INTERFACE = "android.app.admin.IDevicePolicyManager"
+
+        private fun interfaceMethods(name: String): List<Method> = try {
+            Class.forName(DpmBinderReflection.DEVICE_POLICY_INTERFACE)
+                .methods
+                .filter { it.name == name }
+        } catch (_: Throwable) {
+            emptyList()
+        }
     }
 }

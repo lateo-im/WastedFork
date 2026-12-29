@@ -43,9 +43,12 @@ Owner decisions D10–D14 in [`DECISIONS.md`](DECISIONS.md) define the current p
 - **Direct-boot remote journal (D13):** the normal credential-protected journal is exactly-once;
   the direct-boot journal is process-local/in-memory and `force_reset` may re-execute until the
   server marks it terminal/expired (accepted at-least-once limitation, not a bootloop).
-- **Runtime robustness (D14/F7):** planned follow-up moves local trigger wipe execution off the
-  caller/main thread, adds per-backend timeout/watchdog and an overall best-effort budget, and
-  continues after a hung backend while reporting outcomes honestly.
+- **Runtime robustness (D14/F7):** local trigger wipe execution runs off the caller/main thread
+  (`TriggerAction.executeAsync`/`BackgroundTriggerDispatcher`, with `goAsync`/`jobFinished`
+  lifecycle hooks where applicable); `WipeOrchestrator` enforces a per-backend timeout/watchdog
+  and an overall best-effort budget, continues after a hung backend, reports timed-out attempts
+  honestly as `TIMED_OUT` (never accepted/confirmed), and keeps the process-wide in-flight
+  registry so a still-running timed-out worker is not duplicated by an overlapping attempt.
 
 ## 1. Component map
 
@@ -197,11 +200,17 @@ Additional requirements:
   `ManualWipeBackend` is always last. A full reset accepted earlier ends the sequence.
 - The single-flight lock remains process-wide (as in baseline `ResetExecutor.companion.executionLock`).
   The orchestrator itself may stay lock-free so concurrency is tested through the facade.
-- Planned post-review hardening (D14/F7): local triggers dispatch the wipe off the main thread
-  and the orchestrator enforces per-backend timeout/watchdog plus an overall best-effort budget so
-  a hung backend cannot block later applicable backends; timed-out attempts are reported honestly
-  (never as accepted/confirmed). Mid-sequence Debug Mode blocking after a completed best-effort
-  attempt must preserve the partial outcome honestly (F9).
+- Post-review runtime hardening (D14/F7): local triggers dispatch the wipe off the main thread
+  through `BackgroundTriggerDispatcher` (or an injected `TriggerDispatcher` in tests), keeping
+  gates, lock isolation, recast, and the process-wide single-flight lock. `WipeOrchestrator` runs
+  each attempt on a bounded watchdog worker (`WipeTimeoutPolicy` defaults: 20s per full-reset
+  attempt, 60s per best-effort attempt, 150s overall best-effort budget). A hung backend is
+  reported `WipeOutcome.TIMED_OUT` and later applicable backends still run; a full-reset call that
+  completes later may still reset the device but is never reported accepted/confirmed after its
+  timeout. Timed-out workers stay in `WipeAttemptRegistry` until they finish so a later trigger
+  skips a duplicate overlapping attempt of the same backend while continuing other backends.
+  Mid-sequence Debug Mode blocking after a completed best-effort attempt must preserve the partial
+  outcome honestly (F9).
 
 ### 2.3 Backend catalog and order
 
@@ -282,9 +291,11 @@ Flow:
 4. **Temporarily set `secure user_setup_complete` to `0`** via the shell. On any failure from here
    on, restore the snapshot.
 5. **Privileged binder attempt:** through `DeviceOwnerBinderBridge` (isolated reflection/private API
-   access, version-guarded; may use an isolated `hiddenapibypass` dependency only if required and
-   compatible with the baseline build), call the compat signatures for `setActiveAdmin` and
-   `setDeviceOwner` through a Shizuku-wrapped DPM binder. Verify ownership with DPM, never stdout.
+   access, version-guarded; applies the package-scoped `HiddenApiExemptions` prefix covering
+   `DevicePolicyManager`, `IDevicePolicyManager`, and nested `$Stub`/`$Stub$Proxy` before
+   reflection, returning explicit `Unsupported`/`Failed` when exemptions fail), call the compat
+   signatures for `setActiveAdmin` and `setDeviceOwner` through a Shizuku-wrapped DPM binder.
+   Verify ownership with DPM, never stdout.
 6. **CLI fallback:** if binder attempt is unsupported/fails or DPM still reports not owner, run
    `dpm set-device-owner <package>/.admin.DeviceAdminReceiver` via structured shell and verify again
    with `dpm.isDeviceOwnerApp`. Exit code/output are only diagnostics; DPM is authoritative.
@@ -327,8 +338,10 @@ zero mutations; restore failure surfaced; no account/profile deletion calls exis
   requested only from explicit setup UI, never from `attempt()`; readiness uses a non-prompting
   grant check. No partition/recovery/bootloader/FRP/undocumented commands.
 - `DhizukuWipeBackend`: client-only Dhizuku integration; readiness checks `Dhizuku.init(ctx)` +
-  `isPermissionGranted()` without prompting; DPM proxy via Dhizuku binder wrapper + owner component;
-  API 34+ `wipeDevice(flags)`, below 34 `wipeData(flags[, reason])` with version guards; missing
+  `isPermissionGranted()` without prompting; DPM proxy via Dhizuku binder wrapper + owner component
+  using the same package-scoped `HiddenApiExemptions` and nested `$Stub` reflection helper as the
+  Device Owner bridge (exemption failure surfaces explicit `FAILED` detail); API 34+
+  `wipeDevice(flags)`, below 34 `wipeData(flags[, reason])` with version guards; missing
   permission/init failure returns `NOT_APPLICABLE`; binder/call exceptions return `FAILED`.
 - Setup UI: explicit actions to check/request root and Dhizuku permission and display readiness,
   alongside existing Shizuku/Device Owner setup. These are never required for local triggers to run.
@@ -355,6 +368,10 @@ All local triggers converge on `Utils.fire(trigger, safe)`:
 - Make the decision/execution order unit-testable via a small extracted seam (e.g.
   `trigger/shared/TriggerAction.kt`) with injected `lock`, `reset`, and `recast` callbacks, or an
   equivalent pure helper; `Utils.fire` delegates to it. No P2P/remote/UI object is constructed.
+- Dispatch the trigger action off the caller/main thread (F7): `Utils.fire` uses
+  `TriggerAction.executeAsync` with the process-wide background `TriggerDispatcher`; receivers
+  hold `goAsync()` until completion and `LockJobService` keeps the job alive with `jobFinished`.
+  The synchronous `TriggerAction.execute` seam remains available for pure tests.
 - `TileService`: tile availability reflects `prefs.isEnabled` and available wipe capability (any
   backend ready), not only `admin.isActive()`. Keep the existing tile delay/non-wipe behavior.
 

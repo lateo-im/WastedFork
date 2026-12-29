@@ -65,7 +65,8 @@ instructions; resolve them explicitly with the project owner.
   `compileSdk 37`, so the latest compatible releases are used); `com.github.topjohnwu.libsu:core`
   and `:service` `6.0.0` from a JitPack repository restricted to the `com.github.topjohnwu.libsu`
   group. `hiddenapibypass` is isolated in `admin/privilege/HiddenApiExemptions.kt` to the
-  `android.app.admin` DPM binder reflection used only by the Dhizuku client. Dhizuku-API declares
+  package-scoped `android.app.admin` DPM binder reflection used by the Dhizuku and Device Owner
+  bridges (F8; version stays 6.1). Dhizuku-API declares
   library `minSdk 26`: Wasted keeps `minSdk 24`, declares `tools:overrideLibrary` for the Dhizuku
   package, and guards every Dhizuku call to API 26+ (below API 26 the backend reports
   `NOT_APPLICABLE`).

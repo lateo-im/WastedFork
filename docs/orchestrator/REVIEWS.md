@@ -27,8 +27,8 @@ Owner decisions are canonical in [`DECISIONS.md`](DECISIONS.md) (D10–D14, 2026
 | Total findings | 17 |
 | Accepted risk / accepted limitation by owner decision | 2 (`HIGH-02`, `LOW-01`) |
 | Policy resolved and documentation aligned | 1 (`MED-05`) |
-| Fixed in post-review fix batches | 5 (`CRIT-01`, `HIGH-01`, `HIGH-05`, `MED-03`, `MED-04`; F1–F4, F6) |
-| Findings with fix batches remaining | 9 |
+| Fixed in post-review fix batches | 7 (`CRIT-01`, `HIGH-01`, `HIGH-03`, `HIGH-04`, `HIGH-05`, `MED-03`, `MED-04`; F1–F4, F6–F8) |
+| Findings with fix batches remaining | 7 |
 | Rejected as false positive | 0 |
 | Unresolved security-sensitive findings with details withheld | 0 |
 
@@ -39,8 +39,8 @@ Owner decisions are canonical in [`DECISIONS.md`](DECISIONS.md) (D10–D14, 2026
 | CRIT-01 | Critical | Debug Mode / local triggers / direct boot | Fixed (F1; verified) | Confirmed; fixed by synchronous write-through to the fresh device-protected plaintext mirror on every relevant write from every writer; direct-boot triggers/gate read the fresh mirror. Fix is write-through freshness, not protected storage (D10/D11). | F1 |
 | HIGH-01 | High | Remote `force_reset` | Fixed (F4; verified) | Confirmed; fixed by persisting the conditional marker, invoking reset immediately without awaited server transitions, persisting terminal local state before any notification, and queuing force-reset transitions in a bounded best-effort outbox drained separately (`queueTransition`/`drainOutbox`). Outbox timeout/error never blocks or alters the local result. | F4 |
 | HIGH-02 | High | Remote `force_reset` / direct boot / idempotence | Confirmed; accepted limitation (D13) | Direct-boot command journal is memory-only; process death, reboot, a new engine instance, or redelivery can re-execute `force_reset`. Accepted for emergency erasure and documented; normal mode remains exactly-once. | F5 (docs) |
-| HIGH-03 | High | Orchestration / local triggers / reliability | Confirmed; fix pending (D14 option A) | No per-backend timeout/isolation and local wipe runs synchronously on the caller/main thread; a hung backend can block fallbacks or cause ANR. | F7 |
-| HIGH-04 | High | Dhizuku / Device Owner provisioning / compatibility | Confirmed (static defect; runtime matrix pending) | Hidden-API exemptions do not cover nested binder classes correctly and are not applied to one DPM bridge; privileged binder paths may fail on Android 9+. | F8 |
+| HIGH-03 | High | Orchestration / local triggers / reliability | Fixed (F7; verified) | Confirmed; fixed by off-main trigger dispatch (background dispatcher plus `goAsync`/`jobFinished` lifecycle hooks) and per-backend watchdog/overall best-effort budget. A hung backend is reported `TIMED_OUT` (never accepted/confirmed), later backends still run, and the process-wide in-flight registry skips duplicate overlapping attempts while a timed-out worker is still alive (D14 option A; no process-per-backend). | F7 |
+| HIGH-04 | High | Dhizuku / Device Owner provisioning / compatibility | Fixed (F8; JVM verified; API 28–36 device matrix pending tester gate) | Confirmed; fixed with package-scoped hidden-API exemptions covering nested `$Stub`/`$Stub$Proxy`, applied in both Dhizuku and Device Owner binder bridges; failures are not marked applied and surface explicit `Unsupported`/`Failed` (provisioning keeps its CLI fallback). Device validation across API 28–36 remains a tester gate. | F8 |
 | HIGH-05 | High | Debug Mode / persistence / remote | Fixed (F2; verified) | Confirmed; fixed with verified Debug Mode writes (commit + read-back, failure propagation); failed persistence now reports `debug_mode_write_failed` with failed state/event and no false `applied` claim. | F2 |
 | MED-01 | Medium | Orchestration / outcome honesty / P2P / remote | Confirmed; fix pending | Mid-sequence `DebugBlocked` discards an already-completed best-effort outcome; ACK/remote state may report "not executed" after partial destructive work. | F9 |
 | MED-02 | Medium | Device Owner provisioning | Confirmed; fix pending | Setup-state snapshot exists only in memory; process death during provisioning can leave setup state altered without recovery. | F10 |
@@ -58,9 +58,11 @@ Owner decisions are canonical in [`DECISIONS.md`](DECISIONS.md) (D10–D14, 2026
 
 No finding was discarded as a false positive. The following scope corrections were applied:
 
-- **HIGH-04:** the prefix and missing-exemption defects are confirmed statically. The exact
-  failure rate across Android 9–16 still requires device validation (D9/D14); provisioning has a
-  CLI fallback, while the Dhizuku full-reset path has no equivalent CLI fallback.
+- **HIGH-04:** the prefix and missing-exemption defects are confirmed statically and fixed in F8
+  with JVM coverage of prefix selection, nested `$Stub` reflection, exemption failure, and the
+  resulting explicit outcomes/CLI fallback. The exact binder behavior across Android 9–16 still
+  requires device validation (D9/D14) and is recorded as an API 28–36 tester gate; provisioning
+  has a CLI fallback, while the Dhizuku full-reset path has no equivalent CLI fallback.
 - **MED-04:** malformed-XML behavior could not be verified without a device. The confirmed data
   model gaps were: an unexpected decoded type returned the build default instead of failing closed,
   and an initialized store that is lost/emptied was indistinguishable from a fresh install. Owner
@@ -92,8 +94,8 @@ No finding was discarded as a false positive. The following scope corrections we
 | --- | --- | --- |
 | 1 | No direct-boot/unlocked→locked/local gate/storage-mirror freshness tests. | Closed by F1–F3 (2026-12-29) |
 | 2 | Direct-boot journal tests missing; limitation accepted by D13. Normal-mode persistent journal/redelivery remains exactly-once and tested. | D13/F5 docs |
-| 3 | No hanging-backend timeout/isolation test and no check that local triggers execute reset off the main thread. | F7 |
-| 4 | `DeviceOwnerBinderBridge` has no JVM tests; Dhizuku tests use a fake API; no hidden-API binder matrix tests. | F8 |
+| 3 | No hanging-backend timeout/isolation test and no check that local triggers execute reset off the main thread. | Closed by F7 (2026-12-29; hung/late/budget/overlap fake tests + off-caller async dispatch test) |
+| 4 | `DeviceOwnerBinderBridge` has no JVM tests; Dhizuku tests use a fake API; no hidden-API binder matrix tests. | Closed by F8 for JVM/prefix/bridge tests (2026-12-29); API 28–36 device binder matrix remains a tester gate in `TESTER_GUIDE.md` |
 | 5 | Debug Mode tests cover pure `resolve` and happy-path boot policy only; no commit-failure, wrong-type, corrupt-store, or real `Preferences`/Tink tests. | Closed by F1–F3 (2026-12-29; fake storage/editor/Tink commit seam tests) |
 | 6 | No "best-effort `COMPLETED` then Debug Mode ON" outcome/mapping test. | F9 |
 | 7 | No provisioning test for process death between setup-state write and restore. | F10 |
@@ -174,3 +176,29 @@ No finding was discarded as a false positive. The following scope corrections we
   [Android CI run 52464241854](https://github.com/lateo-im/WastedFork/actions/runs/52464241854) and
   [wrapper validation run 52464241932](https://github.com/lateo-im/WastedFork/actions/runs/52464241932)
   succeeded.
+
+### F7–F8 (2026-12-29)
+
+- **F7:** `TriggerAction.executeAsync`/`BackgroundTriggerDispatcher` move local trigger lock/reset/
+  recast off the caller/main thread; `Utils.fire` keeps gates/lock isolation/recast and builds no
+  P2P/remote objects; broadcast/USB receivers use `goAsync()` and `LockJobService` completes via
+  `jobFinished`. `WipeOrchestrator` adds `WipeTimeoutPolicy` (per-backend watchdog: 20s full reset,
+  60s best effort; 150s best-effort overall budget), honest `WipeOutcome.TIMED_OUT`, continuation
+  after hung backends, and `WipeAttemptRegistry` to skip duplicate overlapping attempts while a
+  timed-out worker is alive. `WipeOrchestratorTest` covers hung full-reset/best-effort fakes,
+  late full-reset completion not reported accepted, budget skipping/bounded duration, and duplicate
+  overlap skipping (D14 option A; no process-per-backend). `TriggerActionTest` covers off-caller
+  dispatch, prompt return while reset blocks, and unchanged lock-failure/recast behavior.
+- **F8:** `HiddenApiExemptions` uses package scope `Landroid/app/admin/` for DPM, interface, and
+  nested `$Stub`/`$Stub$Proxy`; `addHiddenApiExemptions` result is verified and failures are never
+  marked applied (`Applied`/`NotRequired`/`Unsupported`/`Failed`, retryable). Shared
+  `DpmBinderReflection` resolves the nested `$Stub` for both Dhizuku and Device Owner bridges;
+  Dhizuku applies exemptions before owner resolution with typed failed/unsupported exceptions
+  mapped to `FAILED`; `DeviceOwnerBinderBridge` applies exemptions and returns explicit
+  `Failed`/`Unsupported` while `DeviceOwnerProvisioner` keeps the CLI fallback. JVM tests:
+  `HiddenApiExemptionsTest`, `DpmBinderReflectionTest`, `DeviceOwnerBinderBridgeTest`,
+  `DhizukuWipeBackendTest`, `DeviceOwnerProvisionerTest` (fake nested targets, prefix selection,
+  exemption failure/unsupported, CLI fallback). No device run; API 28–36 binder matrix is a tester
+  gate in `TESTER_GUIDE.md`; dependency version unchanged (`hiddenapibypass` 6.1).
+- **Gates:** local `testDebugUnitTest` 370/370, `assembleDebug`, unsigned `assembleRelease`, web
+  tests 94/94; generated assets inspected and restored. CI evidence recorded below after runs.

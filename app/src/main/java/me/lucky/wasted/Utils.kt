@@ -141,9 +141,9 @@ class Utils(private val ctx: Context) {
             PackageManager.DONT_KILL_APP,
         )
 
-    fun fire(trigger: Trigger, safe: Boolean = true) {
+    fun fire(trigger: Trigger, safe: Boolean = true, onComplete: () -> Unit = {}) {
         val currentPrefs = prefs
-        TriggerAction.execute(
+        TriggerAction.executeAsync(
             trigger = trigger,
             parameters = TriggerAction.Parameters(
                 isEnabled = currentPrefs.isEnabled,
@@ -159,6 +159,7 @@ class Utils(private val ctx: Context) {
             onError = { stage, exc ->
                 Log.e(TAG, "Trigger action failed at $stage: ${exc.javaClass.simpleName}")
             },
+            onComplete = { onComplete() },
         )
     }
 

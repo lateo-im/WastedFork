@@ -168,8 +168,9 @@ Follow [`TESTER_GUIDE.md`](TESTER_GUIDE.md) and report with
   from v3.0.0 with the same signing key, Device Owner / legacy Device Admin / Dhizuku / root /
   Shizuku / manual-only privilege combinations, Local triggers / P2P paired command / Remote
   `force_reset` (including server-unavailable behavior and accepted direct-boot repeat behavior
-  D13), provisioning/restore, manual storage API 29+ scoped storage. Record device/OS/privilege/
-  outcome and sanitized logs; do not attach secrets or personal data.
+  D13), provisioning/restore, hidden API/Device Owner and Dhizuku binder paths on API 28–36 (F8),
+  hanging-backend timeout/budget behavior (F7), manual storage API 29+ scoped storage. Record
+  device/OS/privilege/outcome and sanitized logs; do not attach secrets or personal data.
 - Updating over an existing Wasted v3.0.0 install requires the **same signing key**. If the existing
   install used a different key, Android rejects the update; uninstall first and clean install
   (which removes local app data and ownership/enrollment state as applicable).

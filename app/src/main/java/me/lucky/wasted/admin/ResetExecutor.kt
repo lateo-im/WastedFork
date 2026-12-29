@@ -48,7 +48,10 @@ class ResetExecutor(
     isDebugModeOn: () -> Boolean,
     backends: List<WipeBackend>,
 ) {
-    private val orchestrator = WipeOrchestrator(backends, isDebugModeOn)
+    private val orchestrator = WipeOrchestrator(
+        backends = backends,
+        isDebugModeOn = isDebugModeOn,
+    )
 
     companion object {
         private const val TAG = "ResetExecutor"

@@ -1,16 +1,30 @@
 package me.lucky.wasted.admin.wipe
 
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
+
 import me.lucky.wasted.admin.ResetResult
 
 /**
  * Pure sequencing logic for wipe backends.
  *
  * Full-reset backends run first until one returns ACCEPTED. If none accepts, every best-effort
- * backend is attempted in order, continuing after failures and exceptions. Debug Mode is re-read
- * before the entry check and before every backend attempt; an exception reading it fails closed.
+ * backend is attempted in order, continuing after failures, exceptions, and watchdog timeouts.
+ * Debug Mode is re-read before the entry check and before every backend attempt; an exception
+ * reading it fails closed.
+ *
+ * Each attempt runs on its own bounded worker. A hung backend cannot block later applicable
+ * backends: its attempt is reported as [WipeOutcome.TIMED_OUT] and the sequence continues within
+ * the best-effort overall budget. A full-reset call that completes later may still reset the
+ * device, but it is never reported as accepted/confirmed after its timeout. Timed-out workers
+ * remain registered in [WipeAttemptRegistry] until they finish, preventing duplicate overlapping
+ * destructive calls to the same backend.
  */
 class WipeOrchestrator(
     backends: List<WipeBackend>,
+    private val timeoutPolicy: WipeTimeoutPolicy = WipeTimeoutPolicy(),
+    private val clockNs: () -> Long = System::nanoTime,
     private val isDebugModeOn: () -> Boolean,
 ) {
     private val fullResetBackends: List<WipeBackend>
@@ -36,7 +50,10 @@ class WipeOrchestrator(
                     WipeReport(attempts.toList()),
                 )
             }
-            val attempt = attemptSafely(backend)
+            val attempt = attemptWithWatchdog(
+                backend = backend,
+                timeoutMs = timeoutPolicy.fullResetAttemptTimeoutMs,
+            )
             attempts += attempt
             if (attempt.outcome == WipeOutcome.ACCEPTED) {
                 return ResetResult.Initiated(INITIATED_MESSAGE, WipeReport(attempts.toList()))
@@ -44,6 +61,7 @@ class WipeOrchestrator(
         }
 
         val bestEffortResults = mutableListOf<WipeAttemptResult>()
+        val bestEffortStartNs = clockNs()
         for (backend in bestEffortBackends) {
             if (readDebugModeFailClosed()) {
                 return ResetResult.DebugBlocked(
@@ -51,7 +69,25 @@ class WipeOrchestrator(
                     WipeReport(attempts.toList()),
                 )
             }
-            val attempt = attemptSafely(backend)
+            val elapsedMs = TimeUnit.NANOSECONDS.toMillis(
+                (clockNs() - bestEffortStartNs).coerceAtLeast(0L),
+            )
+            val remainingBudgetMs = timeoutPolicy.bestEffortOverallBudgetMs - elapsedMs
+            val attempt = if (remainingBudgetMs <= 0L) {
+                timedOutResult(
+                    backend = backend,
+                    message = "Best-effort budget of " +
+                        "${timeoutPolicy.bestEffortOverallBudgetMs} ms exhausted before attempt",
+                )
+            } else {
+                attemptWithWatchdog(
+                    backend = backend,
+                    timeoutMs = minOf(
+                        timeoutPolicy.bestEffortAttemptTimeoutMs,
+                        remainingBudgetMs,
+                    ),
+                )
+            }
             attempts += attempt
             bestEffortResults += attempt
         }
@@ -66,9 +102,93 @@ class WipeOrchestrator(
         }
     }
 
-    private fun attemptSafely(backend: WipeBackend): WipeAttemptResult = try {
-        backend.attempt()
-    } catch (e: Throwable) {
+    private fun attemptWithWatchdog(
+        backend: WipeBackend,
+        timeoutMs: Long,
+    ): WipeAttemptResult {
+        val (backendId, capability) = backendMetadata(backend)
+        val effectiveTimeoutMs = timeoutMs.coerceAtLeast(1L)
+        if (!WipeAttemptRegistry.tryAcquire(backendId)) {
+            return WipeAttemptResult(
+                backendId = backendId,
+                capability = capability,
+                outcome = WipeOutcome.FAILED,
+                message = "A previous $backendId attempt is still running; " +
+                    "duplicate destructive call skipped",
+            )
+        }
+
+        val resultRef = AtomicReference<WipeAttemptResult?>(null)
+        val failureRef = AtomicReference<Throwable?>(null)
+        val done = CountDownLatch(1)
+        val worker = Thread({
+            try {
+                resultRef.set(backend.attempt())
+            } catch (e: Throwable) {
+                failureRef.set(e)
+            } finally {
+                WipeAttemptRegistry.release(backendId)
+                done.countDown()
+            }
+        }, "wasted-wipe-$backendId")
+        worker.isDaemon = true
+        try {
+            worker.start()
+        } catch (e: Throwable) {
+            WipeAttemptRegistry.release(backendId)
+            return WipeAttemptResult(
+                backendId = backendId,
+                capability = capability,
+                outcome = WipeOutcome.FAILED,
+                message = e.message?.trim()?.takeIf { it.isNotEmpty() }
+                    ?: "Could not start watchdog worker (${e.javaClass.simpleName})",
+            )
+        }
+
+        val finished = try {
+            done.await(effectiveTimeoutMs, TimeUnit.MILLISECONDS)
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+            false
+        }
+        if (!finished) {
+            return WipeAttemptResult(
+                backendId = backendId,
+                capability = capability,
+                outcome = WipeOutcome.TIMED_OUT,
+                message = "Backend timed out after $effectiveTimeoutMs ms; " +
+                    "result not accepted or confirmed",
+            )
+        }
+
+        failureRef.get()?.let { e ->
+            return WipeAttemptResult(
+                backendId = backendId,
+                capability = capability,
+                outcome = WipeOutcome.FAILED,
+                message = e.message?.trim()?.takeIf { it.isNotEmpty() }
+                    ?: "Backend threw ${e.javaClass.simpleName}",
+            )
+        }
+        return resultRef.get() ?: WipeAttemptResult(
+            backendId = backendId,
+            capability = capability,
+            outcome = WipeOutcome.FAILED,
+            message = "Backend returned no result",
+        )
+    }
+
+    private fun timedOutResult(backend: WipeBackend, message: String): WipeAttemptResult {
+        val (backendId, capability) = backendMetadata(backend)
+        return WipeAttemptResult(
+            backendId = backendId,
+            capability = capability,
+            outcome = WipeOutcome.TIMED_OUT,
+            message = message,
+        )
+    }
+
+    private fun backendMetadata(backend: WipeBackend): Pair<String, WipeCapability> {
         val backendId = try {
             backend.id
         } catch (_: Throwable) {
@@ -79,13 +199,7 @@ class WipeOrchestrator(
         } catch (_: Throwable) {
             WipeCapability.BEST_EFFORT
         }
-        WipeAttemptResult(
-            backendId = backendId,
-            capability = capability,
-            outcome = WipeOutcome.FAILED,
-            message = e.message?.trim()?.takeIf { it.isNotEmpty() }
-                ?: "Backend threw ${e.javaClass.simpleName}",
-        )
+        return backendId to capability
     }
 
     private fun readDebugModeFailClosed(): Boolean = try {
@@ -96,7 +210,9 @@ class WipeOrchestrator(
 
     private fun failureMessage(attempts: List<WipeAttemptResult>): String {
         val failedMessage = attempts.asSequence()
-            .filter { it.outcome == WipeOutcome.FAILED }
+            .filter {
+                it.outcome == WipeOutcome.FAILED || it.outcome == WipeOutcome.TIMED_OUT
+            }
             .mapNotNull { it.message?.trim()?.takeIf { message -> message.isNotEmpty() } }
             .firstOrNull()
         return failedMessage ?: DEFAULT_FAILED_MESSAGE

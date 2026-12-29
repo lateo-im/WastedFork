@@ -1,5 +1,35 @@
 # Changelog
 
+## Unreleased — post-review fixes F7–F8 (December 29, 2026)
+
+No app version, package, dependency, build-stack, or release artifact change; `v4.0.0` remains a
+pre-release until the remaining review fix batches and tester coverage close.
+
+- **F7 — off-main trigger execution and backend timeout/isolation (HIGH-03; D14 option A):** local
+  triggers now dispatch `TriggerAction.executeAsync` through the background
+  `BackgroundTriggerDispatcher` (with `goAsync()` completion hooks for broadcast/USB receivers and
+  `jobFinished` for `LockJobService`), preserving trigger gates, lock-failure isolation, recast,
+  single-flight duplicate rejection, and construction of no P2P/remote/UI objects. `WipeOrchestrator`
+  runs each backend attempt under a watchdog (`WipeTimeoutPolicy`: 20s full-reset attempt, 60s
+  best-effort attempt, 150s overall best-effort budget), continues to later backends after a hung
+  attempt, reports `WipeOutcome.TIMED_OUT` honestly (never accepted/confirmed, including a
+  full-reset call that completes late), and uses a process-wide in-flight registry so a later
+  trigger skips duplicate overlapping attempts of a still-running backend. No process-per-backend
+  isolation was added.
+- **F8 — hidden-API exemptions and DPM binder bridges (HIGH-04):** `HiddenApiExemptions` now uses
+  the package-scoped prefix `Landroid/app/admin/`, covering `DevicePolicyManager`,
+  `IDevicePolicyManager`, and nested `$Stub`/`$Stub$Proxy`; `addHiddenApiExemptions` results are
+  checked and failures (false/throw) are never marked applied. Exemptions are applied by the shared
+  `DpmBinderReflection` flow in both the Dhizuku and Device Owner binder bridges; Dhizuku surfaces
+  typed failed/unsupported exemption errors as `FAILED` and Device Owner returns explicit
+  `Unsupported`/`Failed` while keeping the structured-shell `dpm set-device-owner` CLI fallback.
+  JVM tests use fake nested reflection targets/prefix selection and exemption failures; API 28–36
+  device binder validation is recorded as a tester gate (no device run during implementation).
+  `hiddenapibypass` stays at 6.1; no dependency changes.
+- **Verification:** 370 non-destructive JVM unit tests, 94 web tests, `assembleDebug`, and unsigned
+  `assembleRelease` passed locally; generated assets restored after inspection; CI evidence recorded
+  in `ROADMAP.md`/`REVIEWS.md`.
+
 ## Unreleased — post-review fixes F4–F6 (December 29, 2026)
 
 No app version, package, dependency, build-stack, or release artifact change; `v4.0.0` remains a

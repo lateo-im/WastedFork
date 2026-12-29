@@ -2,7 +2,12 @@ package me.lucky.wasted.admin.wipe
 
 import android.app.admin.DevicePolicyManager
 
+import me.lucky.wasted.admin.privilege.HiddenApiExemptionFailedException
+import me.lucky.wasted.admin.privilege.HiddenApiExemptionUnsupportedException
+import me.lucky.wasted.admin.privilege.HiddenApiExemptions
+
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -155,5 +160,62 @@ class DhizukuWipeBackendTest {
 
         assertEquals(WipeAvailability.READY, backend.readiness())
         assertTrue(api.calls.isEmpty())
+    }
+
+    @Test
+    fun `owner dpm factory surfaces exemption failed and unsupported without resolving owner`() {
+        val cases = listOf(
+            HiddenApiExemptions.Result.Failed("addHiddenApiExemptions returned false") to
+                HiddenApiExemptionFailedException::class.java,
+            HiddenApiExemptions.Result.Unsupported("HiddenApiBypass missing") to
+                HiddenApiExemptionUnsupportedException::class.java,
+        )
+        for ((exemption, expectedType) in cases) {
+            var ownerResolved = false
+            val exception = runCatching {
+                DhizukuOwnerDpmFactory.create(
+                    sdkInt = 34,
+                    exemptionProvider = { exemption },
+                    ownerManagerProvider = {
+                        ownerResolved = true
+                        null
+                    },
+                    wrapBinder = { it },
+                )
+            }.exceptionOrNull()
+
+            assertTrue("Expected $expectedType but got $exception", expectedType.isInstance(exception))
+            assertTrue(exception!!.message!!.contains("Hidden API exemption"))
+            assertFalse(ownerResolved)
+        }
+    }
+
+    @Test
+    fun `hidden api exemption failure maps to failed with explicit detail`() {
+        val api = FakeApi().apply {
+            failure = HiddenApiExemptionFailedException("addHiddenApiExemptions returned false")
+        }
+        val backend = DhizukuWipeBackend(FakeStatus(34, isReady = true), api)
+
+        val result = backend.attempt()
+
+        assertEquals(WipeOutcome.FAILED, result.outcome)
+        assertTrue(result.message!!.contains("Hidden API exemption failed"))
+        assertTrue(result.message!!.contains("returned false"))
+        assertEquals(1, api.calls.size)
+    }
+
+    @Test
+    fun `hidden api exemption unsupported maps to failed with explicit detail`() {
+        val api = FakeApi().apply {
+            failure = HiddenApiExemptionUnsupportedException("HiddenApiBypass missing")
+        }
+        val backend = DhizukuWipeBackend(FakeStatus(30, isReady = true), api)
+
+        val result = backend.attempt()
+
+        assertEquals(WipeOutcome.FAILED, result.outcome)
+        assertTrue(result.message!!.contains("Hidden API exemption unsupported"))
+        assertTrue(result.message!!.contains("HiddenApiBypass missing"))
     }
 }

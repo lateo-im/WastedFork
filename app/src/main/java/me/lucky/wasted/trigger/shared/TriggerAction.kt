@@ -1,5 +1,7 @@
 package me.lucky.wasted.trigger.shared
 
+import java.util.concurrent.atomic.AtomicBoolean
+
 import me.lucky.wasted.Trigger
 import me.lucky.wasted.admin.ResetResult
 
@@ -78,5 +80,57 @@ object TriggerAction {
             resetFailed = resetFailed,
             recastAttempted = recastAttempted,
         )
+    }
+
+    /**
+     * Runs [execute] on a background [dispatcher] so local triggers never run the wipe sequence on
+     * the caller/main thread. Lock failure isolation, recast, and trigger gates are identical to
+     * the synchronous seam. [onComplete] is invoked exactly once on the dispatcher thread (or once
+     * synchronously if dispatching itself fails).
+     */
+    fun executeAsync(
+        trigger: Trigger,
+        parameters: Parameters,
+        lock: () -> Unit,
+        reset: () -> ResetResult,
+        recast: () -> Unit,
+        dispatcher: TriggerDispatcher = BackgroundTriggerDispatcher,
+        onResetResult: (ResetResult) -> Unit = {},
+        onError: (String, Throwable) -> Unit = { _, _ -> },
+        onComplete: (Outcome?) -> Unit = {},
+    ) {
+        val completed = AtomicBoolean(false)
+        val complete = { outcome: Outcome? ->
+            if (completed.compareAndSet(false, true)) {
+                try {
+                    onComplete(outcome)
+                } catch (exc: Throwable) {
+                    onError("complete", exc)
+                }
+            }
+        }
+        try {
+            dispatcher.dispatch {
+                var outcome: Outcome? = null
+                try {
+                    outcome = execute(
+                        trigger = trigger,
+                        parameters = parameters,
+                        lock = lock,
+                        reset = reset,
+                        recast = recast,
+                        onResetResult = onResetResult,
+                        onError = onError,
+                    )
+                } catch (exc: Throwable) {
+                    onError("dispatch", exc)
+                } finally {
+                    complete(outcome)
+                }
+            }
+        } catch (exc: Throwable) {
+            onError("dispatch", exc)
+            complete(null)
+        }
     }
 }

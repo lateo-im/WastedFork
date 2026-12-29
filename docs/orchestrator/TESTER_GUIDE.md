@@ -95,10 +95,14 @@ Record every wipe/reboot and stop if the device behaves unexpectedly.
   helpers (explicit confirmations, manual Settings alternative).
 - **Manual storage:** with/without All Files Access on API 29 and API 30+ (scoped storage), own data
   and cache last, loose files in external root and directory coverage.
-- **Hidden API/binder:** Dhizuku and Device Owner binder paths on API 28–36; confirm fallback/failure
-  reporting; record OEM differences.
-- **Robustness:** a backend hanging/blocked should not prevent later fallbacks (within the agreed
-  timeout budget); main thread should not ANR; single-flight duplicate triggers are rejected.
+- **Hidden API/binder (F8 tester gate):** Dhizuku and Device Owner binder paths on Android 9–16
+  (API 28–36); confirm package-scoped hidden-API exemptions cover nested `$Stub` access, explicit
+  `Unsupported`/`Failed` / CLI fallback reporting works, and record OEM differences. No device run
+  was performed during implementation.
+- **Robustness (F7):** a backend hanging/blocked should not prevent later fallbacks (within the
+  agreed timeout budget), timed-out attempts must never be reported accepted/confirmed, duplicate
+  overlapping attempts are skipped, main thread should not ANR, and single-flight duplicate
+  triggers are rejected.
 - **Provisioning interruption:** only if explicitly included in the approved plan and recoverable on
   sacrificial hardware; record setup-state outcome and recovery.
 

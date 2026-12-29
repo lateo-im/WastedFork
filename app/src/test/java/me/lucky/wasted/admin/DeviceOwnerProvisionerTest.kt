@@ -278,6 +278,32 @@ class DeviceOwnerProvisionerTest {
     }
 
     @Test
+    fun `binder hidden api exemption failure still falls back to cli`() {
+        val f = Fixture()
+        f.binder.outcome = BinderProvisioningOutcome.Failed(
+            "Hidden API exemption failed: addHiddenApiExemptions returned false",
+        )
+        f.shell.handler = { argv, _ ->
+            if (argv == listOf("dpm", "set-device-owner", cliComponent)) {
+                f.status.owner = true
+                ShellResult(exitCode = 0)
+            } else {
+                ShellResult(exitCode = 1)
+            }
+        }
+
+        val result = f.provisioner().provision()
+
+        assertTrue(result is ProvisioningResult.Provisioned)
+        assertEquals(
+            ProvisioningResult.Method.CLI_FALLBACK,
+            (result as ProvisioningResult.Provisioned).method,
+        )
+        assertEquals(listOf(listOf("dpm", "set-device-owner", cliComponent)), f.shell.commands)
+        assertEquals(listOf("1"), f.setup.restores)
+    }
+
+    @Test
     fun `binder exception falls back to cli fallback and restores snapshot`() {
         val f = Fixture()
         f.binder.provisionFailure = RuntimeException("binder transport died")

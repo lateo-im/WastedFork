@@ -22,6 +22,13 @@ enum class WipeOutcome {
 
     /** Applicable/attempted, but the platform rejected it or nothing could be done. */
     FAILED,
+
+    /**
+     * Attempt exceeded its watchdog timeout or overall budget and was abandoned. The worker may
+     * still finish later (for example a full-reset binder call), but the attempt is never reported
+     * as accepted/confirmed.
+     */
+    TIMED_OUT,
 }
 
 data class WipeAttemptResult(

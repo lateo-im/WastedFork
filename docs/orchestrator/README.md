@@ -38,6 +38,6 @@ needed to continue the work without prior chat context is in this repository.
   pre-release** (`versionCode 45`, tag `v4.0.0`, app-only: SQL/schema unchanged at 3.0.0/schema 1);
   signed APK, checksums, and verification evidence are in [`RELEASE.md`](RELEASE.md). Post-review
   triage and owner decisions D10–D14 are recorded in [`REVIEWS.md`](REVIEWS.md) and
-  [`DECISIONS.md`](DECISIONS.md); remaining fix batches F1–F16 are in `ROADMAP.md`. Stable promotion
-  remains gated by those batches and owner-approved tester coverage/sign-off (D14/OPEN-2); see
-  [`TESTER_GUIDE.md`](TESTER_GUIDE.md).
+  [`DECISIONS.md`](DECISIONS.md); post-review fix batches F1–F16 are tracked in `ROADMAP.md`
+  (F1–F8 complete; remaining batches pending). Stable promotion remains gated by those batches and
+  owner-approved tester coverage/sign-off (D14/OPEN-2); see [`TESTER_GUIDE.md`](TESTER_GUIDE.md).

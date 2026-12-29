@@ -1,5 +1,9 @@
 package me.lucky.wasted.admin.wipe
 
+import java.util.Collections
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+
 import me.lucky.wasted.admin.ResetResult
 
 import org.junit.Assert.assertEquals
@@ -528,6 +532,255 @@ class WipeOrchestratorTest {
         assertEquals(WipeBackends.ORDER, log)
         assertEquals(6, (result as ResetResult.Failed).report.attempts.size)
         assertEquals("device_owner rejected", result.message)
+    }
+
+    @Test
+    fun `hung full reset backend times out and later full reset is attempted`() {
+        val started = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val log = Collections.synchronizedList(mutableListOf<String>())
+        val hung = FakeWipeBackend(
+            id = "do_hung",
+            capability = WipeCapability.FULL_RESET,
+            outcome = WipeOutcome.ACCEPTED,
+            attemptLog = log,
+            onAttempt = {
+                started.countDown()
+                release.await()
+            },
+        )
+        val legacy = backend(
+            "legacy_after_timeout",
+            WipeCapability.FULL_RESET,
+            WipeOutcome.ACCEPTED,
+            attemptLog = log,
+        )
+        val manual = backend(
+            "manual_not_reached",
+            WipeCapability.BEST_EFFORT,
+            WipeOutcome.COMPLETED,
+            attemptLog = log,
+        )
+        val policy = WipeTimeoutPolicy(
+            fullResetAttemptTimeoutMs = 100,
+            bestEffortAttemptTimeoutMs = 100,
+            bestEffortOverallBudgetMs = 500,
+        )
+        try {
+            val startNs = System.nanoTime()
+            val result = WipeOrchestrator(listOf(hung, legacy, manual), policy, isDebugModeOn = { false }).execute()
+            val elapsedMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startNs)
+
+            assertTrue(started.await(1, TimeUnit.SECONDS))
+            assertTrue(result is ResetResult.Initiated)
+            val attempts = (result as ResetResult.Initiated).report.attempts
+            assertEquals(listOf("do_hung", "legacy_after_timeout"), attempts.map { it.backendId })
+            assertEquals(WipeOutcome.TIMED_OUT, attempts[0].outcome)
+            assertEquals(WipeOutcome.ACCEPTED, attempts[1].outcome)
+            assertEquals(listOf("do_hung", "legacy_after_timeout"), log)
+            assertEquals(0, manual.attemptCalls)
+            assertTrue("Sequence was not bounded: ${elapsedMs} ms", elapsedMs < 2_000)
+        } finally {
+            release.countDown()
+            awaitAttemptFinished("do_hung")
+        }
+    }
+
+    @Test
+    fun `timed out full reset completing later is never reported as accepted`() {
+        val started = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val finished = CountDownLatch(1)
+        val hung = FakeWipeBackend(
+            id = "do_late_accept",
+            capability = WipeCapability.FULL_RESET,
+            outcome = WipeOutcome.ACCEPTED,
+            onAttempt = {
+                started.countDown()
+                release.await()
+                finished.countDown()
+            },
+        )
+        val policy = WipeTimeoutPolicy(
+            fullResetAttemptTimeoutMs = 100,
+            bestEffortAttemptTimeoutMs = 100,
+            bestEffortOverallBudgetMs = 500,
+        )
+        try {
+            val result = WipeOrchestrator(listOf(hung), policy, isDebugModeOn = { false }).execute()
+
+            assertTrue(started.await(1, TimeUnit.SECONDS))
+            assertFalse(result is ResetResult.Initiated)
+            assertTrue(result is ResetResult.Failed)
+            val attempt = (result as ResetResult.Failed).report.attempts.single()
+            assertEquals("do_late_accept", attempt.backendId)
+            assertEquals(WipeOutcome.TIMED_OUT, attempt.outcome)
+            assertTrue(attempt.message!!.contains("timed out", ignoreCase = true))
+            assertFalse(attempt.outcome == WipeOutcome.ACCEPTED)
+        } finally {
+            release.countDown()
+            awaitAttemptFinished("do_late_accept")
+        }
+        assertTrue(finished.await(1, TimeUnit.SECONDS))
+    }
+
+    @Test
+    fun `hung best effort backend times out and manual cleanup still runs`() {
+        val started = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val log = Collections.synchronizedList(mutableListOf<String>())
+        val root = FakeWipeBackend(
+            id = "root_hung",
+            capability = WipeCapability.BEST_EFFORT,
+            outcome = WipeOutcome.COMPLETED,
+            attemptLog = log,
+            onAttempt = {
+                started.countDown()
+                release.await()
+            },
+        )
+        val manual = backend(
+            "manual_after_timeout",
+            WipeCapability.BEST_EFFORT,
+            WipeOutcome.COMPLETED,
+            message = "manual done",
+            attemptLog = log,
+        )
+        val policy = WipeTimeoutPolicy(
+            fullResetAttemptTimeoutMs = 100,
+            bestEffortAttemptTimeoutMs = 100,
+            bestEffortOverallBudgetMs = 1_000,
+        )
+        try {
+            val startNs = System.nanoTime()
+            val result = WipeOrchestrator(listOf(root, manual), policy, isDebugModeOn = { false }).execute()
+            val elapsedMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startNs)
+
+            assertTrue(started.await(1, TimeUnit.SECONDS))
+            assertTrue(result is ResetResult.BestEffort)
+            val attempts = (result as ResetResult.BestEffort).report.attempts
+            assertEquals(listOf("root_hung", "manual_after_timeout"), attempts.map { it.backendId })
+            assertEquals(
+                listOf(WipeOutcome.TIMED_OUT, WipeOutcome.COMPLETED),
+                attempts.map { it.outcome },
+            )
+            assertEquals(listOf("root_hung", "manual_after_timeout"), log)
+            assertTrue("Sequence was not bounded: ${elapsedMs} ms", elapsedMs < 2_000)
+        } finally {
+            release.countDown()
+            awaitAttemptFinished("root_hung")
+        }
+    }
+
+    @Test
+    fun `overall best effort budget bounds the sequence and skips remaining backends`() {
+        val started = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val root = FakeWipeBackend(
+            id = "root_budget_hung",
+            capability = WipeCapability.BEST_EFFORT,
+            outcome = WipeOutcome.COMPLETED,
+            onAttempt = {
+                started.countDown()
+                release.await()
+            },
+        )
+        val shizuku = backend(
+            "shizuku_budget_skipped",
+            WipeCapability.BEST_EFFORT,
+            WipeOutcome.COMPLETED,
+        )
+        val manual = backend(
+            "manual_budget_skipped",
+            WipeCapability.BEST_EFFORT,
+            WipeOutcome.COMPLETED,
+        )
+        val policy = WipeTimeoutPolicy(
+            fullResetAttemptTimeoutMs = 100,
+            bestEffortAttemptTimeoutMs = 500,
+            bestEffortOverallBudgetMs = 150,
+        )
+        try {
+            val startNs = System.nanoTime()
+            val result = WipeOrchestrator(listOf(root, shizuku, manual), policy, isDebugModeOn = { false }).execute()
+            val elapsedMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startNs)
+
+            assertTrue(started.await(1, TimeUnit.SECONDS))
+            assertTrue(result is ResetResult.Failed)
+            val attempts = (result as ResetResult.Failed).report.attempts
+            assertEquals(
+                listOf("root_budget_hung", "shizuku_budget_skipped", "manual_budget_skipped"),
+                attempts.map { it.backendId },
+            )
+            assertTrue(attempts.all { it.outcome == WipeOutcome.TIMED_OUT })
+            assertTrue(attempts[1].message!!.contains("budget", ignoreCase = true))
+            assertTrue(attempts[2].message!!.contains("budget", ignoreCase = true))
+            assertEquals(1, root.attemptCalls)
+            assertEquals(0, shizuku.attemptCalls)
+            assertEquals(0, manual.attemptCalls)
+            assertTrue("Sequence was not bounded: ${elapsedMs} ms", elapsedMs < 2_000)
+        } finally {
+            release.countDown()
+            awaitAttemptFinished("root_budget_hung")
+        }
+    }
+
+    @Test
+    fun `overlapping duplicate attempt of still hung backend is skipped`() {
+        val started = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val hung = FakeWipeBackend(
+            id = "do_overlap",
+            capability = WipeCapability.FULL_RESET,
+            outcome = WipeOutcome.ACCEPTED,
+            onAttempt = {
+                started.countDown()
+                release.await()
+            },
+        )
+        val policy = WipeTimeoutPolicy(
+            fullResetAttemptTimeoutMs = 100,
+            bestEffortAttemptTimeoutMs = 100,
+            bestEffortOverallBudgetMs = 500,
+        )
+        try {
+            val first = WipeOrchestrator(listOf(hung), policy, isDebugModeOn = { false }).execute()
+            assertTrue(started.await(1, TimeUnit.SECONDS))
+            assertTrue(first is ResetResult.Failed)
+            assertTrue(WipeAttemptRegistry.isInFlight("do_overlap"))
+
+            val duplicate = FakeWipeBackend(
+                id = "do_overlap",
+                capability = WipeCapability.FULL_RESET,
+                outcome = WipeOutcome.ACCEPTED,
+            )
+            val legacy = backend(
+                "legacy_after_overlap",
+                WipeCapability.FULL_RESET,
+                WipeOutcome.ACCEPTED,
+            )
+            val second = WipeOrchestrator(listOf(duplicate, legacy), policy, isDebugModeOn = { false }).execute()
+
+            assertTrue(second is ResetResult.Initiated)
+            val attempts = (second as ResetResult.Initiated).report.attempts
+            assertEquals(listOf("do_overlap", "legacy_after_overlap"), attempts.map { it.backendId })
+            assertEquals(WipeOutcome.FAILED, attempts[0].outcome)
+            assertTrue(attempts[0].message!!.contains("still running", ignoreCase = true))
+            assertEquals(0, duplicate.attemptCalls)
+            assertEquals(1, legacy.attemptCalls)
+            assertEquals(WipeOutcome.ACCEPTED, attempts[1].outcome)
+        } finally {
+            release.countDown()
+            awaitAttemptFinished("do_overlap")
+        }
+    }
+
+    private fun awaitAttemptFinished(backendId: String) {
+        val deadlineNs = System.nanoTime() + TimeUnit.SECONDS.toNanos(3)
+        while (WipeAttemptRegistry.isInFlight(backendId) && System.nanoTime() < deadlineNs) {
+            Thread.sleep(5)
+        }
+        assertFalse("Attempt $backendId is still in flight", WipeAttemptRegistry.isInFlight(backendId))
     }
 
     @Test

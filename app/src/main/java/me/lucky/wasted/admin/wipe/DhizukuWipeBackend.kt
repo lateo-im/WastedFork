@@ -1,16 +1,19 @@
 package me.lucky.wasted.admin.wipe
 
 import android.app.admin.DevicePolicyManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.IBinder
-import android.os.IInterface
 
 import com.rosan.dhizuku.api.Dhizuku
 import com.rosan.dhizuku.api.DhizukuRequestPermissionListener
 
 import me.lucky.wasted.Preferences
+import me.lucky.wasted.admin.privilege.DpmBinderReflection
+import me.lucky.wasted.admin.privilege.HiddenApiExemptionFailedException
+import me.lucky.wasted.admin.privilege.HiddenApiExemptionUnsupportedException
 import me.lucky.wasted.admin.privilege.HiddenApiExemptions
 
 interface DhizukuStatus {
@@ -165,6 +168,40 @@ private class AndroidDhizukuStatus(private val ctx: Context) : DhizukuStatus {
         }
 }
 
+internal object DhizukuOwnerDpmFactory {
+    fun create(
+        sdkInt: Int,
+        exemptionProvider: () -> HiddenApiExemptions.Result,
+        ownerManagerProvider: () -> DevicePolicyManager?,
+        wrapBinder: (IBinder) -> IBinder?,
+    ): DevicePolicyManager {
+        if (sdkInt < Build.VERSION_CODES.O) {
+            throw UnsupportedOperationException("Dhizuku requires Android 8.0+")
+        }
+        when (val exemption = exemptionProvider()) {
+            HiddenApiExemptions.Result.Applied,
+            HiddenApiExemptions.Result.NotRequired,
+            -> Unit
+            is HiddenApiExemptions.Result.Unsupported ->
+                throw HiddenApiExemptionUnsupportedException(exemption.reason)
+            is HiddenApiExemptions.Result.Failed ->
+                throw HiddenApiExemptionFailedException(exemption.reason)
+        }
+        val manager = ownerManagerProvider()
+            ?: throw IllegalStateException("DevicePolicyManager is unavailable")
+        DpmBinderReflection.replaceService(
+            manager = manager,
+            managerClass = DevicePolicyManager::class.java,
+            interfaceClassName = DpmBinderReflection.DEVICE_POLICY_INTERFACE,
+            wrapBinder = { raw ->
+                wrapBinder(raw)
+                    ?: throw IllegalStateException("Dhizuku binder wrapper failed")
+            },
+        ) ?: throw IllegalStateException("DevicePolicyManager proxy is unavailable")
+        return manager
+    }
+}
+
 private class AndroidDhizukuWipeApi(private val ctx: Context) : DhizukuWipeApi {
     private val appContext = ctx.applicationContext ?: ctx
     private val wrappedDpm: DevicePolicyManager by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
@@ -194,32 +231,20 @@ private class AndroidDhizukuWipeApi(private val ctx: Context) : DhizukuWipeApi {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
             throw UnsupportedOperationException("Dhizuku requires Android 8.0+")
         }
-        HiddenApiExemptions.ensureAdminExemptions()
-        val owner = Dhizuku.getOwnerComponent() as? android.content.ComponentName
-            ?: throw IllegalStateException("Dhizuku owner component is unavailable")
-        val ownerContext = appContext.createPackageContext(
-            owner.packageName,
-            Context.CONTEXT_IGNORE_SECURITY,
+        return DhizukuOwnerDpmFactory.create(
+            sdkInt = Build.VERSION.SDK_INT,
+            exemptionProvider = { HiddenApiExemptions.ensureAdminExemptions() },
+            ownerManagerProvider = {
+                val owner: ComponentName? = Dhizuku.getOwnerComponent()
+                val resolvedOwner = owner
+                    ?: throw IllegalStateException("Dhizuku owner component is unavailable")
+                val ownerContext = appContext.createPackageContext(
+                    resolvedOwner.packageName,
+                    Context.CONTEXT_IGNORE_SECURITY,
+                )
+                ownerContext.getSystemService(DevicePolicyManager::class.java)
+            },
+            wrapBinder = { raw -> Dhizuku.binderWrapper(raw) },
         )
-        val manager = ownerContext.getSystemService(DevicePolicyManager::class.java)
-            ?: throw IllegalStateException("DevicePolicyManager is unavailable")
-        val serviceField = DevicePolicyManager::class.java.getDeclaredField("mService")
-        serviceField.isAccessible = true
-        val rawService = serviceField.get(manager)
-            ?: throw IllegalStateException("DevicePolicyManager binder is unavailable")
-        val rawBinder = when (rawService) {
-            is IBinder -> rawService
-            is IInterface -> rawService.asBinder()
-            else -> throw IllegalStateException("DevicePolicyManager binder is unavailable")
-        }
-        val wrappedBinder = Dhizuku.binderWrapper(rawBinder)
-            ?: throw IllegalStateException("Dhizuku binder wrapper failed")
-        val stubClass = Class.forName("android.app.admin.IDevicePolicyManager\$Stub")
-        val newInterface = stubClass
-            .getMethod("asInterface", IBinder::class.java)
-            .invoke(null, wrappedBinder)
-            ?: throw IllegalStateException("DevicePolicyManager proxy is unavailable")
-        serviceField.set(manager, newInterface)
-        return manager
     }
 }

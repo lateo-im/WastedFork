@@ -417,6 +417,7 @@ as pre-release until the pre-stable gate closes.** Suggested order: F1–F3 (gat
 pre-stable gate: F1–F4, F6–F11, F12–F16 (F5 documentation limitation completed 2026-12-29).
 F1–F3 (gate/storage) are complete (2026-12-29, commit `8adf437`, CI green).
 F4–F6 (remote) are complete (2026-12-29, commit `e813bab`, CI green).
+F7–F8 (runtime/bridges) are complete (2026-12-29; local gates green, CI evidence recorded below).
 
 ### F1 — Direct-boot configuration freshness and threat-model documentation (CRIT-01, LOW-01; D10/D11)
 
@@ -533,24 +534,55 @@ F4–F6 (remote) are complete (2026-12-29, commit `e813bab`, CI green).
 
 - Owner decision D14: option A (background execution + timeout/watchdog + overall budget); former
   option C (process-per-backend isolation) is not adopted now.
-- [ ] Dispatch local trigger reset off the caller/main thread (goAsync/executor/foreground service
+- [x] Dispatch local trigger reset off the caller/main thread (goAsync/executor/foreground service
       preserving lock isolation, recast, and no P2P/remote construction) with single-flight
       preserved.
-- [ ] Add per-backend timeout/watchdog and an overall best-effort budget so a hung backend cannot
+- [x] Add per-backend timeout/watchdog and an overall best-effort budget so a hung backend cannot
       block remaining applicable backends; avoid overlapping destructive calls and report timed-out
       attempts honestly (never as accepted/confirmed).
-- [ ] Tests: blocking/sleeping fake backend proves later backends run and the sequence is bounded;
+- [x] Tests: blocking/sleeping fake backend proves later backends run and the sequence is bounded;
       trigger dispatch is not on the main thread; lock-failure/recast behavior unchanged.
+- Evidence (2026-12-29): local triggers now dispatch `TriggerAction.executeAsync` through
+  `BackgroundTriggerDispatcher`; `Utils.fire` preserves gates/lock isolation/recast and constructs
+  no P2P/remote objects. Broadcast/USB receivers use `goAsync()` with completion hooks;
+  `LockJobService` keeps the job alive via `jobFinished`. `WipeOrchestrator` runs each backend
+  attempt on a bounded watchdog worker (`WipeTimeoutPolicy`: 20s full reset, 60s best effort, 150s
+  overall best-effort budget), reports `WipeOutcome.TIMED_OUT` honestly (never accepted/confirmed),
+  continues to later backends, and uses the process-wide `WipeAttemptRegistry` to skip duplicate
+  overlapping attempts of a backend whose prior worker is still running. `WipeOrchestratorTest`
+  proves hung full-reset/best-effort fakes do not block later backends, late full-reset completion
+  is not reported accepted, the overall budget bounds and skips remaining attempts, duplicate
+  overlap is skipped, and sequences are time-bounded; `TriggerActionTest` proves off-caller
+  dispatch, prompt return while reset blocks, and unchanged lock-failure/recast behavior. 370 JVM
+  tests, `assembleDebug`, unsigned `assembleRelease`, and 94 web tests passed locally; CI evidence
+  recorded below.
 
 ### F8 — Hidden-API exemptions and DPM binder bridges (HIGH-04)
 
-- [ ] Fix exemption prefixes to cover nested binder classes (`$Stub`/package scope) and apply
+- [x] Fix exemption prefixes to cover nested binder classes (`$Stub`/package scope) and apply
       exemptions in both the Dhizuku and Device Owner binder bridges; do not mark exemptions
       applied on failure; surface explicit Unsupported/Failed and keep CLI fallback for
       provisioning.
-- [ ] JVM tests with fake nested reflection targets for prefix selection and exemption failure;
+- [x] JVM tests with fake nested reflection targets for prefix selection and exemption failure;
       record API 28–36 device-matrix validation as a tester gate (no device run during
       implementation).
+- Evidence (2026-12-29): `HiddenApiExemptions` now uses the package-scoped prefix
+  `Landroid/app/admin/` (covers `DevicePolicyManager`, `IDevicePolicyManager`, and nested
+  `$Stub`/`$Stub$Proxy`), checks the boolean result of `addHiddenApiExemptions`, and returns
+  explicit `Applied`/`NotRequired`/`Unsupported`/`Failed` without marking failure as applied
+  (failures remain retryable). Shared `DpmBinderReflection` resolves the nested `$Stub` for both
+  bridges. Dhizuku applies exemptions before owner resolution and surfaces typed
+  `HiddenApiExemptionFailed/UnsupportedException` (mapped to `FAILED`); the Device Owner bridge
+  applies exemptions and returns explicit `BinderProvisioningOutcome.Failed`/`Unsupported`, while
+  `DeviceOwnerProvisioner` keeps the structured-shell `dpm set-device-owner` CLI fallback. JVM
+  tests: `HiddenApiExemptionsTest` (fake nested classes/prefix selection, failure not applied,
+  retry, unsupported), `DpmBinderReflectionTest` (fake nested `$Stub`/manager field),
+  `DeviceOwnerBinderBridgeTest` (exemption failure/unsupported, compatible signatures,
+  false/throw/missing method), `DhizukuWipeBackendTest`, and `DeviceOwnerProvisionerTest`
+  (explicit failure + CLI fallback). No device or emulator was used; the Dhizuku/Device Owner
+  binder matrix on API 28–36 is recorded as a tester gate in `TESTER_GUIDE.md`. No dependency
+  changes (`hiddenapibypass` remains 6.1). 370 JVM tests, builds, and 94 web tests passed locally;
+  CI evidence recorded below.
 
 ### F9 — Partial outcome honesty and P2P ACK mapping (MED-01, LOW-05)
 

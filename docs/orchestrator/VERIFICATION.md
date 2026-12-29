@@ -100,6 +100,21 @@ destructive operation used. Commands were run from the repository root (web test
 | GitHub Actions wrapper validation on commit `e813bab` ([run `52464241932`](https://github.com/lateo-im/WastedFork/actions/runs/52464241932)) | **PASS** | Gradle wrapper validation succeeded. |
 | On-device checks | **NOT RUN** | Prohibited during implementation; tester program remains separate (D9/D14). |
 
+## 3.3 Post-review F7–F8 local verification (2026-12-29)
+
+Equipped local environment: JDK 17, Android SDK platform 36, Node 24; no device, emulator, ADB, or
+destructive operation used. Commands were run from the repository root (web tests from `web/`).
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| `.\gradlew.bat testDebugUnitTest --no-daemon --console=plain` | **PASS** | 370 tests, 0 failures/errors/skips (41 suites), including new F7 timeout/budget/overlap/off-main tests and F8 fake nested-target prefix/reflection/exemption-failure tests. |
+| `.\gradlew.bat assembleDebug --no-daemon --console=plain` | **PASS** | Debug APK assembled; generated assets inspected and restored because they were incidental line-ending/hash churn only. |
+| `.\gradlew.bat assembleRelease --no-daemon --console=plain` | **PASS** | Unsigned release APK assembled for verification only (not published). |
+| `node --test tests/*.test.js` (`web/`) | **PASS** | 94 tests, 94 passed, 0 failed, 0 skipped. |
+| GitHub Actions Android CI | **PENDING** | CI evidence recorded in `ROADMAP.md`/`REVIEWS.md` after push. |
+| GitHub Actions wrapper validation | **PENDING** | CI evidence recorded in `ROADMAP.md`/`REVIEWS.md` after push. |
+| On-device checks | **NOT RUN** | Prohibited during implementation; F8 API 28–36 binder matrix and F7 robustness checks remain tester gates (`TESTER_GUIDE.md`, D9/D14). |
+
 ## 4. Required test coverage by milestone
 
 Use pure JVM JUnit tests with fakes; existing helpers (`InMemorySharedPreferences`,
