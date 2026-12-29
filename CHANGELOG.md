@@ -34,8 +34,9 @@ pre-release until the remaining review fix batches and tester coverage close.
   partial failures, empty/missing directories, and API/manifest branches; device checks remain in
   the approved tester matrix.
 - **Verification:** 401 non-destructive JVM unit tests, 94 web tests, `assembleDebug`, and unsigned
-  `assembleRelease` passed locally; generated assets restored after inspection; CI evidence
-  recorded in `ROADMAP.md`/`REVIEWS.md`.
+  `assembleRelease` passed locally; generated assets restored after inspection; commit `e064d02`
+  passed Android CI (run `52471523714`) and Gradle wrapper validation (run `52471523812`); evidence
+  is recorded in `ROADMAP.md`/`REVIEWS.md`.
 
 ## Unreleased — post-review fixes F7–F8 (December 29, 2026)
 

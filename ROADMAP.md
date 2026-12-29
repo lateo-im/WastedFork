@@ -419,7 +419,7 @@ F1–F3 (gate/storage) are complete (2026-12-29, commit `8adf437`, CI green).
 F4–F6 (remote) are complete (2026-12-29, commit `e813bab`, CI green).
 F7–F8 (runtime/bridges) are complete (2026-12-29, commit `2fb8ec1`, CI green).
 F9–F12 (outcome honesty, provisioning recovery, setup helper guard, manual wipe port) are complete
-(2026-12-29; local gates green, CI evidence recorded below).
+(2026-12-29, commit `e064d02`, CI green).
 
 ### F1 — Direct-boot configuration freshness and threat-model documentation (CRIT-01, LOW-01; D10/D11)
 
@@ -609,6 +609,11 @@ F9–F12 (outcome honesty, provisioning recovery, setup helper guard, manual wip
   `P2PResetCommandHandler.resetAckMessage` maps `confirmed`/`best_effort`/`partial`/
   `debug_blocked`/`declined`/`failed`; remote `Partial` persists `failed`+`best_effort_partial`
   and emits an honest partial event (Debug Mode gate unchanged, zero calls at blocked boundaries).
+  401 JVM tests, `assembleDebug`, unsigned `assembleRelease`, and 94 web tests passed locally.
+  Commit `e064d02`;
+  [Android CI run 52471523714](https://github.com/lateo-im/WastedFork/actions/runs/52471523714) and
+  [wrapper validation run 52471523812](https://github.com/lateo-im/WastedFork/actions/runs/52471523812)
+  succeeded.
 
 ### F10 — Crash-safe Device Owner provisioning snapshot recovery (MED-02)
 
@@ -624,6 +629,10 @@ F9–F12 (outcome honesty, provisioning recovery, setup helper guard, manual wip
   clears only after verified restore, and keeps the marker on failure/mismatch. Tests in
   `DeviceOwnerProvisionerTest` cover process-death recovery on a new instance, restore/verification
   failures, persistence failures, null snapshot, and production store commit/read failures.
+  Commit `e064d02`;
+  [Android CI run 52471523714](https://github.com/lateo-im/WastedFork/actions/runs/52471523714) and
+  [wrapper validation run 52471523812](https://github.com/lateo-im/WastedFork/actions/runs/52471523812)
+  succeeded.
 
 ### F11 — Device Owner setup helper policy and documentation (MED-05; D12)
 
@@ -642,7 +651,10 @@ F9–F12 (outcome honesty, provisioning recovery, setup helper guard, manual wip
   `SetupHelperPolicyGuardTest` statically verifies the provisioner/trigger/P2P-reset/remote/wipe
   paths contain no `removeManagedProfile`/`disablePackage` calls or equivalent shell commands and
   that legacy call sites stay confined to `P2PNetworkFragment`. Account diagnostic log redaction
-  remains F14 (not changed here).
+  remains F14 (not changed here). Commit `e064d02`;
+  [Android CI run 52471523714](https://github.com/lateo-im/WastedFork/actions/runs/52471523714) and
+  [wrapper validation run 52471523812](https://github.com/lateo-im/WastedFork/actions/runs/52471523812)
+  succeeded.
 
 ### F12 — Manual wipe port correctness and filesystem tests (MED-06)
 
@@ -661,6 +673,10 @@ F9–F12 (outcome honesty, provisioning recovery, setup helper guard, manual wip
   with runtime request, API 30+ All Files Access (`ManualStoragePolicy`). Tests:
   `ManualWipeBackendTest`, `ManualWipeLocalPortTest` (temp dirs/fake failures/API branches,
   manifest strategy). Device checks remain in the approved tester matrix (`TESTER_GUIDE.md`).
+  Commit `e064d02`;
+  [Android CI run 52471523714](https://github.com/lateo-im/WastedFork/actions/runs/52471523714) and
+  [wrapper validation run 52471523812](https://github.com/lateo-im/WastedFork/actions/runs/52471523812)
+  succeeded.
 
 ### F13 — Root readiness reflects connection errors (LOW-02)
 

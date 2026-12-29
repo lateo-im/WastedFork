@@ -126,8 +126,8 @@ destructive operation used. Commands were run from the repository root (web test
 | `.\gradlew.bat assembleDebug --no-daemon --console=plain` | **PASS** | Debug APK assembled; generated assets inspected and restored because they were incidental line-ending/hash churn only. |
 | `.\gradlew.bat assembleRelease --no-daemon --console=plain` | **PASS** | Unsigned release APK assembled for verification only (not published). |
 | `node --test tests/*.test.js` (`web/`) | **PASS** | 94 tests, 94 passed, 0 failed, 0 skipped. |
-| GitHub Actions Android CI | **PENDING** | CI evidence recorded in `ROADMAP.md`/`REVIEWS.md` after push. |
-| GitHub Actions wrapper validation | **PENDING** | CI evidence recorded in `ROADMAP.md`/`REVIEWS.md` after push. |
+| GitHub Actions Android CI on commit `e064d02` ([run `52471523714`](https://github.com/lateo-im/WastedFork/actions/runs/52471523714)) | **PASS** | Web tests, JVM unit tests, `assembleDebug`, and unsigned `assembleRelease` succeeded. |
+| GitHub Actions wrapper validation on commit `e064d02` ([run `52471523812`](https://github.com/lateo-im/WastedFork/actions/runs/52471523812)) | **PASS** | Gradle wrapper validation succeeded. |
 | On-device checks | **NOT RUN** | Prohibited during implementation; F12 manual storage API 29/30+ and provisioning interruption checks remain in the approved tester matrix (`TESTER_GUIDE.md`, D9/D14). |
 
 ## 4. Required test coverage by milestone

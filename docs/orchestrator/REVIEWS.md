@@ -206,7 +206,10 @@ No finding was discarded as a false positive. The following scope corrections we
   partial failures, empty/missing dirs, manifest/API branches; device checks remain in the approved
   tester matrix.
 - **Gates:** local `testDebugUnitTest` 401/401, `assembleDebug`, unsigned `assembleRelease`, web
-  tests 94/94; generated assets inspected and restored. CI evidence recorded below after runs.
+  tests 94/94; generated assets inspected and restored. Commit `e064d02`;
+  [Android CI run 52471523714](https://github.com/lateo-im/WastedFork/actions/runs/52471523714) and
+  [wrapper validation run 52471523812](https://github.com/lateo-im/WastedFork/actions/runs/52471523812)
+  succeeded.
 
 ### F7–F8 (2026-12-29)
 
