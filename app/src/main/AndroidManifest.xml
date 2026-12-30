@@ -35,9 +35,14 @@
     <uses-feature android:name="android.hardware.usb.host" android:required="false" />
     <uses-feature android:name="android.hardware.usb.accessory" android:required="false" />
 
-    <!-- Allow Wasted to query/detect if Shizuku is installed -->
+    <!-- Package-visibility queries for read-only environment detection (no permissions). -->
     <queries>
         <package android:name="moe.shizuku.privileged.api" />
+        <package android:name="com.rosan.dhizuku" />
+        <package android:name="com.topjohnwu.magisk" />
+        <package android:name="me.weishu.kernelsu" />
+        <package android:name="com.rifsxd.ksunext" />
+        <package android:name="me.bmax.apatch" />
     </queries>
 
     <application

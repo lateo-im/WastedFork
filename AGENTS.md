@@ -37,6 +37,10 @@ privilege path.
   `docs/orchestrator/RELEASE.md` and <https://github.com/lateo-im/WastedFork/releases/tag/v4.0.1>.
   Do not promote stable without owner approval and tester coverage/sign-off (D9/D14/OPEN-2).
   `v4.0.0` remains historical/OUTDATED and is superseded on its release page.
+- Post-v4.0.1 owner request D16 (2026-12-30): environment capability verification and in-app setup
+  guide core (E1) is implemented; E2 UI is pending. It is read-only UI/guide/status only, never an
+  aggregate wipe veto; D10–D15 unchanged; no version bump/tag/release; parallel wipe scheduler is
+  deferred until E1 + E2 + independent review are complete.
 
 ## Threat model and priority
 

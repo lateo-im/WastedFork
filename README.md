@@ -63,6 +63,18 @@ commands. Be aware: **Remove Profile deletes that profile and its data**; **Disa
 break that package's accounts/apps and requires a reboot. Use the manual Settings path instead if
 you do not want Wasted to perform those actions.
 
+### Environment capability verification and setup guide (in progress, D16)
+
+A read-only environment check (E1 core: pure model/evaluator + non-prompting Android probe) now
+prepares an in-app setup guide showing which backends are usable now and which can be
+installed/activated without pre-formatting: Android version/API, Device Owner/Profile
+Owner/org-owned/Device Admin, Shizuku, Dhizuku, root, storage access, and Device Owner blockers
+(unknown blocker state stays "unknown"). It never prompts, never binds services, never performs a
+wipe, and is **not an aggregate wipe veto**: orchestration/triggers/backends are unchanged and keep
+their own self-checks. The UI guide (E2) is pending; parallel wipe scheduling is deferred until
+E1 + E2 + independent review are complete (D16). This post-v4.0.1 work is unreleased and does not
+change the published `v4.0.1` pre-release.
+
 **Version history:** 4.0.0 was a major bump because the wipe path, P2P reset behavior, remote Force Reset semantics, and Debug Mode defaults (especially release builds starting armed) are behavior changes that existing users and testers should review before upgrading. **4.0.1** is the post-review hardening patch on top of 4.0.0 (app-only; no SQL/schema change). The original Wasted feature set remains available.
 
 ### Upgrade notes at a glance
@@ -73,7 +85,7 @@ you do not want Wasted to perform those actions.
 - **Remote Force Reset runs from the local journal** without waiting for server transitions; transitions are queued in a bounded best-effort outbox after the local terminal state and drained separately. Outbox retries only re-deliver server transition notifications and never retry the local wipe. In normal mode it is exactly-once; in direct boot the in-memory journal accepts rare repeated `force_reset` execution until the server marks it terminal/expired (D13).
 - **The same signing key is required** to update over an existing install; unsigned release artifacts are never for distribution.
 - **Database/SQL and dashboard:** unchanged (SQL release 3.0.0, schema 1); no database update bundle or dashboard redeploy is required.
-- **Not in v4.0.1:** parallel wipe scheduling/cancellation is a future enhancement only (design pending). Accepted limitations remain D10 (DPS mirror confidentiality/no protected-storage dependency) and D13 (direct-boot `force_reset` at-least-once); tester gates remain per [`docs/orchestrator/TESTER_GUIDE.md`](docs/orchestrator/TESTER_GUIDE.md).
+- **Not in v4.0.1:** parallel wipe scheduling/cancellation is a future enhancement only (design pending; also deferred after the environment capability verification/setup guide, D16). The E1 environment-check core is post-v4.0.1 unreleased work; its E2 in-app guide UI is pending. Accepted limitations remain D10 (DPS mirror confidentiality/no protected-storage dependency) and D13 (direct-boot `force_reset` at-least-once); tester gates remain per [`docs/orchestrator/TESTER_GUIDE.md`](docs/orchestrator/TESTER_GUIDE.md).
 
 For the full design and verification details start with [`docs/orchestrator/README.md`](docs/orchestrator/README.md); milestone evidence is in [`ROADMAP.md`](ROADMAP.md), and release mechanics are in [`docs/orchestrator/RELEASE.md`](docs/orchestrator/RELEASE.md). Release notes: [`CHANGELOG.md`](CHANGELOG.md).
 

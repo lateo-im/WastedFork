@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+- **Environment capability verification core (E1; D16, 2026-12-30):** added a pure
+  Android-free environment snapshot/evaluator and a read-only, non-prompting Android probe with
+  injectable seams. It reports per-path current state, no-wipe setup possibility, blockers/reasons,
+  steps, and warnings for Device Owner/org-owned profile owner, legacy Device Admin (API cutoff),
+  Dhizuku (API 26+ and external-owner caveats), Shizuku (Wireless Debugging vs ADB/PC below Android
+  11), root (root manager detection and bootloader/wipe warning), manual storage access, and own
+  data. Unknown Device Owner blockers stay `UNKNOWN`; account/profile/other-owner checks run only
+  when Shizuku is already ready and log only redacted summaries. This is advisory UI/guide/status
+  only, never an aggregate wipe veto; orchestration, triggers, and backend self-checks are
+  unchanged. No new permission/dependency (package-visibility `<queries>` entries only); no version
+  bump, tag, or release. The in-app setup-guide UI (E2) is pending; parallel wipe scheduling is
+  deferred until E1 + E2 + independent review (D16). `v4.0.1` remains the published pre-release;
+  D10–D15 unchanged.
+
 ## WastedFork v4.0.1 - December 29, 2026
 
 App-only release: `versionCode` 46, `versionName` 4.0.1. This is the post-review hardening release

@@ -87,6 +87,26 @@ Run only checks that cannot destroy user data. Helpful coverage:
 - **UI/status/readiness:** protection card, tier/support text, Quick Settings tile availability,
   root/Shizuku/Dhizuku status displays without prompting; Debug Mode ON/OFF confirmation dialog can
   be opened and cancelled without toggling OFF.
+- **Environment capability check / setup guide (E1 core now; E2 UI when available, D16):** with
+  the debug APK and Debug Mode **ON**, trigger/refresh the read-only environment check and verify
+  it never starts Shizuku, binds a user service, prompts for Shizuku/Dhizuku permission or root, or
+  performs any wipe/provisioning action. Compare reported values with the device: Android
+  version/API; Wasted Device Owner/Profile Owner/org-owned/Device Admin; Shizuku
+  installed/running/permission/shell-connected; Dhizuku installed/initialized/permission (and API
+  < 26 unsupported); root granted and detected root manager; external storage permission. Verify:
+  on Android 14+ legacy Device Admin is `UNSUPPORTED_API` for full factory reset (never instructed
+  to activate for full reset); inactive Dhizuku is not shown as a simple no-wipe install and the
+  copy states installing alone grants nothing / Wasted cannot appoint Dhizuku Device Owner;
+  Dhizuku owner active with permission missing offers the explicit permission-grant setup without
+  wipe; Device Owner provisioning with unknown accounts/profiles/other owner is conditional and
+  asks to verify rather than claiming no blockers; another Device/Profile Owner is shown as not
+  replaceable without factory reset; Device Owner finality warning is present; root absent shows
+  the bootloader/unlock/flash wipe warning; All Files Access/legacy storage permission is shown as
+  grantable without wipe for partial cleanup; own-data cleanup is always ready. If Shizuku is
+  already ready (optional on non-sacrificial hardware), confirm account/managed-profile/other-owner
+  diagnostics log only redacted counts/state identifiers and never raw `dumpsys` output, account
+  names, or emails. Record which blockers were reported as unknown (expected when Shizuku is not
+  ready or OEM `dumpsys` output is not recognized).
 - **P2P pairing (no real reset):** pair/unpair two test phones if available; send settings; verify
   pairing/revocation gates (a revoked, unpaired, or unauthenticated/uncertified peer reset command
   is rejected); send a reset command between paired devices while the receiving device has Debug

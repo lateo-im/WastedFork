@@ -280,6 +280,23 @@ non-blocking and received in this preparation).
 | Tag `v4.0.1` + GitHub pre-release publication | **PASS** | Tag pushed at `57f8e11`; pre-release <https://github.com/lateo-im/WastedFork/releases/tag/v4.0.1> (`prerelease=true`, `draft=false`) with signed release APK + `.sha256` and debug APK + `.sha256`; downloaded release and debug APKs re-hashed and matched (see `RELEASE.md`). `v4.0.0` marked SUPERSEDED/OUTDATED. |
 | On-device checks | **NOT RUN** | Prohibited during implementation; device/tester gates remain approved gates (`TESTER_GUIDE.md`, D9/D14/OPEN-2). `v4.0.1` remains a pre-release pending owner approval/tester sign-off. |
 
+## 3.14 Environment capability verification E1 local verification (2026-12-30)
+
+Equipped local environment: portable JDK 17, Android SDK platform 36, Node 24, pnpm 12.18.0; no
+device, emulator, ADB, or destructive operation used. Commands were run from the repository root
+(web tests from `web/`). This post-v4.0.1 E1 work does not bump the version or change the published
+`v4.0.1` pre-release; D10–D16 unchanged.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| `.\gradlew.bat testDebugUnitTest --no-daemon --console=plain` | **PASS** | 557 tests, 0 failures/errors/skips (58 suites), including the 50 new E1 tests: `EnvironmentEvaluatorTest` (27), `EnvironmentBlockerParserTest` (9), `EnvironmentProbeTest` (9), `EnvironmentProbeGuardTest` (5); existing 507 tests (including all orchestration/executor/backend tests) unchanged and green. |
+| `.\gradlew.bat assembleDebug --no-daemon --console=plain` | **PASS** | Debug APK assembled; incidental generated assets (`dashboard-template.html`, `setup.sql`, `supabase/releases/*`) inspected and restored. |
+| `.\gradlew.bat assembleRelease --no-daemon --console=plain` | **PASS** | Unsigned release APK assembled for verification only (not published). |
+| `node --test tests/*.test.js` (`web/`) | **PASS** | 94 tests, 94 passed, 0 failed, 0 skipped. |
+| GitHub Actions Android CI on E1 commit | **PENDING** | Fill in after push; v4.0.1 pre-release unchanged. |
+| GitHub Actions wrapper validation on E1 commit | **PENDING** | Fill in after push. |
+| On-device checks | **NOT RUN** | Prohibited during implementation; environment/setup guide checks added to `TESTER_GUIDE.md` (D9/D14/OPEN-2, D16). |
+
 ## 4. Required test coverage by milestone
 
 Use pure JVM JUnit tests with fakes; existing helpers (`InMemorySharedPreferences`,
@@ -472,6 +489,45 @@ dispositions. Required non-destructive JVM coverage includes:
   non-timeout `BestEffort` wording preservation test (`full factory reset was not initiated`, no
   `not confirmed` rewrite). Final suite 507 tests / 54 suites.
 
+### Environment capability verification E1 (D16, 2026-12-30)
+
+Use [`ROADMAP.md`](../../ROADMAP.md) for batch details and [`ARCHITECTURE.md`](ARCHITECTURE.md) §6
+for contracts. Required non-destructive JVM coverage (all new tests in
+`app/src/test/java/me/lucky/wasted/admin/environment/`):
+
+- `EnvironmentEvaluatorTest` (27): pure evaluator over `EnvironmentSnapshot` for API
+  24/28/29/33/34/36; Android version labels; Device Owner ready on all APIs; org-owned profile owner
+  READY only on API 34+ and `UNSUPPORTED_API` below; legacy Device Admin active/inactive below API
+  34 (READY / `SETUP_NEEDED`+`YES_WITH_SETUP`) and `UNSUPPORTED_API`/`NO_UNSUPPORTED_API` at API
+  34+ (never instructed to activate for full reset); Dhizuku API < 26 unsupported, ready,
+  permission-missing-with-active-owner setup without wipe, inactive never promised as no-wipe
+  install (install alone grants nothing; Wasted cannot appoint Dhizuku owner), other owner
+  requires factory reset; Shizuku ready/not-installed/installed-not-running/permission-missing/
+  shell-connecting with Wireless Debugging (API 30+) vs ADB/PC/root (API < 30) steps and
+  non-prompting warning; root granted/detected manager setup/absent bootloader-wipe warning; manual
+  files permission READY/setup without wipe per API and always-ready own data; Device Owner
+  provisioning via Shizuku with blockers absent, accounts/profiles present (manual removal, D12 no
+  automatic cleanup), blockers unknown (`CONDITIONAL`), other owner present
+  (`NO_TYPICALLY_REQUIRES_WIPE`), Shizuku not ready, Wasted non-org profile owner; stable path
+  order and non-empty truthful summary/steps/warnings/blockers across APIs.
+- `EnvironmentBlockerParserTest` (9): conservative tri-state parsing of `dumpsys account list`
+  (present/absent zero/no-accounts/unknown), `dumpsys user` managed-profile flags
+  (present/absent/unknown), and `dumpsys device_policy` / legacy owner fields (null/own-only =
+  absent, non-own or Dhizuku = present, missing/incomplete = unknown).
+- `EnvironmentProbeTest` (9): injectable fake port snapshot mapping across APIs 24/28/29/33/34/36;
+  privileged blockers called only when Shizuku is ready; conservative blocker merging; Dhizuku
+  status mapping and API < 26 skip; exception isolation to unavailable/UNKNOWN defaults; `load()`
+  runs off the caller thread on the injected IO dispatcher; slow source completion.
+- `EnvironmentProbeGuardTest` (5): static guards that environment sources contain no
+  prompt/bind/provision/wipe calls, the Android probe uses only the three read-only `dumpsys`
+  diagnostics commands with redacted account logging and no `pm`/`sm`/`settings`/`am`/`cmd`
+  execution, orchestrator/executor/triggers/backends never reference the environment evaluator
+  (no aggregate veto), and manifest `<queries>` declares package visibility for Shizuku, Dhizuku,
+  and known root managers without new permissions.
+- Existing 507 tests (including `WipeOrchestratorTest`, `ResetExecutorTest`, backend tests,
+  `SetupHelperPolicyGuardTest`, `AccountDiagnosticsFormatterTest`) remain unchanged and green.
+  E2 UI guide tests are pending with the UI batch.
+
 ## 5. Milestone completion checklist
 
 Before marking a milestone complete in `ROADMAP.md`:
@@ -508,6 +564,8 @@ program is defined in [`TESTER_GUIDE.md`](TESTER_GUIDE.md) and
   F17–F19/F18-corr, review-3 F20-fix, and review-4 F20-fix2 are complete; the F20 independent
   verification gate is closed by review-5 **GO** (2026-12-29). `v4.0.1` is published as a
   pre-release (tag `v4.0.1` at `57f8e11`; signed release + debug APKs/checksums attached, verified);
-  `v4.0.0` remains historical/OUTDATED/SUPERSEDED. Stable promotion remains gated by the project
+  `v4.0.0` remains historical/OUTDATED/SUPERSEDED. Post-v4.0.1 E1 environment capability
+  verification core (D16) is unreleased; E2 in-app guide UI is pending and parallel wipe scheduling
+  stays deferred until E1 + E2 + independent review. Stable promotion remains gated by the project
   owner's approval and owner-approved tester coverage/sign-off (D9/D14/OPEN-2); no stable promotion
   was performed.

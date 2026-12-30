@@ -224,17 +224,38 @@ instructions; resolve them explicitly with the project owner.
   defect. The same best-effort erasure preference motivates D13's accepted repeated `force_reset`
   in direct boot.
 
+### D16 — Environment capability verification and in-app setup guide before parallel wipe scheduler (owner request, 2026-12-30)
+- Status: accepted; E1 core implemented, E2 UI pending.
+- Owner request (2026-12-30): before any parallel wipe scheduling, provide a read-only environment
+  capability verification and an in-app setup guide showing which backends are usable now and which
+  can be installed/activated without pre-formatting (Android/API version, Device Owner/Profile
+  Owner/org-owned/Device Admin, Shizuku, Dhizuku, root, storage access, and Device Owner blockers
+  where reliably detectable).
+- Verification is for UI/guide/status only. It is never an aggregate veto and must never be
+  consulted by `WipeOrchestrator`, `ResetExecutor`, triggers, or backends; sequential
+  orchestration/trigger behavior and backend self-checks (`readiness()`/`attempt()`) are unchanged.
+- The check is read-only and non-prompting. Account/profile/other-owner diagnostics run only when
+  Shizuku is already ready and log only redacted summaries (F14); unknown blocker state stays
+  `UNKNOWN` and is never reported as absent. Account/profile cleanup remains manual; D12 is
+  unchanged (no automatic cleanup).
+- No new permission or dependency and no build-stack change; package-visibility `<queries>` entries
+  are not permissions. No version bump, tag, or release for E1/E2; `v4.0.1` remains the published
+  pre-release. D10–D15 are unchanged.
+- Batch E1 (pure model/evaluator, read-only probe with injectable seams, JVM tests, docs) is
+  complete; batch E2 (in-app guide UI) is pending. The parallel wipe/cancellation scheduler is
+  deferred/blocked until E1, E2, and an independent review are complete (see `ROADMAP.md`).
+
 ## Open questions
 
-No open product questions remain after the post-review owner decisions (2026-12-29). See
-`Resolved questions log` for the Debug Mode defaults, on-device testing program, and review-1
-dispositions (D10–D15). On-device destructive validation remains restricted to approved tester
-hardware per D9/D14. Automated post-review fix batches F1–F16, review-2 F17–F19/F18-corr,
-review-3 F20-fix, and review-4 F20-fix2 are complete (2026-12-29); F18-corr implements D15; the
-F20 independent verification gate is closed by review-5 GO (2026-12-29). `v4.0.1` is prepared —
-awaiting local-keystore signing, tag, and publication; `v4.0.0` remains historical/OUTDATED; stable
-promotion remains a project-owner decision after tester coverage/sign-off (D9/D14/OPEN-2) and does
-not change D10–D15.
+No open product questions remain after the post-review owner decisions (2026-12-29) and the
+2026-12-30 environment-guide sequencing decision (D16). See `Resolved questions log` for the Debug
+Mode defaults, on-device testing program, review-1 dispositions (D10–D15), and D16. On-device
+destructive validation remains restricted to approved tester hardware per D9/D14. Automated
+post-review fix batches F1–F16, review-2 F17–F19/F18-corr, review-3 F20-fix, and review-4
+F20-fix2 are complete (2026-12-29); F18-corr implements D15; the F20 independent verification gate
+is closed by review-5 GO (2026-12-29). `v4.0.1` is published as a pre-release; `v4.0.0` remains
+historical/OUTDATED; stable promotion remains a project-owner decision after tester
+coverage/sign-off (D9/D14/OPEN-2) and does not change D10–D16.
 
 ## Resolved questions log
 
@@ -275,6 +296,12 @@ not change D10–D15.
   F18-corr removes `TriggerFlightGate`/`duplicateRejected`; the process-wide `ResetExecutor` lock and
   `WipeAttemptRegistry` remain for genuinely simultaneous orchestrations and overlapping same-backend
   attempts (D14).
+- **Environment capability verification and setup guide (owner request 2026-12-30, D16):** the
+  parallel wipe scheduler is deferred until the read-only environment capability verification core
+  (E1, complete) and the in-app setup guide UI (E2, pending) are implemented and independently
+  reviewed. The verification is advisory UI/guide/status only, never an aggregate wipe veto; no
+  new permission/dependency; D10–D15 unchanged; `v4.0.1` remains the published pre-release with no
+  version bump/tag/release for E1/E2.
 - **Review-3 / F20-fix, review-4 / F20-fix2 and review-5 / F20 closure (2026-12-29):** the third
   independent verification review returned NO-GO on `412b0dc` with residual findings R-1–R-5 (see
   `REVIEWS.md`); F20-fix fixed all five without changing D10–D15 or the release policy. The fourth

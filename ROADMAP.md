@@ -1163,14 +1163,104 @@ green. Local gates: 507 JVM tests / 54 suites, 94 web tests, `assembleDebug`, un
 version verification, tag, pre-release and asset re-hash checks passed as recorded in `RELEASE.md`.
 `v4.0.0` was marked SUPERSEDED/OUTDATED on its release page; no stable promotion occurred.
 
+## Feature — Environment capability verification & setup guide (owner request 2026-12-30; D16)
+
+**Status:** E1 (core) complete (2026-12-30); E2 (in-app setup guide UI) pending. Not part of the
+published `v4.0.1` pre-release: no version bump, tag, or release for E1/E2. D10–D16 unchanged.
+
+**Goal:** show the user which wipe/setup backends are usable now and which can be
+installed/activated without pre-formatting the device (Android/API, Device Owner/Profile
+Owner/org-owned/Device Admin, Shizuku, Dhizuku, root, storage access, Device Owner blockers where
+reliably detectable), as a reliable basis for the in-app setup guide. This is advisory
+UI/guide/status only: **never an aggregate veto**, never consulted by `WipeOrchestrator`,
+`ResetExecutor`, triggers, or backends; orchestration remains sequential and backends continue to
+self-check in `readiness()`/`attempt()`.
+
+**Files (E1):**
+
+- New `app/src/main/java/me/lucky/wasted/admin/environment/`: `EnvironmentModel.kt`,
+  `EnvironmentEvaluator.kt`, `EnvironmentBlockerParser.kt`, `EnvironmentProbe.kt`,
+  `AndroidEnvironmentProbe.kt`.
+- New tests under `app/src/test/java/me/lucky/wasted/admin/environment/`:
+  `EnvironmentEvaluatorTest.kt`, `EnvironmentBlockerParserTest.kt`, `EnvironmentProbeTest.kt`,
+  `EnvironmentProbeGuardTest.kt`.
+- `app/src/main/AndroidManifest.xml`: package-visibility `<queries>` entries for Dhizuku and known
+  root managers (no new permission or dependency).
+- Docs: `DECISIONS.md` (D16), `ARCHITECTURE.md`, `README.md`, `CHANGELOG.md` (Unreleased),
+  `TESTER_GUIDE.md`, `VERIFICATION.md`, `ROADMAP.md`.
+
+### E1 — Core model, pure evaluator, read-only probe, JVM tests
+
+- [x] Define pure, testable `EnvironmentSnapshot`/model: SDK/Android version; Device Owner/Profile
+      Owner/org-owned/Device Admin (Wasted plus other-owner signal); Shizuku
+      installed/running/permission/shell connected; Dhizuku installed/initialized/permission
+      (API < 26 unsupported); root granted plus detected root manager without prompt; external
+      storage access; tri-state blockers (accounts, managed profiles, other owner) where `UNKNOWN`
+      is never treated as absent.
+- [x] Implement pure `EnvironmentEvaluator` (no Android framework): per path current state
+      (`READY`/`SETUP_NEEDED`/`UNAVAILABLE`/`UNSUPPORTED_API`), no-wipe possibility
+      (`READY`/`YES_WITH_SETUP`/`CONDITIONAL`/`NO_TYPICALLY_REQUIRES_WIPE`/`NO_UNSUPPORTED_API`),
+      blockers/reasons, recommended steps, and warnings. Rules: legacy Device Admin full reset on
+      API < 34 and `UNSUPPORTED_API` on API >= 34 (never told to activate for full reset); Dhizuku
+      unsupported < API 26, permission-missing-with-active-owner setup without wipe, inactive
+      Dhizuku never promised as no-wipe install (Wasted cannot appoint Dhizuku Device Owner, no
+      false install grant); Device Owner already ready vs Shizuku provisioning prerequisites
+      (manual account/profile removal without wipe, `CONDITIONAL` for unknown, other owner
+      requires factory reset, finality warning); Shizuku installed/not-running/permission-missing/
+      connected steps with Wireless Debugging on API 30+ vs ADB/PC/root below Android 11; root
+      ready / detected manager setup / absent bootloader-wipe warning; manual storage permission
+      without wipe plus always-ready own data.
+- [x] Implement read-only, non-prompting probe with injectable port: existing managers
+      (`DeviceAdminManager`, `ShizukuManager` read checks, `DhizukuSetup.status` without permission
+      request, `RootAccess.isGranted` without root prompt), package-manager presence (Dhizuku and
+      known root managers), storage checks; account/profile/other-owner checks only when Shizuku
+      is already ready via read-only `dumpsys` diagnostics with redacted logging (F14); off-main
+      `load()` on IO dispatcher; exception isolation to `UNKNOWN`/unavailable defaults.
+- [x] JVM tests: API 24/28/29/33/34/36; DO/org-owned ready; legacy admin active/inactive < 34 and
+      >= 34; Shizuku ready/installed-not-running/permission-missing/not-installed/not-connected;
+      Dhizuku ready/permission-missing/inactive/API < 26/not-installed; root
+      granted/manager-detected/absent; blockers unknown/present/absent; other owner present;
+      storage permission yes/no; non-empty truthful texts/steps/warnings; static guards for no
+      prompt/bind/provision/wipe calls, redacted diagnostics, and no orchestrator/executor/trigger
+      coupling; existing orchestration tests unchanged.
+- [x] Run full gates: `testDebugUnitTest`, `assembleDebug`, unsigned `assembleRelease`, web tests
+      94/94; inspect/restore incidental generated assets.
+- **E1 local evidence (2026-12-30):** portable JDK 17.0.21.1, Android SDK platform 36, Node 24.24.0,
+  pnpm; non-destructive JVM tests only (no device/emulator/ADB/wipe). `testDebugUnitTest` — PASS
+  557 tests / 58 suites, 0 failures/errors/skipped (+50 new E1 tests: `EnvironmentEvaluatorTest`
+  27, `EnvironmentBlockerParserTest` 9, `EnvironmentProbeTest` 9, `EnvironmentProbeGuardTest` 5;
+  existing 507 tests unchanged and green). `assembleDebug` and unsigned `assembleRelease` — PASS;
+  web tests 94/94 — PASS; incidental generated assets inspected and restored. Commit/CI evidence
+  recorded after push.
+- **E1 limitations/risks:** package visibility and OEM `dumpsys` output differ by device; the
+  blocker parser stays conservative (`UNKNOWN` unless absence is clearly proven) and non-Shizuku
+  other-owner detection is limited to DPM checks for known packages (Dhizuku). No device/ADB/
+  destructive verification was run; on-device guide checks remain in `TESTER_GUIDE.md`.
+
+### E2 — In-app environment & setup guide UI (pending)
+
+- [ ] Consume `EnvironmentAssessment` in the in-app setup guide (off-main via
+      `AndroidEnvironmentProbe.load()` with lifecycle-safe refresh/cancellation; reuses existing
+      explicit setup actions/links, no new prompts during the probe).
+- [ ] Render per-path current state, no-wipe possibility, blockers/reasons, steps, and warnings
+      (Device Owner finality and D12 manual cleanup guidance, Dhizuku external-owner caveat, legacy
+      admin API cutoff, root bootloader/wipe warning, storage permission action).
+- [ ] Add UI/static wiring tests where possible, device tester checks, docs/evidence. Do not add an
+      aggregate wipe veto or modify triggers/backends/orchestration.
+
+**Sequencing:** the parallel wipe/cancellation scheduler is a later future enhancement and is
+**deferred/blocked until E1, E2, and an independent review are complete** (D16). Do not implement
+it in E1/E2.
+
 ## Future enhancements (not pre-stable gates)
 
-- **Parallel wipe/cancellation attempts (future feature release; owner request 2026-12-29, not
-  v4.0.1):** design and implement a future version (not `v4.0.1`; for example a later feature
-  release such as 4.1.0/5.0.0, version to be decided) that launches wipe/deletion attempts in
-  parallel to stay faithful to the "maximize erasure" mission. Design is pending and requires a
-  dedicated review/owner decision before implementation; do not implement now. Constraints to
-  preserve when designing:
+- **Parallel wipe/cancellation attempts (deferred per D16 — blocked until E1 + E2 + independent
+  review are complete; future feature release; owner request 2026-12-29, not v4.0.1):** design and
+  implement a future version (not `v4.0.1`; for example a later feature release such as
+  4.1.0/5.0.0, version to be decided) that launches wipe/deletion attempts in parallel to stay
+  faithful to the "maximize erasure" mission. Design is pending and requires a dedicated
+  review/owner decision before implementation; do not implement now. Constraints to preserve when
+  designing:
   - Debug Mode is the global gate and is re-read before every backend attempt (ON/corrupt/
     unreadable blocks remaining backends with zero calls at that boundary).
   - Outcome honesty: `Initiated` only when a full-reset backend returns `ACCEPTED`; timeouts are

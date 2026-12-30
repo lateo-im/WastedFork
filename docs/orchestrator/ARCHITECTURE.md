@@ -641,3 +641,98 @@ timeout-safe events; `BestEffort` with a timed-out full-reset report keeps termi
 initiated"/"not executed"/"no destructive work"; other command tests remain unchanged. `RemoteSyncCoordinator`/DAO tests cover bounded outbox retry/timeout,
 ordered chains, deferred later transitions, and F19 chain cancellation/blocking after fatal `Drop`
 or exhausted `maxAttempts` (no out-of-order sends); no server schema/migration changes are required.
+
+## 6. Environment capability verification and setup guidance (D16/E1)
+
+Owner request 2026-12-30 (D16): before a parallel wipe scheduler is considered, WastedFork provides a
+read-only environment capability verification and the core for an in-app setup guide. E1 implements
+the core and probe; E2 (UI) is pending. This feature is advisory UI/guide/status only and is
+strictly separate from wipe orchestration and backend readiness.
+
+### 6.1 Pure model and evaluator
+
+- Package `me.lucky.wasted.admin.environment` (no Android framework in the model/evaluator/parser):
+  - `EnvironmentModel.kt`: `EnvironmentSnapshot` with `sdkInt`/derived Android version, Wasted
+    Device Owner/Profile Owner/org-owned/Device Admin flags, other-owner `BlockerState`, Shizuku
+    installed/running/permission/shell-connected, Dhizuku installed/initialized/permission,
+    root granted/detected manager, external storage access, and tri-state `accounts`/
+    `managedProfiles`/`otherOwner` blockers. `BlockerState.UNKNOWN` is never treated as absent.
+  - `EnvironmentEvaluator.evaluate(snapshot)` produces one `EnvironmentPathAssessment` per
+    `EnvironmentPathId` (`device_owner`, `legacy_admin`, `dhizuku`, `root`, `shizuku`,
+    `manual_files`, `own_data`) with current state (`READY`, `SETUP_NEEDED`, `UNAVAILABLE`,
+    `UNSUPPORTED_API`), no-wipe possibility (`READY`, `YES_WITH_SETUP`, `CONDITIONAL`,
+    `NO_TYPICALLY_REQUIRES_WIPE`, `NO_UNSUPPORTED_API`), summary, blockers/reasons, steps, and
+    warnings.
+- Required classifications:
+  - Legacy Device Admin: full reset READY when active on API < 34; `UNSUPPORTED_API` /
+    `NO_UNSUPPORTED_API` on API >= 34 (never instruct activation for full reset).
+  - Device Owner: already Device Owner (all APIs) or org-owned profile owner (API 34+) -> READY;
+    org-owned profile owner below API 34 -> `UNSUPPORTED_API`; otherwise provisioning via Shizuku
+    requires no accounts, no managed profiles, and no other Device/Profile Owner. Accounts/profiles
+    are manually removable without wipe (`YES_WITH_SETUP`, no automatic cleanup; D12 unchanged);
+    another owner present -> `NO_TYPICALLY_REQUIRES_WIPE`; unknown prerequisite state ->
+    `CONDITIONAL` with verification instructions; always warns that Device Owner is final
+    (normal removal requires factory reset).
+  - Dhizuku: API < 26 -> `UNSUPPORTED_API`; owner active + permission -> READY; owner active +
+    permission missing -> `SETUP_NEEDED`/`YES_WITH_SETUP` (explicit permission grant, no wipe);
+    inactive/not installed -> `UNAVAILABLE`, never promising a no-wipe install (`CONDITIONAL`, or
+    `NO_TYPICALLY_REQUIRES_WIPE` when another owner is present). Installing Dhizuku alone grants
+    nothing; Wasted cannot appoint Dhizuku as Device Owner; usable only once Dhizuku is already
+    active as owner (external setup with Device Owner prerequisites) and permission is granted.
+  - Shizuku: READY when running + permitted + shell connected; otherwise `SETUP_NEEDED`/
+    `YES_WITH_SETUP` with install/start/permission steps (Wireless Debugging on Android 11+/API 30+;
+    ADB from PC or root on Android 10 or earlier) and warnings that the check never starts Shizuku
+    or prompts. Best-effort only, never a factory reset.
+  - Root: granted -> READY; known root manager detected but not granted -> `SETUP_NEEDED`/
+    `YES_WITH_SETUP` (explicit setup action; no wipe); absent -> `UNAVAILABLE`/
+    `NO_TYPICALLY_REQUIRES_WIPE` with bootloader/unlock/flash wipe warning. No root prompt during
+    verification.
+  - Manual cleanup: external storage access granted -> `MANUAL_FILES` READY, otherwise
+    `SETUP_NEEDED`/`YES_WITH_SETUP` (All Files Access on API 30+ or legacy storage permission
+    below, no wipe); `OWN_DATA` is always READY. Both are partial/best-effort, never a factory
+    reset.
+- Distinction from `WipeSupport`/`readiness()`: `WipeSupport` only aggregates current backend
+  `readiness()` into support/tier for UI/tile; backend `readiness()`/`attempt()` remain the
+  authoritative wipe self-checks. `EnvironmentEvaluator` describes setup guidance and no-wipe
+  possibilities and must **never** be consulted by `WipeOrchestrator`, `ResetExecutor`, triggers,
+  or backends to veto or skip a wipe (static guard `EnvironmentProbeGuardTest` enforces this).
+
+### 6.2 Read-only non-prompting probe
+
+- `EnvironmentProbePort` is the injectable seam; `EnvironmentProbe` composes the snapshot with
+  per-source exception isolation (`UNKNOWN`/unavailable defaults) and `suspend fun load()` runs off
+  the main thread on the IO dispatcher. Tests use a fake port; no Android framework needed for
+  probe logic tests.
+- `AndroidEnvironmentProbe`/`AndroidEnvironmentProbePort` use existing read-only helpers only:
+  `DeviceAdminManager` status queries, `ShizukuManager.isInstalled/isRunning/hasPermission/
+  isConnected`, `DhizukuSetup.status` (no permission request), `RootAccess.isGranted` (no root
+  prompt), `DeviceAdminManager.hasManageExternalStoragePermission`, package-manager presence for
+  Dhizuku (`com.rosan.dhizuku`) and known root managers, and DPM `isDeviceOwnerApp`/
+  `isProfileOwnerApp` checks for known extra packages. Manifest `<queries>` package visibility
+  entries cover these packages (not permissions).
+- Account/managed-profile/other-owner inspection runs only when Shizuku is already ready, through
+  the existing structured shell with read-only `dumpsys account list`, `dumpsys user`, and
+  `dumpsys device_policy` commands. Parsing is conservative (`EnvironmentBlockerParser` returns
+  `ABSENT` only on clear proof, else `UNKNOWN`); only redacted account summaries/state names are
+  logged (F14), never raw dumpsys output.
+- Static guards (`EnvironmentProbeGuardTest`) ensure environment sources contain no prompt/bind/
+  provisioning/wipe calls, the Android probe uses only the three read-only diagnostics commands and
+  redacted logging, and orchestration/executor/triggers/backends never reference the environment
+  evaluator.
+
+### 6.3 E1 test matrix and E2 scope
+
+- `EnvironmentEvaluatorTest` (27): API 24/28/29/33/34/36 version labels and path behavior; DO/
+  org-owned; legacy admin active/inactive below and at/above API 34; Dhizuku
+  ready/permission-missing/inactive/API < 26/other-owner; Shizuku ready/not-installed/not-running/
+  permission-missing/not-connected and API-appropriate steps; root granted/manager/absent; manual
+  files/own data; Device Owner provisioning ready prerequisites/account/profile blockers/unknown/
+  other owner/Shizuku-needed/profile-owner; non-empty truthful guidance across APIs.
+- `EnvironmentBlockerParserTest` (9), `EnvironmentProbeTest` (9: mapping, blockers only with ready
+  Shizuku, conservative merging, Dhizuku API gate, exception isolation, off-main `load()`),
+  `EnvironmentProbeGuardTest` (5).
+- E2 (pending): in-app guide UI consuming `EnvironmentAssessment` off-main with lifecycle-safe
+  refresh, existing explicit setup actions/links, per-path states/possibilities/blockers/steps/
+  warnings, and no new prompts during the probe. E2 must not add an aggregate wipe veto or modify
+  triggers/backends/orchestration. Parallel wipe scheduling remains deferred until E1 + E2 +
+  independent review (D16).
