@@ -1230,8 +1230,10 @@ self-check in `readiness()`/`attempt()`.
   557 tests / 58 suites, 0 failures/errors/skipped (+50 new E1 tests: `EnvironmentEvaluatorTest`
   27, `EnvironmentBlockerParserTest` 9, `EnvironmentProbeTest` 9, `EnvironmentProbeGuardTest` 5;
   existing 507 tests unchanged and green). `assembleDebug` and unsigned `assembleRelease` — PASS;
-  web tests 94/94 — PASS; incidental generated assets inspected and restored. Commit/CI evidence
-  recorded after push.
+  web tests 94/94 — PASS; incidental generated assets inspected and restored. Commit `29b662a`;
+  [Android CI run 52775397198](https://github.com/lateo-im/WastedFork/actions/runs/52775397198) and
+  [wrapper validation run 52775397070](https://github.com/lateo-im/WastedFork/actions/runs/52775397070)
+  succeeded.
 - **E1 limitations/risks:** package visibility and OEM `dumpsys` output differ by device; the
   blocker parser stays conservative (`UNKNOWN` unless absence is clearly proven) and non-Shizuku
   other-owner detection is limited to DPM checks for known packages (Dhizuku). No device/ADB/
