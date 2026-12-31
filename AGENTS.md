@@ -41,7 +41,7 @@ privilege path.
 - Post-v4.0.1 owner request D16 (2026-12-30): environment capability verification and in-app setup
   guide core (E1, 2026-12-30), the setup guide UI (E2, 2026-12-31), review-6 fixes (F21,
   2026-12-31), and complete Italian localization (F22, 2026-12-31) are implemented and included
-  in **WastedFork v4.1.0** (`versionCode 47`, `versionName 4.1.0`). Device Owner card first and
+  in the published **WastedFork v4.1.0** pre-release (`versionCode 47`, `versionName 4.1.0`). Device Owner card first and
   visible at startup even before Shizuku is ready; Shizuku is a setup-only bridge for automatic
   provisioning, and once Wasted is Device Owner the wipe uses DPM directly on Android 14+ without
   Shizuku/Dhizuku/root. The environment check is read-only UI/guide/status only, never an aggregate
@@ -51,13 +51,16 @@ privilege path.
   589 JVM tests / 61 suites, 94 web tests, builds green). Independent review-7 (`evidence/review-7.md`,
   local gitignored) on `4144bb1` (F21 + F22) returned **GO** to prepare `v4.1.0`: no
   Critical/High/Medium finding; review-6 findings verified/closed; 2 non-blocking Low notes
-  (Low-1 REVIEWS alignment, Low-2 IT safety prompt wording) fixed in the v4.1.0 preparation;
-  Info-1/Info-2/Info-3 documented non-blocking follow-ups. `v4.1.0` is prepared for publication as
-  a new pre-release (signed release + debug APKs and `.sha256` files; tag `v4.1.0` on the verified
-  release commit; publication evidence in `ROADMAP.md`/`RELEASE.md`), keeping `v4.0.1` historical
-  and unchanged. The parallel wipe scheduler remains deferred to the next release (D16); the
-  owner's next-release direction (external-file cleanup alongside a slow full-reset attempt, own
-  data/cache still last) is recorded in `ROADMAP.md` and is not implemented.
+  (Low-1 REVIEWS alignment, Low-2 IT safety prompt wording) fixed in release preparation commit
+  `5713df8`; Info-1/Info-2/Info-3 documented non-blocking follow-ups. **WastedFork v4.1.0** is
+  **published as a new pre-release** (annotated tag `v4.1.0` object `e15f8695...` → commit
+  `5713df8096793eced7ca62135de6701dba2b4ca2`; GitHub release id `505090452`,
+  <https://github.com/lateo-im/WastedFork/releases/tag/v4.1.0>; signed release + debug APKs and
+  `.sha256` files attached and re-hash verified; prep CI Android `52927902588`/wrapper
+  `52927902499`, tag wrapper `52929013210` all green), keeping `v4.0.1` historical and unchanged.
+  The parallel wipe scheduler remains deferred to the next release (D16); the owner's next-release
+  direction (external-file cleanup alongside a slow full-reset attempt, own data/cache still last)
+  is recorded in `ROADMAP.md` and is not implemented.
 
 ## Threat model and priority
 
@@ -224,14 +227,23 @@ Rules (details and contracts in `ARCHITECTURE.md`):
   `application-debuggable`; `.sha256` files 84/90 bytes); generated assets inspected and restored.
   F22 commit `4144bb1` passed Android CI `52925093964` and wrapper `52925093981`; docs commit
   `e453484` passed Android CI `52925168430` and wrapper `52925168451`. Review-7 returned **GO** on
-  `4144bb1`; tag `v4.1.0` and pre-release publication evidence (prep/tag CI runs, release id/URL,
-  asset verification) are recorded in `RELEASE.md`, `ROADMAP.md`, and `VERIFICATION.md`. `v4.0.1`
-  remains the historical published pre-release (507 JVM tests / 54 suites at publication) and was
-  not modified; `v4.0.0` remains OUTDATED.
+  `4144bb1`. Release preparation commit `5713df8096793eced7ca62135de6701dba2b4ca2`
+  (`release: prepare v4.1.0`) passed Android CI `52927902588` and wrapper `52927902499`;
+  annotated tag `v4.1.0` (object `e15f86952eaae837586d370fc69f079684b54d6a` → commit `5713df8`)
+  passed wrapper `52929013210` (Android CI is branch-scoped to `mod`). GitHub pre-release
+  [`WastedFork v4.1.0`](https://github.com/lateo-im/WastedFork/releases/tag/v4.1.0) (id
+  `505090452`, `prerelease=true`, `draft=false`) published with four assets downloaded to a temp
+  directory and verified (`Wasted-v4.1.0.apk` 21,443,720 bytes SHA-256 `070eda2c...f928a980`;
+  `Wasted-v4.1.0.apk.sha256` 84 bytes; `Wasted-v4.1.0-debug.apk` 25,717,467 bytes SHA-256
+  `9051a925...dbccb85`; `Wasted-v4.1.0-debug.apk.sha256` 90 bytes); downloaded APKs re-verified
+  with `apksigner`/`aapt2`. `v4.0.1` remains the historical published pre-release (release id
+  `502859755`, 507 JVM tests / 54 suites at publication) and was not modified; `v4.0.0` remains
+  OUTDATED. Full evidence in `RELEASE.md`, `ROADMAP.md`, and `VERIFICATION.md`.
 - Current environment prerequisites, test matrices, and on-device gates: `VERIFICATION.md`.
-- Current release state: `v4.1.0` pre-release prepared 2026-12-31 (`versionCode 47`); `v4.0.1`
-  historical pre-release unchanged; `v4.0.0` historical/OUTDATED; stable promotion gated by owner
-  approval and tester coverage/sign-off (D9/D14/OPEN-2); parallel scheduler not implemented.
+- Current release state: `v4.1.0` pre-release published 2026-12-31 (`versionCode 47`, tag `v4.1.0`
+  at `5713df8`, release id `505090452`); `v4.0.1` historical pre-release unchanged; `v4.0.0`
+  historical/OUTDATED; stable promotion gated by owner approval and tester coverage/sign-off
+  (D9/D14/OPEN-2); parallel scheduler not implemented.
 
 ## Documentation map
 
@@ -247,7 +259,7 @@ Rules (details and contracts in `ARCHITECTURE.md`):
 | `docs/orchestrator/TESTER_GUIDE.md` | Staged tester program: safe debug-build checks and sacrificial destructive matrix. |
 | `docs/orchestrator/TESTER_REPORT_TEMPLATE.md` | Required fields and redaction checklist for tester reports. |
 | `docs/orchestrator/VERIFICATION.md` | Commands, environment, test matrix, definition of done. |
-| `docs/orchestrator/RELEASE.md` | Release 4.1.0 runbook (pre-release prepared/published) plus signing, artifact naming, publication checklist, tester builds, and historical v4.0.1/v4.0.0 artifacts. |
+| `docs/orchestrator/RELEASE.md` | Release 4.1.0 runbook (pre-release published) plus signing, artifact naming, publication checklist, tester builds, and historical v4.0.1/v4.0.0 artifacts. |
 | `README.md` | User-facing upstream Wasted guide plus fork-status banner. |
 
 Legacy files (`plan.md`, `HANDOFF.md`, `docs/README.md`, `docs/architecture.md`, `docs/backend/*`,

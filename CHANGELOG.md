@@ -9,14 +9,20 @@ unchanged (release 3.0.0, schema version 1): no database update bundle, migratio
 redeploy is required. `web/package.json` and `web/env-config.mjs` only advance dashboard version
 metadata to 4.1.0.
 
-**Release state:** **prepared for publication as a pre-release on 2026-12-31** (tag `v4.1.0` on the
-verified release commit; signed release + debug APKs and `.sha256` files). `v4.0.1` remains the
-historical published pre-release (unchanged) and `v4.0.0` remains historical/OUTDATED. Independent
-review-7 returned **GO** on `4144bb1` for the E1+E2+F21+F22 perimeter (no Critical/High/Medium
-finding; Low-1/Low-2 fixed in this preparation; Info-1/Info-2/Info-3 documented non-blocking); F21
-closes the review-6 findings. Stable promotion remains gated by project-owner approval and tester
-coverage/sign-off (D9/D14/OPEN-2). Release publication evidence (tag commit, CI runs, release id/URL,
-APK sizes/hashes) is recorded in `ROADMAP.md` and `docs/orchestrator/RELEASE.md`.
+**Release state:** **pre-release published on 2026-12-31** — annotated tag `v4.1.0` (object
+`e15f86952eaae837586d370fc69f079684b54d6a`) at release preparation commit
+`5713df8096793eced7ca62135de6701dba2b4ca2` (`release: prepare v4.1.0`); GitHub pre-release id
+`505090452`: <https://github.com/lateo-im/WastedFork/releases/tag/v4.1.0> (`prerelease=true`,
+`draft=false`) with signed release `Wasted-v4.1.0.apk`, debug tester `Wasted-v4.1.0-debug.apk`, and
+both `.sha256` files attached (all four assets downloaded to a temp directory outside the repo,
+re-hash verified, and APK signature/version checks passed). Release prep CI Android CI `52927902588`
+and wrapper `52927902499` passed; tag wrapper `52929013210` passed (Android CI is branch-scoped to
+`mod`). `v4.0.1` remains the historical published pre-release (release id `502859755`, unchanged)
+and `v4.0.0` remains historical/OUTDATED. Independent review-7 returned **GO** on `4144bb1` for the
+E1+E2+F21+F22 perimeter (no Critical/High/Medium finding; Low-1/Low-2 fixed in `5713df8`; Info-1/
+Info-2/Info-3 documented non-blocking); F21 closes the review-6 findings. Stable promotion remains
+gated by project-owner approval and tester coverage/sign-off (D9/D14/OPEN-2). Full evidence is in
+`ROADMAP.md`, `docs/orchestrator/RELEASE.md`, and `docs/orchestrator/VERIFICATION.md` §3.18.
 
 ### Environment capability verification and setup guide (E1 + E2, D16)
 
@@ -130,10 +136,12 @@ APK sizes/hashes) is recorded in `ROADMAP.md` and `docs/orchestrator/RELEASE.md`
   same signing key; otherwise uninstall first (removes local app data/ownership/enrollment as
   applicable). The unsigned APK is build verification only and must never be distributed. The debug
   APK is signed with the Android debug certificate and cannot update a release install.
-- **Release state / historical releases:** `v4.1.0` is published as a **pre-release**; stable
-  promotion still requires owner approval and tester sign-off. `v4.0.1` remains an unchanged
-  historical published pre-release (superseded by v4.1.0); `v4.0.0` is historical/OUTDATED (its
-  pre-release binaries predate F1–F16; do not use them for testing or installation).
+- **Release state / historical releases:** `v4.1.0` is published as a **pre-release** (tag `v4.1.0`
+  at `5713df8`, release id `505090452`,
+  <https://github.com/lateo-im/WastedFork/releases/tag/v4.1.0>); stable promotion still requires
+  owner approval and tester sign-off. `v4.0.1` remains an unchanged historical published pre-release
+  (release id `502859755`, superseded by v4.1.0); `v4.0.0` is historical/OUTDATED (its pre-release
+  binaries predate F1–F16; do not use them for testing or installation).
 - **Debug Mode defaults:** release builds start OFF (armed); debug builds start ON (blocked);
   explicit saved values win; corrupt/unreadable state fails closed ON; enabling Remote Management
   locally still forces Debug Mode ON.

@@ -648,7 +648,8 @@ Owner request 2026-12-30 (D16): before a parallel wipe scheduler is considered, 
 read-only environment capability verification and an in-app setup guide. E1 implements the core and
 probe; E2 implements the guide UI and pure presenter (2026-12-31); review-6 fixes F21 and Italian
 localization F22 (2026-12-31) complete the perimeter, verified by review-7 **GO** on `4144bb1` and
-included in WastedFork v4.1.0 (`versionCode 47`, `versionName 4.1.0`). This feature is advisory
+included in the published WastedFork v4.1.0 pre-release (`versionCode 47`, `versionName 4.1.0`,
+tag `v4.1.0` at `5713df8`, GitHub release id `505090452`, four assets verified). This feature is advisory
 UI/guide/status only and is strictly separate from wipe orchestration and backend readiness: the
 orchestrator, executor, triggers, and backends never read `EnvironmentAssessment` and backend
 self-checks (`readiness()`/`attempt()`) remain authoritative.
@@ -811,9 +812,10 @@ self-checks (`readiness()`/`attempt()`) remain authoritative.
   after F21: 584 tests / 60 suites; after F22 Italian localization: 589 tests / 61 suites.
   Review-6 (`evidence/review-6.md`, local gitignored) returned NO-GO on `7872d61`; F21 addressed
   its findings and independent review-7 returned **GO** on `4144bb1` (F21 + F22), verifying/closing
-  all review-6 findings without regression (Low-1/Low-2 fixed in the v4.1.0 preparation;
-  Info-1/Info-2/Info-3 documented non-blocking). E1+E2+F21+F22 are included in WastedFork v4.1.0
-  (`versionCode 47`); `v4.0.1` remains historical and unchanged. Parallel wipe scheduling is
+  all review-6 findings without regression (Low-1/Low-2 fixed in release preparation commit
+  `5713df8`; Info-1/Info-2/Info-3 documented non-blocking). E1+E2+F21+F22 are included in the
+  published WastedFork v4.1.0 pre-release (`versionCode 47`, tag `v4.1.0` at `5713df8`, release id
+  `505090452`); `v4.0.1` remains historical and unchanged. Parallel wipe scheduling is
   deferred to the next release and not implemented in v4.1.0 (D16); the owner's direction (ordered
   full-reset attempts with possible external-file cleanup overlap alongside a slow full-reset
   attempt, own data/cache last) is recorded in `ROADMAP.md`.
@@ -844,6 +846,7 @@ self-checks (`readiness()`/`attempt()`) remain authoritative.
   61 suites; web 94/94; `assembleDebug`/unsigned `assembleRelease` pass. Independent review-7
   returned **GO** on `4144bb1` (F21 + F22) with no Critical/High/Medium finding; Low-1
   (`REVIEWS.md` alignment) and Low-2 (5 IT safety strings now use "richieste di autorizzazione"/
-  "richieste" for "prompt") were fixed in the v4.1.0 preparation; Info-1/Info-2/Info-3 documented
-  non-blocking. F22 is included in WastedFork v4.1.0 (`versionCode 47`, `versionName 4.1.0`);
+  "richieste" for "prompt") were fixed in release preparation commit `5713df8`; Info-1/Info-2/
+  Info-3 documented non-blocking. F22 is included in the published WastedFork v4.1.0 pre-release
+  (`versionCode 47`, `versionName 4.1.0`, tag `v4.1.0` at `5713df8`, release id `505090452`);
   `v4.0.1` remains historical and unchanged.

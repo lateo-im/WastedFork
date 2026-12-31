@@ -231,8 +231,10 @@ instructions; resolve them explicitly with the project owner.
   keyed `AppText`/`AppTextDefaults`). Independent review-7 on `4144bb1` (F21 + F22) returned **GO**
   to prepare the next feature release (E1+E2+F21+F22; 589 JVM tests / 61 suites, 94 web tests) with
   no Critical/High/Medium finding; Low-1 (REVIEWS alignment) and Low-2 (IT safety prompt wording)
-  fixed in the v4.1.0 preparation; Info-1/Info-2/Info-3 documented non-blocking. E1+E2+F21+F22 are
-  included in WastedFork v4.1.0 (`versionCode 47`, `versionName 4.1.0`).
+  fixed in release preparation commit `5713df8`; Info-1/Info-2/Info-3 documented non-blocking.
+  E1+E2+F21+F22 are included in WastedFork v4.1.0 (`versionCode 47`, `versionName 4.1.0`),
+  published as a pre-release on 2026-12-31 (tag `v4.1.0` at `5713df8`, release id `505090452`,
+  <https://github.com/lateo-im/WastedFork/releases/tag/v4.1.0>, four assets verified).
 - Owner request (2026-12-30): before any parallel wipe scheduling, provide a read-only environment
   capability verification and an in-app setup guide showing which backends are usable now and which
   can be installed/activated without pre-formatting (Android/API version, Device Owner/Profile
@@ -274,11 +276,12 @@ destructive validation remains restricted to approved tester hardware per D9/D14
 post-review fix batches F1–F16, review-2 F17–F19/F18-corr, review-3 F20-fix, and review-4
 F20-fix2 are complete (2026-12-29); F18-corr implements D15; the F20 independent verification gate
 is closed by review-5 GO (2026-12-29). E1+E2+F21+F22 reviewed **GO** by review-7 (2026-12-31) and
-included in WastedFork **v4.1.0** (`versionCode 47`, `versionName 4.1.0`), prepared for publication
-as a new pre-release; `v4.0.1` remains historical/unchanged; `v4.0.0` remains
-historical/OUTDATED; stable promotion remains a project-owner decision after tester
-coverage/sign-off (D9/D14/OPEN-2) and does not change D10–D16. The parallel wipe scheduler is
-deferred to the next release and is not implemented in v4.1.0.
+included in WastedFork **v4.1.0** (`versionCode 47`, `versionName 4.1.0`, published as a new
+pre-release on 2026-12-31: tag `v4.1.0` at `5713df8`, release id `505090452`, four assets verified);
+`v4.0.1` remains historical/unchanged; `v4.0.0` remains historical/OUTDATED; stable promotion
+remains a project-owner decision after tester coverage/sign-off (D9/D14/OPEN-2) and does not change
+D10–D16. The parallel wipe scheduler is deferred to the next release and is not implemented in
+v4.1.0.
 
 ## Resolved questions log
 
@@ -324,10 +327,10 @@ deferred to the next release and is not implemented in v4.1.0.
   (E1, 2026-12-30), the in-app setup guide UI (E2, 2026-12-31) and the review-6 fixes (F21,
   2026-12-31) receive an independent re-verification. Review-6 returned NO-GO on `7872d61` with
   R6-H1/M1/M2/L1/L2 + Info-1..4; F21 addresses them. Review-7 returned **GO** on `4144bb1`
-  (F21+F22) with Low-1/Low-2 fixed in the v4.1.0 preparation; E1+E2+F21+F22 are included in
-  WastedFork v4.1.0 (`versionCode 47`). The verification is advisory UI/guide/status only, never an
-  aggregate wipe veto; no new permission/dependency; D10–D15 unchanged; `v4.0.1` remains
-  historical/unchanged.
+  (F21+F22) with Low-1/Low-2 fixed in release preparation commit `5713df8`; E1+E2+F21+F22 are
+  included in WastedFork v4.1.0 (`versionCode 47`, pre-release published 2026-12-31, release id
+  `505090452`). The verification is advisory UI/guide/status only, never an aggregate wipe veto;
+  no new permission/dependency; D10–D15 unchanged; `v4.0.1` remains historical/unchanged.
 - **Next-release parallel direction (owner, 2026-12-31):** for the release after the current
   E1/E2/F21 work, evaluate a narrower parallel design: keep full-reset attempts ordered and allow
   external public-file cleanup to run alongside a slow full-reset attempt (especially when no
@@ -338,17 +341,22 @@ deferred to the next release and is not implemented in v4.1.0.
   (1024 keys, placeholder parity) and keyed `AppText`/`AppTextDefaults` UI text for Android-free
   components; Android resolves localized resources, JVM fallbacks stay English; canonical protocol
   statuses/reasons and wire formats are unchanged; no new permission/dependency. Independent
-  review-7 returned **GO** on `4144bb1`; Low-2 fixed in the v4.1.0 preparation (5 IT safety strings
-  "conferme" -> "richieste di autorizzazione"/"richieste" for "prompt"); F22 is included in
-  WastedFork v4.1.0 (`versionCode 47`). `v4.0.1` remains historical/unchanged.
-- **Review-7 GO and v4.1.0 preparation (2026-12-31):** independent review-7 (`evidence/review-7.md`,
-  local gitignored) on `4144bb1` (F21 + F22; docs `e453484`) returned **GO** to prepare the next
-  feature release (E1+E2+F21+F22); no Critical/High/Medium finding; review-6 findings
-  verified/closed; Low-1 (`REVIEWS.md` alignment) and Low-2 (IT safety prompt wording) fixed in the
-  v4.1.0 preparation; Info-1/Info-2/Info-3 documented non-blocking. WastedFork **v4.1.0**
-  (`versionCode 47`, `versionName 4.1.0`) is prepared as a new pre-release with SQL/schema unchanged
-  (3.0.0/schema 1) and no parallel wipe scheduler (deferred to the next release); D10–D16
-  unchanged; `v4.0.1` historical/unchanged, `v4.0.0` OUTDATED.
+  review-7 returned **GO** on `4144bb1`; Low-2 fixed in release preparation commit `5713df8` (5 IT
+  safety strings "conferme" -> "richieste di autorizzazione"/"richieste" for "prompt"); F22 is
+  included in WastedFork v4.1.0 (`versionCode 47`, pre-release published 2026-12-31, release id
+  `505090452`). `v4.0.1` remains historical/unchanged.
+- **Review-7 GO and v4.1.0 preparation/publication (2026-12-31):** independent review-7
+  (`evidence/review-7.md`, local gitignored) on `4144bb1` (F21 + F22; docs `e453484`) returned
+  **GO** to prepare the next feature release (E1+E2+F21+F22); no Critical/High/Medium finding;
+  review-6 findings verified/closed; Low-1 (`REVIEWS.md` alignment) and Low-2 (IT safety prompt
+  wording) fixed in release preparation commit `5713df8`; Info-1/Info-2/Info-3 documented
+  non-blocking. WastedFork **v4.1.0** (`versionCode 47`, `versionName 4.1.0`, tag `v4.1.0` object
+  `e15f8695...` → `5713df8`, GitHub release id `505090452`,
+  <https://github.com/lateo-im/WastedFork/releases/tag/v4.1.0>) is published as a new pre-release
+  with SQL/schema unchanged (3.0.0/schema 1), four downloaded/re-hash verified assets, and no
+  parallel wipe scheduler (deferred to the next release); prep Android CI `52927902588`/wrapper
+  `52927902499` and tag wrapper `52929013210` passed; D10–D16 unchanged; `v4.0.1`
+  historical/unchanged, `v4.0.0` OUTDATED.
 - **Review-3 / F20-fix, review-4 / F20-fix2 and review-5 / F20 closure (2026-12-29):** the third
   independent verification review returned NO-GO on `412b0dc` with residual findings R-1–R-5 (see
   `REVIEWS.md`); F20-fix fixed all five without changing D10–D15 or the release policy. The fourth

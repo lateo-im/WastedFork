@@ -6,8 +6,8 @@ Owner decisions are canonical in [`DECISIONS.md`](DECISIONS.md) (D10–D15, 2026
 2026-12-30).
 
 **Pre-stable gate (2026-12-29, updated after v4.0.1 publication; post-v4.0.1 E1/E2/F21/F22 review
-and v4.1.0 preparation added 2026-12-31):** **F20 closed with GO; v4.0.1 pre-release published;
-v4.1.0 prepared as the next pre-release.** The fifth independent
+and v4.1.0 publication added 2026-12-31):** **F20 closed with GO; v4.0.1 pre-release published;
+v4.1.0 pre-release published (tag `v4.1.0` at `5713df8`, release id `505090452`).** The fifth independent
 verification review (review-5, `evidence/review-5.md`, local and gitignored) of `72c4c87` returned
 **GO**: N-1, N-2 and N-3 are verified/closed, R-1–R-5 remain closed, NEW-01–NEW-08 and D15 remain
 closed, and no Critical/High/Medium/Low finding remains (only three non-blocking Info notes,
@@ -32,8 +32,11 @@ REVIEWS alignment for F22; `Low-2` IT wording of "prompt" as "conferme" in 5 saf
 Info-1/Info-2/Info-3 non-blocking notes. Both Low notes are fixed in the **v4.1.0** preparation
 (this register aligned; safety copy corrected without placeholder/logic changes); Info-1/Info-2/
 Info-3 remain documented non-blocking follow-up notes. `v4.1.0` (`versionCode 47`,
-`versionName 4.1.0`) is the next pre-release prepared from this perimeter (see `ROADMAP.md`/
-`RELEASE.md`); `v4.0.1` remains historical and unchanged.
+`versionName 4.1.0`, tag `v4.1.0` at commit `5713df8096793eced7ca62135de6701dba2b4ca2`) is
+**published as a pre-release** from this perimeter (GitHub release id `505090452`,
+<https://github.com/lateo-im/WastedFork/releases/tag/v4.1.0>; signed release + debug APKs and
+`.sha256` verified after download; see `ROADMAP.md`/`RELEASE.md`/`VERIFICATION.md`); `v4.0.1`
+remains historical and unchanged.
 
 ## Scope and method
 
@@ -70,7 +73,7 @@ Info-3 remain documented non-blocking follow-up notes. `v4.1.0` (`versionCode 47
 | Review-5 findings | 0 Critical/High/Medium/Low; 3 non-blocking Info notes (Info-1–Info-3) received in the v4.0.1 preparation |
 | Review-6 findings (E1+E2) | 1 High (`R6-H1`), 2 Medium (`R6-M1`, `R6-M2`), 2 Low (`R6-L1`, `R6-L2`), 4 Info notes; **NO-GO** on `7872d61`; all fixed in F21, verified/closed by review-7 GO |
 | Review-7 findings (E1+E2+F21+F22) | **GO** on `4144bb1`; no Critical/High/Medium finding; 2 non-blocking Low notes (`Low-1` REVIEWS alignment, `Low-2` IT safety wording) fixed in the v4.1.0 preparation; Info-1/Info-2/Info-3 non-blocking/documented |
-| Pre-stable gate | Automated batches complete through F20-fix2; F20 closed by review-5 GO; v4.0.1 pre-release published (tag `v4.0.1`, signed release + debug APKs/checksums); project-owner approval and tester coverage/sign-off pending (D9/D14/OPEN-2). Post-v4.0.1 E1+E2+F21+F22 reviewed **GO** by review-7 (589 JVM tests / 61 suites, 1024 localization keys); v4.1.0 (versionCode 47) prepared as the next pre-release; parallel wipe scheduler deferred to a later release |
+| Pre-stable gate | Automated batches complete through F20-fix2; F20 closed by review-5 GO; v4.0.1 pre-release published (tag `v4.0.1`, signed release + debug APKs/checksums, unchanged); project-owner approval and tester coverage/sign-off pending (D9/D14/OPEN-2). Post-v4.0.1 E1+E2+F21+F22 reviewed **GO** by review-7 (589 JVM tests / 61 suites, 1024 localization keys); v4.1.0 (versionCode 47) pre-release published (tag `v4.1.0` at `5713df8`, release id `505090452`, four assets verified); parallel wipe scheduler deferred to a later release |
 | Rejected as false positive | 0 |
 | Unresolved security-sensitive findings with details withheld | 0 |
 
@@ -222,8 +225,9 @@ D15). The gate is closed; `v4.0.1` is published as a pre-release (see `ROADMAP.m
 localization (1024 keys, local 589 JVM tests / 61 suites, 94 web tests, builds green; see
 `ROADMAP.md`/`VERIFICATION.md`). Independent review-7 returned **GO** on `4144bb1` verifying/closing
 all review-6 findings (R6-H1/M1/M2/L1/L2 + Info-1/2/4; Info-3 documented) without regression;
-`v4.0.1` remains historical and unchanged, and `v4.1.0` (`versionCode 47`) is the next pre-release
-prepared from this perimeter.
+`v4.0.1` remains historical and unchanged, and `v4.1.0` (`versionCode 47`, `versionName 4.1.0`) is
+published as a pre-release from this perimeter (tag `v4.1.0` at `5713df8`, release id `505090452`,
+assets verified).
 
 ## Seventh independent review (review-7, 2026-12-31 — E1 + E2 + F21 + F22)
 
@@ -274,9 +278,14 @@ prepared from this perimeter.
   validation run [`52925168451`](https://github.com/lateo-im/WastedFork/actions/runs/52925168451).
 - **Release state:** `v4.0.1` (tag `v4.0.1` at `57f8e11`) remains the historical published
   pre-release and is unchanged; a new **v4.1.0** pre-release (`versionCode 47`, `versionName
-  4.1.0`) is prepared from E1+E2+F21+F22 per `ROADMAP.md`/`RELEASE.md`. Stable promotion remains
-  gated by project-owner approval and tester coverage/sign-off (D9/D14/OPEN-2); no parallel wipe
-  scheduler is included.
+  4.1.0`, tag `v4.1.0` object `e15f8695...` → commit `5713df8`, GitHub release id `505090452`,
+  <https://github.com/lateo-im/WastedFork/releases/tag/v4.1.0>) is **published** from
+  E1+E2+F21+F22: release prep commit `5713df8` passed Android CI `52927902588` / wrapper
+  `52927902499`; tag wrapper validation `52929013210` passed (Android CI branch-scoped); four
+  assets uploaded and downloaded/re-hash verified (`Wasted-v4.1.0.apk` 21,443,720 bytes SHA-256
+  `070eda2c...`; `Wasted-v4.1.0-debug.apk` 25,717,467 bytes SHA-256 `9051a925...`; both `.sha256`).
+  Stable promotion remains gated by project-owner approval and tester coverage/sign-off
+  (D9/D14/OPEN-2); no parallel wipe scheduler is included.
 
 ## Findings
 
@@ -859,5 +868,8 @@ release asset changed.
   unsigned `assembleRelease`, web 94/94; generated assets inspected and restored. F22 commit
   `4144bb1`: Android CI run `52925093964` / wrapper `52925093981` succeeded; docs commit `e453484`:
   Android CI `52925168430` / wrapper `52925168451` succeeded. Non-destructive only; no version
-  bump/tag/release at F22; `v4.0.1` unchanged. v4.1.0 preparation evidence is recorded in
-  `ROADMAP.md`/`RELEASE.md`/`VERIFICATION.md`.
+  bump/tag/release at F22; `v4.0.1` unchanged. v4.1.0 release preparation commit `5713df8`
+  (`release: prepare v4.1.0`) passed Android CI `52927902588` / wrapper `52927902499`; tag
+  `v4.1.0` (object `e15f8695...` → `5713df8`) wrapper `52929013210` passed; GitHub pre-release id
+  `505090452` published with four downloaded/re-hash verified assets (details in
+  `ROADMAP.md`/`RELEASE.md`/`VERIFICATION.md`).

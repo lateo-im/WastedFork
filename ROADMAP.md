@@ -79,7 +79,10 @@ Independent review-7 (`evidence/review-7.md`, local gitignored) on `4144bb1` (F2
 Critical/High/Medium finding, review-6 findings verified/closed, 2 non-blocking Low notes
 (Low-1 `REVIEWS.md` alignment, Low-2 IT safety prompt wording) fixed in the v4.1.0 preparation, and
 Info-1/Info-2/Info-3 documented non-blocking follow-ups. **WastedFork v4.1.0** (`versionCode 47`,
-`versionName 4.1.0`, tag `v4.1.0`) is prepared as a new pre-release from that perimeter (see
+`versionName 4.1.0`, tag `v4.1.0` at commit `5713df8096793eced7ca62135de6701dba2b4ca2`, GitHub
+pre-release id `505090452`:
+<https://github.com/lateo-im/WastedFork/releases/tag/v4.1.0>) is **published as a new pre-release**
+from that perimeter (signed release + debug APKs and checksums attached and re-hash verified; see
 Release 4.1.0 section); `v4.0.1` remains historical/unchanged (507 JVM tests / 54 suites at
 publication) and `v4.0.0` remains historical/OUTDATED/SUPERSEDED. D10–D16 unchanged; the parallel
 wipe scheduler is deferred to the next release and not implemented in v4.1.0.
@@ -1185,7 +1188,8 @@ version verification, tag, pre-release and asset re-hash checks passed as record
 implemented (F22). Independent review-7 on `4144bb1` (F21 + F22) returned **GO** to prepare the
 next feature release with no Critical/High/Medium finding (Low-1/Low-2 fixed in the v4.1.0
 preparation; Info-1/Info-2/Info-3 documented non-blocking). E1 + E2 + F21 + F22 are included in
-**WastedFork v4.1.0** (`versionCode 47`, `versionName 4.1.0`; see Release 4.1.0 section below);
+**WastedFork v4.1.0** (`versionCode 47`, `versionName 4.1.0`; published as a pre-release
+2026-12-31, tag `v4.1.0` at `5713df8`, release id `505090452`; see Release 4.1.0 section below);
 `v4.0.1` remains the historical, unchanged published pre-release. Local gates: 589 JVM tests / 61
 suites, web 94/94, `assembleDebug`, unsigned/signed release builds. D10–D16 unchanged. The parallel
 wipe/cancellation scheduler remains deferred to the next release (not implemented in v4.1.0).
@@ -1401,11 +1405,14 @@ the v4.1.0 preparation); included in WastedFork v4.1.0 (`versionCode 47`, `versi
 
 ## Release 4.1.0 preparation and publication (2026-12-31)
 
-**Status:** **Pre-release prepared (2026-12-31)** — `versionCode 47`, `versionName 4.1.0`, tag
-`v4.1.0` planned on the verified release commit; signed release + debug APKs and checksums to be
-published as a GitHub pre-release. `v4.0.1` remains historical/unchanged; `v4.0.0` remains
-OUTDATED/SUPERSEDED. Review-7 GO on `4144bb1` closed the E1+E2+F21+F22 review perimeter; stable
-promotion remains gated by project-owner approval and tester coverage/sign-off (D9/D14/OPEN-2).
+**Status:** **Pre-release published (2026-12-31)** — `versionCode 47`, `versionName 4.1.0`,
+annotated tag `v4.1.0` (object `e15f86952eaae837586d370fc69f079684b54d6a`) → commit
+`5713df8096793eced7ca62135de6701dba2b4ca2`; GitHub pre-release id `505090452`
+(<https://github.com/lateo-im/WastedFork/releases/tag/v4.1.0>, `prerelease=true`, `draft=false`)
+with signed release + debug APKs and `.sha256` checksums attached and re-hash verified;
+`v4.0.1` remains historical/unchanged; `v4.0.0` remains OUTDATED/SUPERSEDED. Review-7 GO on
+`4144bb1` closed the E1+E2+F21+F22 review perimeter; stable promotion remains gated by
+project-owner approval and tester coverage/sign-off (D9/D14/OPEN-2).
 
 - [x] Review-7 (`evidence/review-7.md`, local gitignored) **GO** on `4144bb1` (E1+E2+F21+F22; 589
       JVM tests / 61 suites, 1024 localization keys, 94 web tests); F21 closes review-6 findings;
@@ -1435,11 +1442,38 @@ promotion remains gated by project-owner approval and tester coverage/sign-off (
       v2, RSA 4096); `aapt2` package `me.lucky.wasted`, versionCode 47, versionName 4.1.0; debug APK
       verified with debug certificate (`0e52cc24...`) and `application-debuggable`; `.sha256` files
       created alongside APKs (84/90 bytes).
-- [ ] Release preparation commit, CI Android + wrapper runs, annotated tag `v4.1.0` on the verified
-      commit, tag CI, GitHub pre-release publication with four assets, downloaded-asset SHA-256
-      verification: evidence recorded after publication (see `RELEASE.md`/`VERIFICATION.md`).
+- [x] Release preparation commit `5713df8096793eced7ca62135de6701dba2b4ca2`
+      (`release: prepare v4.1.0`) pushed to `origin/mod`; Android CI run
+      [`52927902588`](https://github.com/lateo-im/WastedFork/actions/runs/52927902588) **PASS**
+      (web 94/94, JVM 589/61, `assembleDebug`, unsigned `assembleRelease`) and wrapper validation
+      run [`52927902499`](https://github.com/lateo-im/WastedFork/actions/runs/52927902499)
+      **PASS**; annotated tag `v4.1.0` object `e15f8695...` pushed on the verified commit; tag
+      wrapper validation run [`52929013210`](https://github.com/lateo-im/WastedFork/actions/runs/52929013210)
+      **PASS** (Android CI is branch-scoped to `mod`); GitHub pre-release id `505090452`
+      (`prerelease=true`, `draft=false`) published with four assets:
+      `Wasted-v4.1.0.apk` (21,443,720 bytes; SHA-256
+      `070eda2ca9b4e2788b51a6ec06f70aad2dce037ee112b07c0585c876f928a980`),
+      `Wasted-v4.1.0.apk.sha256` (84 bytes; asset SHA-256
+      `be8e1f302ac315a81a47c096c4528f904ad48c318ed07c241381a66188acd4ec`),
+      `Wasted-v4.1.0-debug.apk` (25,717,467 bytes; SHA-256
+      `9051a92500815848eeb91c7cae61f61e6545611c8046fbed666984ddadbccb85`),
+      `Wasted-v4.1.0-debug.apk.sha256` (90 bytes; asset SHA-256
+      `9b021e79c287ce7fb27dc8e44fd5b6adc0c05a70a04395b1c87a44fe2ba920fb`). All four assets
+      downloaded to a temp directory outside the repo matched their SHA-256 values/digests and
+      APK signature/version checks; `v4.0.1` tag/release/assets confirmed unchanged (release id
+      `502859755`, tag object `1b92e121...` → `57f8e11`); `v4.0.0` remains OUTDATED.
 - [ ] Tester coverage/sign-off and project-owner stable-promotion approval (D9/D14/OPEN-2); `v4.1.0`
       remains a pre-release until then.
+
+**Evidence (2026-12-31):** review-7 GO (`evidence/review-7.md`, local gitignored) on `4144bb1`;
+release preparation commit `5713df8` amended docs/version/Low-1/Low-2; local gates 589 JVM tests /
+61 suites, 94 web tests, `assembleDebug`, `assembleRelease`, `assembleSignedRelease` verified
+(`apksigner` release cert `ed9953ed...`, `aapt2` package/version; debug cert `0e52cc24...`,
+`application-debuggable`; `.sha256` files); CI runs Android `52927902588`, wrapper `52927902499`
+(prep) and wrapper `52929013210` (tag); GitHub pre-release
+<https://github.com/lateo-im/WastedFork/releases/tag/v4.1.0> (id `505090452`) with four assets
+verified after download; `v4.0.1` release id `502859755` and assets unchanged; `v4.0.0` OUTDATED;
+no stable promotion. Full details: `RELEASE.md`, `VERIFICATION.md` §3.18.
 
 **Sequencing:** independent review-7 of E1 + E2 + F21 + F22 (Italian localization) returned **GO** on
 `4144bb1`, closing the review gate for v4.1.0. The parallel wipe/cancellation scheduler remains a

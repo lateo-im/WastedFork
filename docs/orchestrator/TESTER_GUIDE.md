@@ -7,19 +7,22 @@ on sacrificial hardware**. It complements the non-destructive JVM/CI gates in
 
 Use [`TESTER_REPORT_TEMPLATE.md`](TESTER_REPORT_TEMPLATE.md) for every report.
 
-> **v4.1.0 pre-release (2026-12-31):** use the `v4.1.0` GitHub pre-release
-> (`Wasted-v4.1.0.apk` signed release for sacrificial Track B, `Wasted-v4.1.0-debug.apk` debug
-> tester build for Track A, and both `.sha256` files). `v4.1.0` (`versionCode 47`, `versionName
-> 4.1.0`) adds the E1 environment capability verification core, the E2 in-app Setup guide UI,
-> review-6 fixes F21, and complete Italian localization F22. Independent review-7 returned **GO**
-> on `4144bb1` (E1+E2+F21+F22) with no Critical/High/Medium finding; Low-1/Low-2 fixed; Info-1..3
-> documented non-blocking; F21 closes the review-6 findings. The E1/E2 Environment capability
-> check / setup guide and Italian localization checks below apply to the published
-> `Wasted-v4.1.0-debug.apk` (the historical `Wasted-v4.0.1-debug.apk` predates E1/E2/F21/F22 and
-> must not be used for those checks). The **v4.0.1 pre-release is historical and unchanged**
-> (unchanged tag/assets, superseded by v4.1.0); the **v4.0.0 pre-release is historical/OUTDATED —
-> do not use its APKs for testing** (those binaries predate F1–F16). Stable promotion remains
-> gated by owner approval and tester coverage/sign-off (D9/D14/OPEN-2).
+> **v4.1.0 pre-release is published (2026-12-31):** use the [`v4.1.0` GitHub pre-release](https://github.com/lateo-im/WastedFork/releases/tag/v4.1.0)
+> (release id `505090452`, tag `v4.1.0` at commit `5713df8`):
+> `Wasted-v4.1.0.apk` signed release for sacrificial Track B (21,443,720 bytes; SHA-256
+> `070eda2ca9b4e2788b51a6ec06f70aad2dce037ee112b07c0585c876f928a980`),
+> `Wasted-v4.1.0-debug.apk` debug tester build for Track A (25,717,467 bytes; SHA-256
+> `9051a92500815848eeb91c7cae61f61e6545611c8046fbed666984ddadbccb85`), and both `.sha256` files.
+> `v4.1.0` (`versionCode 47`, `versionName 4.1.0`) adds the E1 environment capability verification
+> core, the E2 in-app Setup guide UI, review-6 fixes F21, and complete Italian localization F22.
+> Independent review-7 returned **GO** on `4144bb1` (E1+E2+F21+F22) with no Critical/High/Medium
+> finding; Low-1/Low-2 fixed; Info-1..3 documented non-blocking; F21 closes the review-6 findings.
+> The E1/E2 Environment capability check / setup guide and Italian localization checks below apply
+> to the published `Wasted-v4.1.0-debug.apk` (the historical `Wasted-v4.0.1-debug.apk` predates
+> E1/E2/F21/F22 and must not be used for those checks). The **v4.0.1 pre-release is historical and
+> unchanged** (unchanged tag/assets, superseded by v4.1.0); the **v4.0.0 pre-release is
+> historical/OUTDATED — do not use its APKs for testing** (those binaries predate F1–F16). Stable
+> promotion remains gated by owner approval and tester coverage/sign-off (D9/D14/OPEN-2).
 
 ## Safety rules (mandatory)
 
@@ -252,15 +255,14 @@ instead of a public issue with exploit steps.
 review-7 (`evidence/review-7.md`, local gitignored) returned **GO** on `4144bb1` for the
 E1+E2+F21+F22 perimeter: no Critical/High/Medium finding; F21 closes the review-6 findings
 (R6-H1/M1/M2/L1/L2 + Info-1/2/4; Info-3 documented); 2 non-blocking Low notes (Low-1 REVIEWS
-alignment, Low-2 IT safety prompt wording) fixed in the v4.1.0 preparation; Info-1/Info-2/Info-3
-documented non-blocking. **`v4.1.0` is the current pre-release** (`versionCode 47`, `versionName
-4.1.0`; signed release + debug APKs and `.sha256` checksums attached): see
-<https://github.com/lateo-im/WastedFork/releases/tag/v4.1.0> (or the release section in
-`RELEASE.md` if the release page is not yet published at the time of reading). The historical
-`v4.0.1` pre-release is **unchanged/superseded** (507 JVM tests / 54 suites at publication); the
-historical `v4.0.0` pre-release is **OUTDATED — do not use its APKs for testing**. Use `v4.1.0` for
-the staged tester program; the E1/E2/F22 checks above apply to `Wasted-v4.1.0-debug.apk` (not
-`Wasted-v4.0.1-debug.apk`).
+alignment, Low-2 IT safety prompt wording) fixed in release preparation commit `5713df8`;
+Info-1/Info-2/Info-3 documented non-blocking. **`v4.1.0` is the current published pre-release**
+(`versionCode 47`, `versionName 4.1.0`, tag `v4.1.0` at `5713df8`, GitHub release id `505090452`;
+signed release + debug APKs and `.sha256` checksums attached and re-hash verified): see
+<https://github.com/lateo-im/WastedFork/releases/tag/v4.1.0>. The historical `v4.0.1` pre-release is
+**unchanged/superseded** (507 JVM tests / 54 suites at publication); the historical `v4.0.0`
+pre-release is **OUTDATED — do not use its APKs for testing**. Use `v4.1.0` for the staged tester
+program; the E1/E2/F22 checks above apply to `Wasted-v4.1.0-debug.apk` (not `Wasted-v4.0.1-debug.apk`).
 
 The call for testers is active; stable promotion is not automatic. The owner decides when tester
 coverage/sign-off is sufficient, or explicitly records risk acceptance. Until then `v4.1.0` remains
