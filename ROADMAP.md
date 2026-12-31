@@ -1299,7 +1299,10 @@ self-check in `readiness()`/`attempt()`.
   `EnvironmentProbeGuardTest` +1; existing 557 tests unchanged and green). `assembleDebug` and
   unsigned `assembleRelease` — PASS; web tests 94/94 — PASS; incidental generated assets
   (`dashboard-template.html`, `setup.sql`, `supabase/releases/*`) inspected and restored.
-  Commit/CI evidence recorded after push.
+  Commit `16247ef`;
+  [Android CI run 52913341303](https://github.com/lateo-im/WastedFork/actions/runs/52913341303) and
+  [wrapper validation run 52913341427](https://github.com/lateo-im/WastedFork/actions/runs/52913341427)
+  succeeded.
 - **E2 limitations/risks:** package visibility and OEM `dumpsys` output differ by device (E1
   conservative `UNKNOWN` applies); non-Shizuku other-owner detection is limited to DPM checks for
   known packages (Dhizuku); no device/UI/ADB/DO-provisioning verification was run (tester gates in
