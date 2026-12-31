@@ -1472,8 +1472,12 @@ release preparation commit `5713df8` amended docs/version/Low-1/Low-2; local gat
 `application-debuggable`; `.sha256` files); CI runs Android `52927902588`, wrapper `52927902499`
 (prep) and wrapper `52929013210` (tag); GitHub pre-release
 <https://github.com/lateo-im/WastedFork/releases/tag/v4.1.0> (id `505090452`) with four assets
-verified after download; `v4.0.1` release id `502859755` and assets unchanged; `v4.0.0` OUTDATED;
-no stable promotion. Full details: `RELEASE.md`, `VERIFICATION.md` §3.18.
+verified after download; documentation evidence commit `1e96d12`
+(`docs: record v4.1.0 release publication and CI evidence`) passed Android CI
+[`52930723626`](https://github.com/lateo-im/WastedFork/actions/runs/52930723626) and wrapper
+[`52930723594`](https://github.com/lateo-im/WastedFork/actions/runs/52930723594); `v4.0.1`
+release id `502859755` and assets unchanged; `v4.0.0` OUTDATED; no stable promotion. Full details:
+`RELEASE.md`, `VERIFICATION.md` §3.18.
 
 **Sequencing:** independent review-7 of E1 + E2 + F21 + F22 (Italian localization) returned **GO** on
 `4144bb1`, closing the review gate for v4.1.0. The parallel wipe/cancellation scheduler remains a

@@ -330,6 +330,12 @@ Prepared in the repository (2026-12-31):
     `ed9953edf912c616b4acdc4d12ee873522cc0aa202b6c6da250aa50d2e3caca5`; `aapt2 dump badging` confirmed
     package `me.lucky.wasted`, versionCode 47, versionName 4.1.0; downloaded debug APK verified with
     Android debug certificate `0e52cc24...`, `application-debuggable`, same package/version.
+- **Documentation evidence commit:** `1e96d128d15ac4b3a052f724ccfa7197fa7bb7ef`
+  (`docs: record v4.1.0 release publication and CI evidence`) pushed to `origin/mod`; Android CI
+  run [`52930723626`](https://github.com/lateo-im/WastedFork/actions/runs/52930723626) **PASS**
+  and wrapper validation run
+  [`52930723594`](https://github.com/lateo-im/WastedFork/actions/runs/52930723594) **PASS**.
+  No further version changes were made after the release preparation commit.
 - `v4.0.1` historical tag/release/assets were not modified: tag `v4.0.1` object `1b92e121...` →
   `57f8e11`, release id `502859755`, `prerelease=true`, four assets with unchanged SHA-256 digests
   (`Wasted-v4.0.1.apk` `205ca6af...`, debug `7734a7d8...`, `.sha256` files). `v4.0.0` release id

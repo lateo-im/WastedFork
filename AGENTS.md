@@ -236,7 +236,9 @@ Rules (details and contracts in `ARCHITECTURE.md`):
   directory and verified (`Wasted-v4.1.0.apk` 21,443,720 bytes SHA-256 `070eda2c...f928a980`;
   `Wasted-v4.1.0.apk.sha256` 84 bytes; `Wasted-v4.1.0-debug.apk` 25,717,467 bytes SHA-256
   `9051a925...dbccb85`; `Wasted-v4.1.0-debug.apk.sha256` 90 bytes); downloaded APKs re-verified
-  with `apksigner`/`aapt2`. `v4.0.1` remains the historical published pre-release (release id
+  with `apksigner`/`aapt2`. Documentation evidence commit `1e96d128d15ac4b3a052f724ccfa7197fa7bb7ef`
+  (`docs: record v4.1.0 release publication and CI evidence`) passed Android CI `52930723626` and
+  wrapper `52930723594`. `v4.0.1` remains the historical published pre-release (release id
   `502859755`, 507 JVM tests / 54 suites at publication) and was not modified; `v4.0.0` remains
   OUTDATED. Full evidence in `RELEASE.md`, `ROADMAP.md`, and `VERIFICATION.md`.
 - Current environment prerequisites, test matrices, and on-device gates: `VERIFICATION.md`.

@@ -871,5 +871,6 @@ release asset changed.
   bump/tag/release at F22; `v4.0.1` unchanged. v4.1.0 release preparation commit `5713df8`
   (`release: prepare v4.1.0`) passed Android CI `52927902588` / wrapper `52927902499`; tag
   `v4.1.0` (object `e15f8695...` → `5713df8`) wrapper `52929013210` passed; GitHub pre-release id
-  `505090452` published with four downloaded/re-hash verified assets (details in
+  `505090452` published with four downloaded/re-hash verified assets; documentation evidence
+  commit `1e96d12` passed Android CI `52930723626` / wrapper `52930723594` (details in
   `ROADMAP.md`/`RELEASE.md`/`VERIFICATION.md`).
