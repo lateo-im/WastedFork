@@ -1,5 +1,7 @@
 package me.lucky.wasted.admin.environment
 
+import me.lucky.wasted.i18n.AppText
+
 /**
  * Pure environment capability evaluator for UI/status and the in-app setup guide (D16/E1).
  *
@@ -12,23 +14,14 @@ object EnvironmentEvaluator {
     private const val ANDROID_11 = 30
     private const val ANDROID_8 = 26
 
-    private const val DEVICE_OWNER_FINAL_WARNING =
-        "Device Owner is final for this installation: Android blocks normal uninstall and " +
-            "ownership cannot be removed from Settings; removing it normally requires a factory reset."
-    private const val LEGACY_ADMIN_LIMITED_WARNING =
-        "Legacy Device Admin full factory reset works only on Android 13 (API 33) or earlier; " +
-            "on Android 14+ use Device Owner or Dhizuku for full reset."
-    private const val SHIZUKU_BEST_EFFORT_WARNING =
-        "Shizuku provides best-effort cleanup (app data clears and TRIM), not a full factory reset."
-    private const val SHIZUKU_READ_ONLY_CHECK_WARNING =
-        "The environment check is read-only and never starts Shizuku or requests permission; " +
-            "permission is prompted only by the explicit setup action."
-    private const val ROOT_BEST_EFFORT_WARNING =
-        "Root provides best-effort cleanup only (app data/cache, external storage, TRIM), not a " +
-            "full factory reset, and never prompts during a wipe."
-    private const val MANUAL_NOT_FACTORY_RESET_WARNING =
-        "Manual cleanup is partial and best-effort, not a factory reset; it does not erase other " +
-            "apps' private data."
+    private fun t(key: String, vararg args: Any?): String = AppText.text(key, *args)
+
+    private fun deviceOwnerFinalWarning(): String = t("env_warning_do_final")
+    private fun legacyAdminLimitedWarning(): String = t("env_warning_legacy_admin_limited")
+    private fun shizukuBestEffortWarning(): String = t("env_warning_shizuku_best_effort")
+    private fun shizukuReadOnlyCheckWarning(): String = t("env_warning_shizuku_read_only_check")
+    private fun rootBestEffortWarning(): String = t("env_warning_root_best_effort")
+    private fun manualNotFactoryResetWarning(): String = t("env_warning_manual_not_factory_reset")
 
     fun evaluate(snapshot: EnvironmentSnapshot): EnvironmentAssessment =
         EnvironmentAssessment(
@@ -51,61 +44,44 @@ object EnvironmentEvaluator {
                 path = EnvironmentPathId.DEVICE_OWNER,
                 state = EnvironmentCapabilityState.READY,
                 noWipePossibility = NoWipePossibility.READY,
-                summary = "Wasted is Device Owner: full factory reset is available on any Android " +
-                    "version supported by the app.",
+                summary = t("env_do_ready_summary"),
                 blockers = emptyList(),
-                steps = listOf("No setup is needed — Wasted is already Device Owner."),
-                warnings = listOf(DEVICE_OWNER_FINAL_WARNING),
+                steps = listOf(t("env_do_ready_step")),
+                warnings = listOf(deviceOwnerFinalWarning()),
             )
             admin.isOrgOwnedProfileOwner && snapshot.sdkInt >= ANDROID_14 ->
                 EnvironmentPathAssessment(
                     path = EnvironmentPathId.DEVICE_OWNER,
                     state = EnvironmentCapabilityState.READY,
                     noWipePossibility = NoWipePossibility.READY,
-                    summary = "Wasted is an organization-owned profile owner: full factory reset is " +
-                        "available on Android 14+.",
+                    summary = t("env_do_org_ready_summary"),
                     blockers = emptyList(),
-                    steps = listOf(
-                        "No setup is needed — Wasted is already an organization-owned profile owner.",
-                    ),
-                    warnings = listOf(
-                        "Organization-owned profile owner management cannot be removed normally " +
-                            "without removing the work profile or a factory reset.",
-                    ),
+                    steps = listOf(t("env_do_org_ready_step")),
+                    warnings = listOf(t("env_do_org_ready_warning")),
                 )
             admin.isOrgOwnedProfileOwner && snapshot.sdkInt < ANDROID_14 ->
                 EnvironmentPathAssessment(
                     path = EnvironmentPathId.DEVICE_OWNER,
                     state = EnvironmentCapabilityState.UNSUPPORTED_API,
                     noWipePossibility = NoWipePossibility.NO_UNSUPPORTED_API,
-                    summary = "Organization-owned profile owner full reset requires Android 14 " +
-                        "(API 34) or newer; it is not available on ${snapshot.androidVersion}.",
+                    summary = t("env_do_org_unsupported_summary", snapshot.androidVersion),
                     blockers = listOf(
-                        "${snapshot.androidVersion} does not support full wipe for an " +
-                            "organization-owned profile owner; Device Owner is required on this API.",
+                        t("env_do_org_unsupported_blocker", snapshot.androidVersion),
                     ),
                     steps = listOf(
-                        "On Android 13 or earlier, an active legacy Device Admin can still " +
-                            "provide full factory reset.",
-                        "On Android 14+, set up Wasted as Device Owner or use an active Dhizuku owner.",
+                        t("env_do_org_unsupported_step_legacy"),
+                        t("env_do_org_unsupported_step_modern"),
                     ),
-                    warnings = listOf(DEVICE_OWNER_FINAL_WARNING),
+                    warnings = listOf(deviceOwnerFinalWarning()),
                 )
             admin.isProfileOwner -> EnvironmentPathAssessment(
                 path = EnvironmentPathId.DEVICE_OWNER,
                 state = EnvironmentCapabilityState.UNAVAILABLE,
                 noWipePossibility = NoWipePossibility.NO_TYPICALLY_REQUIRES_WIPE,
-                summary = "Wasted is already a profile owner, not Device Owner; it cannot become " +
-                    "Device Owner while an existing profile-owner enrollment is present.",
-                blockers = listOf(
-                    "Wasted is enrolled as a profile owner; an existing Device/Profile Owner " +
-                        "cannot be replaced without removing the profile or a factory reset.",
-                ),
-                steps = listOf(
-                    "Use the available best-effort/profile cleanup, or remove the managed profile " +
-                        "or factory reset before setting Wasted as Device Owner.",
-                ),
-                warnings = listOf(DEVICE_OWNER_FINAL_WARNING),
+                summary = t("env_do_profile_owner_summary"),
+                blockers = listOf(t("env_do_profile_owner_blocker")),
+                steps = listOf(t("env_do_profile_owner_step")),
+                warnings = listOf(deviceOwnerFinalWarning()),
             )
             else -> evaluateDeviceOwnerProvisioning(snapshot)
         }
@@ -119,19 +95,13 @@ object EnvironmentEvaluator {
                 path = EnvironmentPathId.DEVICE_OWNER,
                 state = EnvironmentCapabilityState.UNAVAILABLE,
                 noWipePossibility = NoWipePossibility.NO_TYPICALLY_REQUIRES_WIPE,
-                summary = "Another Device or Profile Owner is already active; Wasted cannot become " +
-                    "Device Owner without a factory reset.",
-                blockers = listOf(
-                    "Another Device or Profile Owner is already present; Android does not allow " +
-                        "replacing it without a factory reset.",
-                ),
+                summary = t("env_do_other_owner_summary"),
+                blockers = listOf(t("env_do_other_owner_blocker")),
                 steps = listOf(
-                    "Use the existing owner's management, or factory reset the device if you want " +
-                        "Wasted as Device Owner.",
-                    "Other wipe backends (legacy admin on Android 13 or earlier, root, Shizuku, " +
-                        "manual cleanup) remain available independently.",
+                    t("env_do_other_owner_step_use_existing"),
+                    t("env_do_other_owner_step_other_backends"),
                 ),
-                warnings = listOf(DEVICE_OWNER_FINAL_WARNING),
+                warnings = listOf(deviceOwnerFinalWarning()),
             )
         }
 
@@ -141,61 +111,42 @@ object EnvironmentEvaluator {
         val hasBlocker = snapshot.accounts == BlockerState.PRESENT ||
             snapshot.managedProfiles == BlockerState.PRESENT
         val blockers = buildList {
-            add("Wasted is not Device Owner yet.")
+            add(t("env_do_provision_blocker_not_owner"))
             if (snapshot.accounts == BlockerState.PRESENT) {
-                add("Accounts are present on this device; remove them manually before provisioning.")
+                add(t("env_do_provision_blocker_accounts"))
             }
             if (snapshot.managedProfiles == BlockerState.PRESENT) {
-                add("A managed/work profile is present; remove it manually before provisioning.")
+                add(t("env_do_provision_blocker_profile"))
             }
             if (snapshot.accounts == BlockerState.UNKNOWN) {
-                add(
-                    "Account presence could not be verified without ready Shizuku; Android " +
-                        "requires no accounts before Device Owner provisioning.",
-                )
+                add(t("env_do_provision_blocker_accounts_unknown"))
             }
             if (snapshot.managedProfiles == BlockerState.UNKNOWN) {
-                add(
-                    "Managed-profile presence could not be verified without ready Shizuku; " +
-                        "Android requires no managed profiles before provisioning.",
-                )
+                add(t("env_do_provision_blocker_profile_unknown"))
             }
             if (snapshot.otherOwner == BlockerState.UNKNOWN) {
-                add(
-                    "Another Device/Profile Owner could not be ruled out; Android rejects Device " +
-                        "Owner provisioning if another owner exists.",
-                )
+                add(t("env_do_provision_blocker_other_unknown"))
             }
             if (!shizukuReady) {
-                add("Shizuku is not ready; Device Owner provisioning requires Shizuku running, " +
-                    "permitted, and connected.")
+                add(t("env_do_provision_blocker_shizuku"))
             }
         }
         val steps = buildList {
             if (!shizukuReady) {
-                add("Set up Shizuku first:")
+                add(t("env_do_provision_step_shizuku_first"))
                 addAll(shizukuSetupSteps(snapshot.shizuku, snapshot.sdkInt))
             }
             if (snapshot.accounts == BlockerState.PRESENT) {
-                add(
-                    "Remove all accounts manually under Settings → Accounts (including Google/work " +
-                        "accounts), then reboot; Wasted never removes them automatically (D12).",
-                )
+                add(t("env_do_provision_step_accounts_manual"))
             }
             if (snapshot.managedProfiles == BlockerState.PRESENT) {
-                add(
-                    "Remove the work/managed profile manually from Android Settings; Wasted never " +
-                        "removes them automatically (D12).",
-                )
+                add(t("env_do_provision_step_profile_manual"))
             }
             if (unknownBlocker) {
-                add(
-                    "Verify there are no accounts, managed profiles, or other Device/Profile Owners; " +
-                        "Wasted never removes them automatically (D12).",
-                )
+                add(t("env_do_provision_step_verify_unknown"))
             }
-            add("Open the in-app Device Owner setup guide and run the explicit provisioning flow.")
-            add("Remember that Device Owner is final: normal removal requires a factory reset.")
+            add(t("env_do_provision_step_open_guide"))
+            add(t("env_do_provision_step_final"))
         }
         val possibility = when {
             unknownBlocker -> NoWipePossibility.CONDITIONAL
@@ -203,18 +154,10 @@ object EnvironmentEvaluator {
             else -> NoWipePossibility.YES_WITH_SETUP
         }
         val summary = when {
-            unknownBlocker ->
-                "Device Owner setup via Shizuku is conditional: prerequisite state could not be " +
-                    "fully verified."
-            hasBlocker ->
-                "Device Owner setup requires manually removing accounts/managed profiles first " +
-                    "(no automatic cleanup), then provisioning via Shizuku."
-            !shizukuReady ->
-                "Device Owner can be set up after enabling Shizuku; no wipe is normally required " +
-                    "when the prerequisites are met."
-            else ->
-                "Device Owner can be set up via Shizuku if there are no accounts, managed " +
-                    "profiles, or other Device/Profile Owners."
+            unknownBlocker -> t("env_do_provision_summary_unknown")
+            hasBlocker -> t("env_do_provision_summary_accounts")
+            !shizukuReady -> t("env_do_provision_summary_shizuku")
+            else -> t("env_do_provision_summary_ready")
         }
         return EnvironmentPathAssessment(
             path = EnvironmentPathId.DEVICE_OWNER,
@@ -223,7 +166,7 @@ object EnvironmentEvaluator {
             summary = summary,
             blockers = blockers,
             steps = steps,
-            warnings = listOf(DEVICE_OWNER_FINAL_WARNING),
+            warnings = listOf(deviceOwnerFinalWarning()),
         )
     }
 
@@ -234,45 +177,34 @@ object EnvironmentEvaluator {
                 path = path,
                 state = EnvironmentCapabilityState.UNSUPPORTED_API,
                 noWipePossibility = NoWipePossibility.NO_UNSUPPORTED_API,
-                summary = "Legacy Device Admin cannot perform a full factory reset on Android 14 " +
-                    "(API 34) or newer.",
-                blockers = listOf(
-                    "${snapshot.androidVersion} rejects full factory reset from a legacy Device " +
-                        "Admin; Device Owner or Dhizuku is required for full reset.",
-                ),
+                summary = t("env_legacy_unsupported_summary"),
+                blockers = listOf(t("env_legacy_unsupported_blocker", snapshot.androidVersion)),
                 steps = listOf(
-                    "Do not enable legacy Device Admin for full factory reset on Android 14+.",
-                    "Use Device Owner or Dhizuku for full reset; root, Shizuku, and manual cleanup " +
-                        "remain best-effort backends.",
+                    t("env_legacy_unsupported_step_do_not_enable"),
+                    t("env_legacy_unsupported_step_use_other"),
                 ),
-                warnings = listOf(
-                    "Activating legacy Device Admin on Android 14+ still allows lock/management " +
-                        "but does not provide a full factory reset.",
-                ),
+                warnings = listOf(t("env_legacy_unsupported_warning")),
             )
             snapshot.admin.isDeviceAdminActive -> EnvironmentPathAssessment(
                 path = path,
                 state = EnvironmentCapabilityState.READY,
                 noWipePossibility = NoWipePossibility.READY,
-                summary = "Legacy Device Admin is active: full factory reset is available on " +
-                    "Android 13 or earlier.",
+                summary = t("env_legacy_ready_summary"),
                 blockers = emptyList(),
-                steps = listOf("No setup is needed — legacy Device Admin is already active."),
-                warnings = listOf(LEGACY_ADMIN_LIMITED_WARNING),
+                steps = listOf(t("env_legacy_ready_step")),
+                warnings = listOf(legacyAdminLimitedWarning()),
             )
             else -> EnvironmentPathAssessment(
                 path = path,
                 state = EnvironmentCapabilityState.SETUP_NEEDED,
                 noWipePossibility = NoWipePossibility.YES_WITH_SETUP,
-                summary = "Legacy Device Admin can be activated without a wipe to enable full " +
-                    "factory reset on Android 13 or earlier.",
-                blockers = listOf("Wasted legacy Device Admin is not active."),
+                summary = t("env_legacy_setup_summary"),
+                blockers = listOf(t("env_legacy_setup_blocker")),
                 steps = listOf(
-                    "Enable Wasted as a Device Admin from the app Setup guide/switch.",
-                    "On Android 13 or earlier an active legacy Device Admin can request a full " +
-                        "factory reset.",
+                    t("env_legacy_setup_step_enable"),
+                    t("env_legacy_setup_step_android13"),
                 ),
-                warnings = listOf(LEGACY_ADMIN_LIMITED_WARNING),
+                warnings = listOf(legacyAdminLimitedWarning()),
             )
         }
     }
@@ -285,18 +217,10 @@ object EnvironmentEvaluator {
                 path = path,
                 state = EnvironmentCapabilityState.UNSUPPORTED_API,
                 noWipePossibility = NoWipePossibility.NO_UNSUPPORTED_API,
-                summary = "Dhizuku requires Android 8.0 (API 26) or newer; it is not supported on " +
-                    "${snapshot.androidVersion}.",
-                blockers = listOf(
-                    "${snapshot.androidVersion} is below Dhizuku's minimum API 26.",
-                ),
-                steps = listOf(
-                    "Use legacy Device Admin on Android 13 or earlier, or another available backend; " +
-                        "Dhizuku cannot be used on this Android version.",
-                ),
-                warnings = listOf(
-                    "Do not install or activate Dhizuku for this device running an unsupported API.",
-                ),
+                summary = t("env_dhizuku_unsupported_summary", snapshot.androidVersion),
+                blockers = listOf(t("env_dhizuku_unsupported_blocker", snapshot.androidVersion)),
+                steps = listOf(t("env_dhizuku_unsupported_step")),
+                warnings = listOf(t("env_dhizuku_unsupported_warning")),
             )
         }
         return when {
@@ -304,30 +228,22 @@ object EnvironmentEvaluator {
                 path = path,
                 state = EnvironmentCapabilityState.READY,
                 noWipePossibility = NoWipePossibility.READY,
-                summary = "Dhizuku owner is active and Wasted permission is granted: full factory " +
-                    "reset is available through Dhizuku.",
+                summary = t("env_dhizuku_ready_summary"),
                 blockers = emptyList(),
-                steps = listOf("No setup is needed — Dhizuku is already active and permitted."),
-                warnings = listOf(
-                    "Dhizuku is an external Device Owner; keep it active. Wasted only uses the " +
-                        "granted permission and never prompts during a wipe.",
-                ),
+                steps = listOf(t("env_dhizuku_ready_step")),
+                warnings = listOf(t("env_dhizuku_ready_warning")),
             )
             dhizuku.initialized && !dhizuku.permissionGranted -> EnvironmentPathAssessment(
                 path = path,
                 state = EnvironmentCapabilityState.SETUP_NEEDED,
                 noWipePossibility = NoWipePossibility.YES_WITH_SETUP,
-                summary = "Dhizuku is active as owner; grant Wasted permission to arm full factory " +
-                    "reset (no wipe needed).",
-                blockers = listOf("Wasted does not have Dhizuku permission."),
+                summary = t("env_dhizuku_permission_summary"),
+                blockers = listOf(t("env_dhizuku_permission_blocker")),
                 steps = listOf(
-                    "Open the app Setup guide and tap Grant Dhizuku Permission.",
-                    "Allow the Dhizuku permission dialog; no wipe or reinstallation is required.",
+                    t("env_dhizuku_permission_step_open_guide"),
+                    t("env_dhizuku_permission_step_allow"),
                 ),
-                warnings = listOf(
-                    "Dhizuku permission must be granted explicitly by the user and is never " +
-                        "requested by the environment check or during a wipe.",
-                ),
+                warnings = listOf(t("env_dhizuku_permission_warning")),
             )
             else -> {
                 val otherOwnerPresent = snapshot.otherOwner == BlockerState.PRESENT
@@ -339,58 +255,35 @@ object EnvironmentEvaluator {
                 val blockers = buildList {
                     add(
                         if (dhizuku.installed) {
-                            "Dhizuku is installed but not active as Device Owner (or its service " +
-                                "is unavailable) and Wasted permission is missing."
+                            t("env_dhizuku_installed_blocker")
                         } else {
-                            "Dhizuku is not installed or not active as Device Owner and Wasted " +
-                                "permission is missing."
+                            t("env_dhizuku_missing_blocker")
                         },
                     )
                     if (otherOwnerPresent) {
-                        add(
-                            "An existing Device/Profile Owner (or an inactive Dhizuku owner) is " +
-                                "present; ownership cannot be replaced without a factory reset.",
-                        )
+                        add(t("env_dhizuku_other_owner_blocker"))
                     }
                 }
                 val steps = buildList {
                     if (!dhizuku.installed) {
-                        add(
-                            "Install Dhizuku only if you intend to use it; installing it alone " +
-                                "does not make Wasted owner or grant any privilege.",
-                        )
+                        add(t("env_dhizuku_step_install"))
                     }
-                    add(
-                        "Dhizuku must already be Device Owner through its own external setup on a " +
-                            "device with no accounts, no managed profiles, and no other " +
-                            "Device/Profile Owner; Wasted cannot appoint Dhizuku as Device Owner.",
-                    )
+                    add(t("env_dhizuku_step_external"))
                     if (otherOwnerPresent) {
-                        add(
-                            "If another owner is present, a factory reset is typically required " +
-                                "before Dhizuku can become Device Owner. If Dhizuku is already the " +
-                                "owner, open Dhizuku and make sure it is running, then retry.",
-                        )
+                        add(t("env_dhizuku_step_other_owner"))
                     }
-                    add(
-                        "After Dhizuku is active as owner, open the Wasted Setup guide and grant " +
-                            "Dhizuku permission explicitly.",
-                    )
+                    add(t("env_dhizuku_step_grant_after"))
                 }
                 EnvironmentPathAssessment(
                     path = path,
                     state = EnvironmentCapabilityState.UNAVAILABLE,
                     noWipePossibility = possibility,
-                    summary = "Dhizuku is not active as Device Owner; installing Dhizuku alone does " +
-                        "not grant privileges and Wasted cannot make Dhizuku Device Owner.",
+                    summary = t("env_dhizuku_unavailable_summary"),
                     blockers = blockers,
                     steps = steps,
                     warnings = listOf(
-                        "Installing Dhizuku alone does not make Wasted owner or grant privileges; " +
-                            "Dhizuku is usable only once it is already active as owner and Wasted " +
-                            "permission is granted.",
-                        "Wasted cannot appoint Dhizuku as Device Owner; external Dhizuku setup " +
-                            "requires Device Owner prerequisites.",
+                        t("env_dhizuku_unavailable_warning_install"),
+                        t("env_dhizuku_unavailable_warning_appoint"),
                     ),
                 )
             }
@@ -405,51 +298,40 @@ object EnvironmentEvaluator {
                 path = path,
                 state = EnvironmentCapabilityState.READY,
                 noWipePossibility = NoWipePossibility.READY,
-                summary = "Root access is already granted: best-effort root cleanup (app data/cache, " +
-                    "external storage, TRIM) is available.",
+                summary = t("env_root_ready_summary"),
                 blockers = emptyList(),
-                steps = listOf("No setup is needed — root access is already granted."),
-                warnings = listOf(ROOT_BEST_EFFORT_WARNING),
+                steps = listOf(t("env_root_ready_step")),
+                warnings = listOf(rootBestEffortWarning()),
             )
             root.managerInstalled -> {
-                val manager = root.managerName?.takeIf { it.isNotBlank() } ?: "root manager"
+                val manager = root.managerName?.takeIf { it.isNotBlank() }
+                    ?: t("env_root_default_manager")
                 EnvironmentPathAssessment(
                     path = path,
                     state = EnvironmentCapabilityState.SETUP_NEEDED,
                     noWipePossibility = NoWipePossibility.YES_WITH_SETUP,
-                    summary = "A root manager ($manager) is detected, but Wasted root access is not " +
-                        "granted; grant it explicitly without a wipe.",
-                    blockers = listOf("Root access is not granted for Wasted ($manager detected)."),
+                    summary = t("env_root_manager_summary", manager),
+                    blockers = listOf(t("env_root_manager_blocker", manager)),
                     steps = listOf(
-                        "Open the app Setup guide and tap Grant Root to request access from $manager.",
-                        "Allow root access for Wasted in the root manager prompt; no wipe is required.",
+                        t("env_root_manager_step1", manager),
+                        t("env_root_manager_step2"),
                     ),
-                    warnings = listOf(
-                        "Granting root is an explicit setup action; the environment check itself " +
-                            "never prompts. " + ROOT_BEST_EFFORT_WARNING,
-                    ),
+                    warnings = listOf(t("env_root_manager_warning")),
                 )
             }
             else -> EnvironmentPathAssessment(
                 path = path,
                 state = EnvironmentCapabilityState.UNAVAILABLE,
                 noWipePossibility = NoWipePossibility.NO_TYPICALLY_REQUIRES_WIPE,
-                summary = "Root is not granted and no known root manager was detected.",
-                blockers = listOf(
-                    "Root access is not granted and no known root manager (Magisk, KernelSU, or " +
-                        "APatch) was detected.",
-                ),
+                summary = t("env_root_unavailable_summary"),
+                blockers = listOf(t("env_root_unavailable_blocker")),
                 steps = listOf(
-                    "If this device is already rooted with another manager, open the app Setup guide " +
-                        "and grant root explicitly.",
-                    "Otherwise obtaining root typically requires unlocking the bootloader and " +
-                        "flashing a custom boot image, which usually wipes user data.",
+                    t("env_root_unavailable_step_other_manager"),
+                    t("env_root_unavailable_step_bootloader"),
                 ),
                 warnings = listOf(
-                    "Getting root typically requires an unlocked bootloader/flash that wipes the " +
-                        "device; it is not a no-wipe installation path. The environment check " +
-                        "never prompts for root.",
-                    ROOT_BEST_EFFORT_WARNING,
+                    t("env_root_unavailable_warning"),
+                    rootBestEffortWarning(),
                 ),
             )
         }
@@ -458,34 +340,29 @@ object EnvironmentEvaluator {
     private fun evaluateShizuku(snapshot: EnvironmentSnapshot): EnvironmentPathAssessment {
         val path = EnvironmentPathId.SHIZUKU
         val shizuku = snapshot.shizuku
-        val warnings = listOf(SHIZUKU_BEST_EFFORT_WARNING, SHIZUKU_READ_ONLY_CHECK_WARNING)
+        val warnings = listOf(shizukuBestEffortWarning(), shizukuReadOnlyCheckWarning())
         if (shizuku.isReady) {
             return EnvironmentPathAssessment(
                 path = path,
                 state = EnvironmentCapabilityState.READY,
                 noWipePossibility = NoWipePossibility.READY,
-                summary = "Shizuku is running, permitted, and the shell is connected: best-effort " +
-                    "cleanup (app data clears + TRIM) is available.",
+                summary = t("env_shizuku_ready_summary"),
                 blockers = emptyList(),
-                steps = listOf("No setup is needed — Shizuku shell is ready."),
+                steps = listOf(t("env_shizuku_ready_step")),
                 warnings = warnings,
             )
         }
         val blocker = when {
-            !shizuku.installed && !shizuku.running -> "Shizuku is not installed."
-            !shizuku.running -> "Shizuku is installed but not running."
-            !shizuku.permissionGranted -> "Wasted lacks Shizuku permission."
-            else -> "Shizuku shell is not connected yet."
+            !shizuku.installed && !shizuku.running -> t("env_shizuku_blocker_not_installed")
+            !shizuku.running -> t("env_shizuku_blocker_not_running")
+            !shizuku.permissionGranted -> t("env_shizuku_blocker_no_permission")
+            else -> t("env_shizuku_blocker_not_connected")
         }
         val summary = when {
-            !shizuku.installed && !shizuku.running ->
-                "Shizuku is not installed; installing and activating it does not require a wipe."
-            !shizuku.running ->
-                "Shizuku is installed but not running; starting it does not require a wipe."
-            !shizuku.permissionGranted ->
-                "Shizuku is running but Wasted permission is not granted; grant it without a wipe."
-            else ->
-                "Shizuku is running and permitted; waiting for the shell connection."
+            !shizuku.installed && !shizuku.running -> t("env_shizuku_summary_not_installed")
+            !shizuku.running -> t("env_shizuku_summary_not_running")
+            !shizuku.permissionGranted -> t("env_shizuku_summary_no_permission")
+            else -> t("env_shizuku_summary_waiting")
         }
         return EnvironmentPathAssessment(
             path = path,
@@ -501,43 +378,28 @@ object EnvironmentEvaluator {
     private fun shizukuSetupSteps(shizuku: ShizukuEnvironment, sdkInt: Int): List<String> =
         buildList {
             if (!shizuku.installed && !shizuku.running) {
-                add("Install Shizuku from the Play Store or the official GitHub releases.")
+                add(t("env_shizuku_step_install"))
             }
             if (!shizuku.running) {
                 if (sdkInt >= ANDROID_11) {
-                    add("Enable Developer Options and Wireless Debugging in Android Settings.")
-                    add(
-                        "Open Shizuku and start it via Wireless Debugging, following the pairing " +
-                            "steps.",
-                    )
+                    add(t("env_shizuku_step_enable_wireless"))
+                    add(t("env_shizuku_step_start_wireless"))
                 } else {
-                    add(
-                        "On Android 10 or earlier there is no Wireless Debugging: start Shizuku " +
-                            "via ADB from a PC (or with root if available).",
-                    )
+                    add(t("env_shizuku_step_old_adb"))
                 }
-                add("Open the Shizuku app to confirm the service is running.")
+                add(t("env_shizuku_step_confirm_running"))
             }
             if (shizuku.running && !shizuku.permissionGranted) {
-                add(
-                    "Open the Wasted Setup guide and tap Grant Permission, then allow the Shizuku " +
-                        "permission dialog.",
-                )
+                add(t("env_shizuku_step_grant_running"))
             } else if (!shizuku.running && !shizuku.permissionGranted) {
-                add(
-                    "After Shizuku is running, open the Wasted Setup guide and grant Wasted " +
-                        "permission in the Shizuku dialog.",
-                )
+                add(t("env_shizuku_step_grant_after_start"))
             }
             if (shizuku.running && shizuku.permissionGranted && !shizuku.shellConnected) {
-                add(
-                    "Wait a moment for the Shizuku shell to connect; if it does not, open Shizuku " +
-                        "and restart its service.",
-                )
-                add("Return to the Wasted Setup guide and re-check Shizuku status.")
+                add(t("env_shizuku_step_wait_shell"))
+                add(t("env_shizuku_step_recheck"))
             }
             if (isEmpty()) {
-                add("Open the Wasted Setup guide and check Shizuku status again.")
+                add(t("env_shizuku_step_last_recheck"))
             }
         }
 
@@ -549,33 +411,31 @@ object EnvironmentEvaluator {
                 path = path,
                 state = EnvironmentCapabilityState.READY,
                 noWipePossibility = NoWipePossibility.READY,
-                summary = "External storage access ($permission) is granted: partial manual " +
-                    "deletion of public files is available.",
+                summary = t("env_manual_ready_summary", permission),
                 blockers = emptyList(),
-                steps = listOf("No setup is needed — external storage access is already granted."),
-                warnings = listOf(MANUAL_NOT_FACTORY_RESET_WARNING),
+                steps = listOf(t("env_manual_ready_step")),
+                warnings = listOf(manualNotFactoryResetWarning()),
             )
         }
         val steps = if (snapshot.sdkInt >= ANDROID_11) {
             listOf(
-                "Open the app Setup guide and tap Grant Files Access.",
-                "Allow All Files Access in Android Settings for Wasted; no wipe is required.",
+                t("env_manual_step_open_guide"),
+                t("env_manual_step_allow_files"),
             )
         } else {
             listOf(
-                "Open the app Setup guide and allow the storage permission request.",
-                "Grant the legacy storage permission (WRITE_EXTERNAL_STORAGE); no wipe is required.",
+                t("env_manual_step_allow_storage_request"),
+                t("env_manual_step_grant_legacy"),
             )
         }
         return EnvironmentPathAssessment(
             path = path,
             state = EnvironmentCapabilityState.SETUP_NEEDED,
             noWipePossibility = NoWipePossibility.YES_WITH_SETUP,
-            summary = "External storage access is not granted; $permission can be enabled " +
-                "without a wipe for partial manual file cleanup.",
-            blockers = listOf("External storage access ($permission) is not granted."),
+            summary = t("env_manual_setup_summary", permission),
+            blockers = listOf(t("env_manual_setup_blocker", permission)),
             steps = steps,
-            warnings = listOf(MANUAL_NOT_FACTORY_RESET_WARNING),
+            warnings = listOf(manualNotFactoryResetWarning()),
         )
     }
 
@@ -584,20 +444,16 @@ object EnvironmentEvaluator {
             path = EnvironmentPathId.OWN_DATA,
             state = EnvironmentCapabilityState.READY,
             noWipePossibility = NoWipePossibility.READY,
-            summary = "Wasted's own app data and cache cleanup is always available without any " +
-                "privilege on ${snapshot.androidVersion}.",
+            summary = t("env_own_summary", snapshot.androidVersion),
             blockers = emptyList(),
-            steps = listOf("No setup is needed — own app data cleanup is always available."),
-            warnings = listOf(
-                "Own-data cleanup only removes Wasted's own data/cache and is best-effort, not a " +
-                    "factory reset.",
-            ),
+            steps = listOf(t("env_own_step")),
+            warnings = listOf(t("env_own_warning")),
         )
 
     private fun storagePermissionLabel(sdkInt: Int): String =
         if (sdkInt >= ANDROID_11) {
-            "All Files Access (MANAGE_EXTERNAL_STORAGE)"
+            t("env_manual_permission_all_files")
         } else {
-            "legacy storage permission (WRITE_EXTERNAL_STORAGE)"
+            t("env_manual_permission_legacy")
         }
 }

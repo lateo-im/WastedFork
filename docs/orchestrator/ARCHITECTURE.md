@@ -811,3 +811,29 @@ self-checks (`readiness()`/`attempt()`) remain authoritative.
   scheduling remains deferred until that re-verification (D16); the owner's next-release direction
   (ordered full-reset attempts with possible external-file cleanup overlap, own data/cache last)
   is recorded in `ROADMAP.md` and not implemented.
+
+## 7. Localization / keyed UI text (F22, 2026-12-31)
+
+- **Resources:** `app/src/main/res/values/strings.xml` is the default English source (1024 keys);
+  `app/src/main/res/values-it/strings.xml` is the complete Italian translation with matching keys
+  and positional placeholders. Remaining hardcoded user-visible strings in UI/provisioning/P2P/
+  remote/trigger/status code were moved to resources; other locale files remain partial and fall
+  back to English (lint `MissingTranslation` remains disabled as upstream).
+- **Keyed seam for Android-free components:** `me.lucky.wasted.i18n.AppText` resolves a key
+  through a process-wide resolver installed in `Application.attachBaseContext` (using
+  `Resources.getIdentifier`/`getString` for the current locale) and falls back to
+  `AppTextDefaults.english` (generated English mirror of the default resource map) for JVM tests
+  and non-Android callers. Pure components (`WipeOrchestrator`, backends, environment evaluator/
+  presenter, P2P/remote domain text) use `AppText.text(key, args...)`, keeping their logic
+  testable without Android framework classes.
+- **Safety semantics unchanged:** canonical protocol codes/statuses, `RemoteError.sanitizedReason`
+  values, enum names, command argv/shell diagnostics and wire payload fields are not localized.
+  User-visible wipe/P2P/remote outcome copy is localized; timeout/partial safety keyword checks
+  accept canonical English and Italian wording so a localized reason cannot hide a timeout or
+  "no destructive work" claim. No permission/dependency/build-stack change.
+- **Tests/guards:** `LocalizationParityTest` (5) checks key/placeholder completeness, English
+  defaults parity, resolver localization/fallback, Italian misleading-reason filtering for a
+  timeout ACK, and Italian clean Debug Mode blocked wording. Existing static wiring guards were
+  updated for resource-backed copy without weakening coverage. Full suite after F22: 589 tests /
+  61 suites; web 94/94; `assembleDebug`/unsigned `assembleRelease` pass; independent review pending;
+  `v4.0.1` remains the published pre-release.

@@ -5,6 +5,7 @@ import android.content.Context
 import android.os.Build
 
 import me.lucky.wasted.Preferences
+import me.lucky.wasted.i18n.AppText
 
 interface DeviceOwnerStatus {
     val sdkInt: Int
@@ -42,7 +43,7 @@ class DeviceOwnerWipeBackend(
         if (!isEligible()) {
             result(
                 WipeOutcome.NOT_APPLICABLE,
-                "Device Owner or organization-owned profile owner with full wipe support is not available",
+                AppText.text("wipe_do_unavailable"),
             )
         } else {
             val sdkInt = status.sdkInt
@@ -63,10 +64,13 @@ class DeviceOwnerWipeBackend(
                     wipeApi.wipeData(0)
                 }
             }
-            result(WipeOutcome.ACCEPTED, "Full device reset accepted")
+            result(WipeOutcome.ACCEPTED, AppText.text("wipe_full_accepted"))
         }
     } catch (e: Throwable) {
-        result(WipeOutcome.FAILED, wipeFailureMessage(e, "Device Owner wipe failed"))
+        result(
+            WipeOutcome.FAILED,
+            wipeFailureMessage(e, AppText.text("wipe_do_failed")),
+        )
     }
 
     private fun isEligible(): Boolean {

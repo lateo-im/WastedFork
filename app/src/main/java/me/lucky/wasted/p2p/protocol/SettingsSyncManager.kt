@@ -6,6 +6,7 @@ import android.util.Log
 import com.google.gson.Gson
 import kotlinx.coroutines.*
 import me.lucky.wasted.Preferences
+import me.lucky.wasted.R
 import me.lucky.wasted.Trigger
 import me.lucky.wasted.admin.DeviceAdminManager
 import me.lucky.wasted.settings.LocalSettingsApplier
@@ -378,6 +379,7 @@ class SettingsSyncManager(
     }
 
     private fun getDeviceName(): String {
-        return android.os.Build.MODEL ?: "Unknown Device"
+        return android.os.Build.MODEL
+            ?: context.getString(R.string.device_name_unknown)
     }
 }

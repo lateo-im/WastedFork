@@ -1,5 +1,7 @@
 package me.lucky.wasted.admin.wipe
 
+import me.lucky.wasted.i18n.AppText
+
 data class WipeSupportStatus(
     val isSupported: Boolean,
     val tier: Int,
@@ -81,14 +83,14 @@ object WipeSupport {
             else -> TIER_OWN_DATA_ONLY
         }
         val message = when {
-            !isSupported -> "No wipe backend is available on this device."
+            !isSupported -> AppText.text("wipe_support_no_backend")
             fullResetReady -> fullResetMessage(fullResetBackend)
             strongBestEffortReady ->
-                "Strong wipe armed: root/Shizuku TRIM + app data clear + file deletion on trigger."
+                AppText.text("wipe_support_strong_armed")
             tier == TIER_PARTIAL_FILE_WIPE ->
-                "Partial wipe armed: photos and files deleted. Enable root or Shizuku for stronger protection."
+                AppText.text("wipe_support_partial_armed")
             else ->
-                "Minimal wipe: only Wasted data cleared. Grant All Files Access and enable root or Shizuku."
+                AppText.text("wipe_support_minimal")
         }
         return WipeSupportStatus(
             isSupported = isSupported,
@@ -99,11 +101,11 @@ object WipeSupport {
 
     private fun fullResetMessage(backend: WipeBackend?): String = when (backend?.id) {
         DeviceOwnerWipeBackend.ID ->
-            "Full factory reset armed — Device Owner mode active."
+            AppText.text("wipe_support_full_device_owner")
         LegacyAdminWipeBackend.ID ->
-            "Full factory reset available (Android 13 or earlier)."
+            AppText.text("wipe_support_full_legacy_admin")
         DhizukuWipeBackend.ID ->
-            "Full factory reset armed — Dhizuku owner mode active."
-        else -> "Full factory reset armed."
+            AppText.text("wipe_support_full_dhizuku")
+        else -> AppText.text("wipe_support_full_armed")
     }
 }

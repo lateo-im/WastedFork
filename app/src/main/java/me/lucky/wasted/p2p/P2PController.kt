@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import me.lucky.wasted.R
 import me.lucky.wasted.p2p.database.P2PDatabaseKeyStore
 import me.lucky.wasted.p2p.database.P2PRevocationFallbackStore
 import me.lucky.wasted.p2p.database.P2PRevocationStore
@@ -212,22 +213,22 @@ class P2PController private constructor(context: Context) {
         return try {
             val payload = gson.fromJson(qrPayload, PairingQrPayload::class.java)
             if (payload.deviceId == getDeviceId()) {
-                return ActionResult(false, "Scanned your own pairing code")
+                return ActionResult(false, appContext.getString(R.string.p2p_error_own_qr))
             }
             if (payload.certificateHash.isBlank()) {
-                return ActionResult(false, "Update the app on both phones and show a fresh pairing code.")
+                return ActionResult(false, appContext.getString(R.string.p2p_error_update_both))
             }
 
             val peer = peerDao.getPeerById(payload.deviceId)
-                ?: return ActionResult(false, "Device not discovered yet. Keep both devices on the same network and try again.")
+                ?: return ActionResult(false, appContext.getString(R.string.p2p_error_not_discovered))
 
             if (peer.pairedAt > 0L && peer.certificateHash != payload.certificateHash) {
-                return ActionResult(false, "Pairing code does not match the paired device certificate.")
+                return ActionResult(false, appContext.getString(R.string.p2p_error_paired_cert_mismatch))
             }
             if (peer.certificateHash.isNotBlank() &&
                 peer.certificateHash != payload.certificateHash
             ) {
-                return ActionResult(false, "Pairing code does not match the discovered device certificate.")
+                return ActionResult(false, appContext.getString(R.string.p2p_error_discovered_cert_mismatch))
             }
 
             val pinnedPeer = if (peer.certificateHash == payload.certificateHash) {
@@ -241,7 +242,7 @@ class P2PController private constructor(context: Context) {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            ActionResult(false, "Invalid QR payload")
+            ActionResult(false, appContext.getString(R.string.p2p_error_invalid_qr))
         }
     }
 
@@ -251,21 +252,21 @@ class P2PController private constructor(context: Context) {
         pinnedCertificateHash: String? = null,
     ): ActionResult = synchronized(pairingLock) {
         if (outboundPairing != null) {
-            return ActionResult(false, "Another pairing request is already in progress.")
+            return ActionResult(false, appContext.getString(R.string.p2p_error_pairing_in_progress))
         }
         if (pairingManager.hasActivePinSession()) {
-            return ActionResult(false, "A pairing PIN is already active on this phone.")
+            return ActionResult(false, appContext.getString(R.string.p2p_error_pin_active))
         }
         val expectedCertificateHash =
             pinnedCertificateHash?.takeIf { it.isNotBlank() } ?: peer.certificateHash
         if (expectedCertificateHash.isBlank()) {
-            return ActionResult(false, "Pairing certificate is unavailable. Try discovery again.")
+            return ActionResult(false, appContext.getString(R.string.p2p_error_cert_unavailable))
         }
         val nonce = pairingManager.beginPairing(peer.deviceId, expectedCertificateHash)
         if (nonce == null) {
             return ActionResult(
                 false,
-                "A pairing request is already in progress or the certificate is unavailable.",
+                appContext.getString(R.string.p2p_error_in_progress_or_cert),
             )
         }
 
@@ -295,19 +296,25 @@ class P2PController private constructor(context: Context) {
                     val failed = pairingManager.failPendingPairing(
                         peer.deviceId,
                         nonce,
-                        "Could not reach the device for pairing",
+                        appContext.getString(R.string.p2p_error_unreachable_internal),
                     )
                     if (failed) {
                         Log.e(TAG, "P2P request send failed")
-                        _uiMessages.emit("Could not reach ${peer.deviceName} for pairing")
+                        _uiMessages.emit(
+                            appContext.getString(R.string.p2p_msg_unreachable, peer.deviceName),
+                        )
                     }
                 }
                 if (success) {
                     Log.i(TAG, "P2P request sent")
-                    _uiMessages.emit("Pairing request sent to ${peer.deviceName}")
+                    _uiMessages.emit(
+                        appContext.getString(R.string.p2p_msg_request_sent, peer.deviceName),
+                    )
                     delay(PAIRING_TIMEOUT_MS)
                     if (pairingManager.expirePendingPairing(peer.deviceId, nonce)) {
-                        _uiMessages.emit("Pairing timed out for ${peer.deviceName}")
+                        _uiMessages.emit(
+                            appContext.getString(R.string.p2p_msg_timed_out, peer.deviceName),
+                        )
                     }
                 }
             } catch (e: CancellationException) {
@@ -316,11 +323,13 @@ class P2PController private constructor(context: Context) {
                 val failed = pairingManager.failPendingPairing(
                     peer.deviceId,
                     nonce,
-                    "Pairing failed to start",
+                    appContext.getString(R.string.p2p_error_start_failed_internal),
                 )
                 if (failed) {
                     Log.e(TAG, "P2P request failed: ${e.javaClass.simpleName}")
-                    _uiMessages.emit("Pairing failed to start for ${peer.deviceName}")
+                    _uiMessages.emit(
+                        appContext.getString(R.string.p2p_msg_start_failed, peer.deviceName),
+                    )
                 }
             }
         }
@@ -329,7 +338,7 @@ class P2PController private constructor(context: Context) {
             clearOutbound(peer.deviceId, nonce, cancelJob = false)
         }
         sendJob.start()
-        ActionResult(true, "Pairing request sent to ${peer.deviceName}")
+        ActionResult(true, appContext.getString(R.string.p2p_msg_request_sent, peer.deviceName))
     }
 
     private fun clearOutbound(peerId: String, nonce: String, cancelJob: Boolean) {
@@ -363,9 +372,13 @@ class P2PController private constructor(context: Context) {
             pairingManager.unpairDevice(peer.deviceId)
             settingsSyncManager.forgetPeerSettings(peer.deviceId)
             if (remoteNotified) {
-                _uiMessages.emit("${peer.deviceName} was unpaired on both phones")
+                _uiMessages.emit(
+                    appContext.getString(R.string.p2p_msg_unpaired_both, peer.deviceName),
+                )
             } else {
-                _uiMessages.emit("${peer.deviceName} removed here. Remote phone could not be notified right now")
+                _uiMessages.emit(
+                    appContext.getString(R.string.p2p_msg_removed_local_only, peer.deviceName),
+                )
             }
         }
     }
@@ -392,7 +405,9 @@ class P2PController private constructor(context: Context) {
         scope.launch {
             val success = settingsSyncManager.requestPeerSettings(peer, force)
             if (force && !success) {
-                _uiMessages.emit("Could not request current settings from ${peer.deviceName}")
+                _uiMessages.emit(
+                    appContext.getString(R.string.p2p_msg_request_settings_failed, peer.deviceName),
+                )
             }
         }
     }
@@ -407,9 +422,13 @@ class P2PController private constructor(context: Context) {
                 settings = settings,
             )
             if (success) {
-                _uiMessages.emit("Settings update sent to ${peer.deviceName}")
+                _uiMessages.emit(
+                    appContext.getString(R.string.p2p_msg_settings_sent, peer.deviceName),
+                )
             } else {
-                _uiMessages.emit("Could not send settings update to ${peer.deviceName}")
+                _uiMessages.emit(
+                    appContext.getString(R.string.p2p_msg_settings_send_failed, peer.deviceName),
+                )
             }
         }
     }
@@ -448,7 +467,9 @@ class P2PController private constructor(context: Context) {
             pairingManager.unpairDevice(peer.deviceId)
             settingsSyncManager.forgetPeerSettings(peer.deviceId)
             Log.i(TAG, "P2P state transition")
-            _uiMessages.emit("${peer.deviceName} removed this phone from approved devices")
+            _uiMessages.emit(
+                appContext.getString(R.string.p2p_msg_removed_from_approved, peer.deviceName),
+            )
         } catch (e: Exception) {
             Log.e(TAG, "P2P state update failed: ${e.javaClass.simpleName}")
         }
@@ -457,7 +478,9 @@ class P2PController private constructor(context: Context) {
     private suspend fun handleIncomingSettingsChange(message: Message) {
         val requesterName = settingsSyncManager.handleSettingsChangeMessage(message)
         if (!requesterName.isNullOrBlank()) {
-            _uiMessages.emit("$requesterName updated this phone's Wasted settings")
+            _uiMessages.emit(
+                appContext.getString(R.string.p2p_msg_settings_updated, requesterName),
+            )
         }
     }
 
@@ -465,7 +488,8 @@ class P2PController private constructor(context: Context) {
         try {
             val payload = gson.fromJson(message.payload, Map::class.java)
             val status = payload["status"] as? String ?: return
-            val deviceName = payload["deviceName"] as? String ?: "Remote device"
+            val deviceName = payload["deviceName"] as? String
+                ?: appContext.getString(R.string.device_name_remote_fallback)
             val reason = payload["reason"] as? String
             val attempts = (payload["attempts"] as? List<*>)
                 ?.mapNotNull { it as? String }
@@ -501,10 +525,22 @@ class P2PController private constructor(context: Context) {
 
             if (!paired) {
                 if (isValid) {
-                    pairingManager.markPairingFailed("Could not save pairing")
+                    pairingManager.markPairingFailed(
+                        appContext.getString(R.string.p2p_error_save_failed_internal),
+                    )
                 }
-                val reason = if (isValid) "could not be saved" else "wrong or expired code"
-                _uiMessages.emit("Rejected pairing attempt from ${peer.deviceName}: $reason")
+                val reason = if (isValid) {
+                    appContext.getString(R.string.p2p_error_save_reason)
+                } else {
+                    appContext.getString(R.string.p2p_error_code_reason)
+                }
+                _uiMessages.emit(
+                    appContext.getString(
+                        R.string.p2p_msg_pairing_rejected,
+                        peer.deviceName,
+                        reason,
+                    ),
+                )
             }
 
             val responsePayload = mapOf(
@@ -531,7 +567,9 @@ class P2PController private constructor(context: Context) {
             }
 
             if (paired && responseDelivered) {
-                _uiMessages.emit("${peer.deviceName} paired successfully")
+                _uiMessages.emit(
+                    appContext.getString(R.string.p2p_msg_paired_success, peer.deviceName),
+                )
                 Log.i(TAG, "P2P state transition")
                 settingsSyncManager.announceLocalSettings(peer)
                 settingsSyncManager.requestPeerSettings(peer, force = true)
@@ -557,7 +595,9 @@ class P2PController private constructor(context: Context) {
         } catch (e: Exception) {
             false
         }
-        pairingManager.markPairingFailed("Could not confirm pairing")
+        pairingManager.markPairingFailed(
+            appContext.getString(R.string.p2p_error_confirm_failed_internal),
+        )
         if (rollbackSucceeded) {
             val removed = try {
                 revocationStore.remove(peer.deviceId)
@@ -587,7 +627,9 @@ class P2PController private constructor(context: Context) {
             network.shutdown()
             Log.e(TAG, "P2P disabled after failed pairing rollback")
         }
-        _uiMessages.emit("Could not confirm pairing with ${peer.deviceName}")
+        _uiMessages.emit(
+            appContext.getString(R.string.p2p_msg_confirm_failed, peer.deviceName),
+        )
         Log.w(TAG, "P2P state transition rejected")
     }
 
@@ -619,17 +661,27 @@ class P2PController private constructor(context: Context) {
                 )
                 if (paired) {
                     Log.i(TAG, "P2P state transition")
-                    _uiMessages.emit("${peer.deviceName} approved this phone")
+                    _uiMessages.emit(
+                        appContext.getString(R.string.p2p_msg_approved_this_phone, peer.deviceName),
+                    )
                     settingsSyncManager.announceLocalSettings(peer)
                     settingsSyncManager.requestPeerSettings(peer, force = true)
                 } else {
-                    pairingManager.markPairingFailed("Could not save pairing")
-                    _uiMessages.emit("Could not save pairing with ${peer.deviceName}")
+                    pairingManager.markPairingFailed(
+                        appContext.getString(R.string.p2p_error_save_failed_internal),
+                    )
+                    _uiMessages.emit(
+                        appContext.getString(R.string.p2p_msg_save_failed, peer.deviceName),
+                    )
                 }
             } else {
                 Log.w(TAG, "P2P state transition denied")
-                pairingManager.markPairingFailed("Pairing declined")
-                _uiMessages.emit("${peer.deviceName} rejected the pairing code")
+                pairingManager.markPairingFailed(
+                    appContext.getString(R.string.p2p_error_declined_internal),
+                )
+                _uiMessages.emit(
+                    appContext.getString(R.string.p2p_msg_code_rejected, peer.deviceName),
+                )
             }
         } catch (e: CancellationException) {
             throw e
@@ -643,6 +695,7 @@ class P2PController private constructor(context: Context) {
     }
 
     private fun getDeviceName(): String {
-        return android.os.Build.MODEL ?: "Unknown Device"
+        return android.os.Build.MODEL
+            ?: appContext.getString(R.string.device_name_unknown)
     }
 }

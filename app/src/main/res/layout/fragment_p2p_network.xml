@@ -35,7 +35,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Peer Control"
+                        android:text="@string/p2p_peer_control_title"
                         android:textSize="22sp"
                         android:textStyle="bold" />
 
@@ -43,7 +43,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
-                        android:text="Pair trusted phones, view each phone's settings, update a specific device, and send immediate reset requests."
+                        android:text="@string/p2p_peer_control_subtitle"
                         android:textSize="13sp" />
                 </LinearLayout>
                 <com.google.android.material.switchmaterial.SwitchMaterial
@@ -56,7 +56,7 @@
                     android:layout_width="48dp"
                     android:layout_height="48dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="P2P help"
+                    android:contentDescription="@string/p2p_help_content_description"
                     android:padding="10dp"
                     android:src="@android:drawable/ic_menu_help" />
             </LinearLayout>
@@ -82,7 +82,7 @@
                     android:id="@+id/p2pSetupTitle"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Device Owner setup recommended"
+                    android:text="@string/p2p_setup_recommended_title"
                     android:textSize="16sp"
                     android:textStyle="bold" />
 
@@ -91,7 +91,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:text="Device Owner is the preferred full-reset path. Shizuku is used only during setup as a setup bridge; once Wasted is Device Owner, the wipe uses DevicePolicyManager directly on Android 14+ without Shizuku, Dhizuku, or root. See the Home setup guide for current path status."
+                    android:text="@string/p2p_setup_default_body"
                     android:textSize="13sp" />
 
                 <com.google.android.material.button.MaterialButton
@@ -100,7 +100,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
-                    android:text="Set up Device Owner" />
+                    android:text="@string/p2p_setup_action" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
@@ -121,7 +121,7 @@
                     android:id="@+id/statusHeadline"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Starting secure local network"
+                    android:text="@string/p2p_status_starting"
                     android:textSize="18sp"
                     android:textStyle="bold" />
 
@@ -130,7 +130,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
-                    android:text="Connect both phones to the same Wi-Fi or hotspot. Generate a code on one phone, approve it from the other, then manage approved devices below."
+                    android:text="@string/p2p_status_connect_detail"
                     android:textSize="13sp" />
 
                 <TextView
@@ -138,7 +138,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                        android:text="Same Wi-Fi or hotspot only • Approval required before device settings or reset"
+                        android:text="@string/p2p_network_detail"
                     android:textAppearance="@style/TextAppearance.MaterialComponents.Body2" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
@@ -166,7 +166,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Pair A Device"
+                        android:text="@string/p2p_pair_device_title"
                         android:textSize="18sp"
                         android:textStyle="bold" />
 
@@ -175,7 +175,7 @@
                         android:layout_width="40dp"
                         android:layout_height="40dp"
                         android:background="?attr/selectableItemBackgroundBorderless"
-                        android:contentDescription="Pairing help"
+                        android:contentDescription="@string/p2p_pairing_help_content_description"
                         android:padding="8dp"
                         android:src="@android:drawable/ic_menu_info_details" />
                 </LinearLayout>
@@ -184,7 +184,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
-                    android:text="Generate a code here, show a QR here, or scan the other phone’s QR."
+                    android:text="@string/p2p_pair_instruction"
                     android:textSize="13sp" />
 
                 <TextView
@@ -192,7 +192,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
-                    android:text="PIN not generated yet"
+                    android:text="@string/p2p_pin_not_generated"
                     android:textSize="22sp"
                     android:textStyle="bold" />
 
@@ -201,7 +201,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
-                    android:text="Generate a PIN when you are ready to approve a new device."
+                    android:text="@string/p2p_pairing_idle_status"
                     android:textSize="13sp" />
 
                 <LinearLayout
@@ -216,7 +216,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Generate PIN" />
+                        android:text="@string/p2p_generate_pin" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/showQrButton"
@@ -225,7 +225,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginStart="8dp"
                         android:layout_weight="1"
-                        android:text="Show QR" />
+                        android:text="@string/p2p_show_qr" />
                 </LinearLayout>
 
                 <com.google.android.material.button.MaterialButton
@@ -234,7 +234,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:text="Scan Other Phone QR" />
+                    android:text="@string/p2p_scan_other_qr" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
@@ -261,7 +261,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="This Device Settings"
+                        android:text="@string/p2p_device_settings_title"
                         android:textSize="18sp"
                         android:textStyle="bold" />
 
@@ -270,7 +270,7 @@
                         android:layout_width="40dp"
                         android:layout_height="40dp"
                         android:background="?attr/selectableItemBackgroundBorderless"
-                        android:contentDescription="Settings help"
+                        android:contentDescription="@string/p2p_settings_help_content_description"
                         android:padding="8dp"
                         android:src="@android:drawable/ic_menu_info_details" />
                 </LinearLayout>
@@ -280,7 +280,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
-                    android:text="These settings belong to this phone. Save them here, then other phones will see the updated values in their device list."
+                    android:text="@string/p2p_device_settings_description"
                     android:textSize="13sp" />
 
                 <com.google.android.material.switchmaterial.SwitchMaterial
@@ -288,25 +288,25 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
-                    android:text="Enable Wasted" />
+                    android:text="@string/p2p_enable_wasted" />
 
                 <com.google.android.material.switchmaterial.SwitchMaterial
                     android:id="@+id/localWipeDataSwitch"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Wipe data on trigger" />
+                    android:text="@string/p2p_wipe_data_on_trigger" />
 
                 <com.google.android.material.switchmaterial.SwitchMaterial
                     android:id="@+id/localWipeEmbeddedSimSwitch"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Wipe eSIM with reset" />
+                    android:text="@string/p2p_wipe_esim" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="14dp"
-                    android:text="Trigger Settings"
+                    android:text="@string/p2p_trigger_settings_heading"
                     android:textStyle="bold" />
 
                 <com.google.android.material.textfield.TextInputLayout
@@ -331,20 +331,20 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:text="Enable PanicKit trigger" />
+                    android:text="@string/p2p_enable_panickit" />
 
                 <com.google.android.material.switchmaterial.SwitchMaterial
                     android:id="@+id/localTileSwitch"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Enable tile trigger" />
+                    android:text="@string/p2p_enable_tile" />
 
                 <TextView
                     android:id="@+id/localTileDelayValue"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
-                    android:text="Tile safe delay: 2.0s" />
+                    android:text="@string/p2p_tile_delay_label_default" />
 
                 <com.google.android.material.slider.Slider
                     android:id="@+id/localTileDelaySlider"
@@ -358,84 +358,84 @@
                     android:id="@+id/localShortcutSwitch"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Enable shortcut trigger" />
+                    android:text="@string/p2p_enable_shortcut" />
 
                 <com.google.android.material.switchmaterial.SwitchMaterial
                     android:id="@+id/localBroadcastSwitch"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Enable broadcast trigger" />
+                    android:text="@string/p2p_enable_broadcast" />
 
                 <com.google.android.material.switchmaterial.SwitchMaterial
                     android:id="@+id/localNotificationSwitch"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Enable notification trigger" />
+                    android:text="@string/p2p_enable_notification" />
 
                 <com.google.android.material.switchmaterial.SwitchMaterial
                     android:id="@+id/localUsbSwitch"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Enable USB trigger" />
+                    android:text="@string/p2p_enable_usb" />
 
                 <com.google.android.material.switchmaterial.SwitchMaterial
                     android:id="@+id/localLockSwitch"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Enable inactivity trigger" />
+                    android:text="@string/p2p_enable_inactivity" />
 
                 <com.google.android.material.switchmaterial.SwitchMaterial
                     android:id="@+id/localApplicationSwitch"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Enable fake application trigger" />
+                    android:text="@string/p2p_enable_fake_application" />
 
                 <com.google.android.material.switchmaterial.SwitchMaterial
                     android:id="@+id/localSignalSwitch"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:paddingStart="16dp"
-                    android:text="Signal" />
+                    android:text="@string/signal" />
 
                 <com.google.android.material.switchmaterial.SwitchMaterial
                     android:id="@+id/localTelegramSwitch"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:paddingStart="16dp"
-                    android:text="Telegram" />
+                    android:text="@string/telegram" />
 
                 <com.google.android.material.switchmaterial.SwitchMaterial
                     android:id="@+id/localThreemaSwitch"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:paddingStart="16dp"
-                    android:text="Threema" />
+                    android:text="@string/threema" />
 
                 <com.google.android.material.switchmaterial.SwitchMaterial
                     android:id="@+id/localSessionSwitch"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:paddingStart="16dp"
-                    android:text="Session" />
+                    android:text="@string/session" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="14dp"
-                    android:text="Recast"
+                    android:text="@string/recast"
                     android:textStyle="bold" />
 
                 <com.google.android.material.switchmaterial.SwitchMaterial
                     android:id="@+id/localRecastSwitch"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Enable recast broadcast" />
+                    android:text="@string/p2p_enable_recast" />
 
                 <com.google.android.material.textfield.TextInputLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
-                    android:hint="Action">
+                    android:hint="@string/p2p_hint_action">
 
                     <com.google.android.material.textfield.TextInputEditText
                         android:id="@+id/localRecastActionEditText"
@@ -448,7 +448,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
-                    android:hint="Receiver">
+                    android:hint="@string/p2p_hint_receiver">
 
                     <com.google.android.material.textfield.TextInputEditText
                         android:id="@+id/localRecastReceiverEditText"
@@ -461,7 +461,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
-                    android:hint="Extra key">
+                    android:hint="@string/p2p_hint_extra_key">
 
                     <com.google.android.material.textfield.TextInputEditText
                         android:id="@+id/localRecastExtraKeyEditText"
@@ -474,7 +474,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
-                    android:hint="Extra value">
+                    android:hint="@string/p2p_hint_extra_value">
 
                     <com.google.android.material.textfield.TextInputEditText
                         android:id="@+id/localRecastExtraValueEditText"
@@ -488,14 +488,14 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
-                    android:text="Save Settings" />
+                    android:text="@string/p2p_save_settings" />
 
                 <TextView
                     android:id="@+id/lastSyncText"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:text="No sync pushed yet"
+                    android:text="@string/p2p_no_sync_pushed"
                     android:textSize="13sp" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
@@ -516,7 +516,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Devices"
+                    android:text="@string/p2p_devices_title"
                     android:textSize="18sp"
                     android:textStyle="bold" />
 
@@ -525,7 +525,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
-                    android:text="Each phone shows its live status here. Approved phones also show their current settings and can be updated individually."
+                    android:text="@string/p2p_devices_subtitle"
                     android:textSize="13sp" />
 
                 <TextView
@@ -533,7 +533,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
-                    android:text="No peer discovered yet. Keep both devices on the same Wi-Fi or hotspot and wait for the next scan." />
+                    android:text="@string/p2p_peer_empty_state" />
 
                 <LinearLayout
                     android:id="@+id/peerContainer"
@@ -566,7 +566,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="This Device"
+                        android:text="@string/p2p_this_device_title"
                         android:textSize="18sp"
                         android:textStyle="bold" />
 
@@ -575,7 +575,7 @@
                         android:layout_width="40dp"
                         android:layout_height="40dp"
                         android:background="?attr/selectableItemBackgroundBorderless"
-                        android:contentDescription="This device actions help"
+                        android:contentDescription="@string/p2p_local_actions_help_content_description"
                         android:padding="8dp"
                         android:src="@android:drawable/ic_menu_info_details" />
                 </LinearLayout>
@@ -585,14 +585,14 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
-                    android:text="Use these only for this phone. Triggers run without confirmation; the Reset button asks before starting." />
+                    android:text="@string/p2p_local_actions_description_default" />
 
                 <TextView
                     android:id="@+id/localAdminStatusText"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:text="Device Admin status unknown"
+                    android:text="@string/p2p_admin_status_unknown"
                     android:textSize="13sp" />
 
                 <com.google.android.material.button.MaterialButton
@@ -601,14 +601,14 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
-                    android:text="Enable Device Admin" />
+                    android:text="@string/p2p_enable_device_admin" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/lockDeviceButton"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
-                    android:text="Lock This Device" />
+                    android:text="@string/p2p_lock_this_device" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/localResetButton"
@@ -616,7 +616,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
-                    android:text="Reset This Device" />
+                    android:text="@string/p2p_reset_this_device" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 

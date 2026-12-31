@@ -7,6 +7,7 @@ import me.lucky.wasted.admin.privilege.RootPort
 import me.lucky.wasted.admin.privilege.RootReadiness
 import me.lucky.wasted.admin.privilege.RootShellClient
 import me.lucky.wasted.admin.privilege.WipeShellCommands
+import me.lucky.wasted.i18n.AppText
 
 /**
  * Best-effort root backend.
@@ -39,25 +40,28 @@ class RootWipeBackend(
         val readiness = try {
             port.rootReadiness()
         } catch (e: Throwable) {
-            return result(WipeOutcome.NOT_APPLICABLE, "Root readiness check failed: ${e.describe()}")
+            return result(
+                WipeOutcome.NOT_APPLICABLE,
+                AppText.text("wipe_root_readiness_failed", e.describe()),
+            )
         }
         when (readiness) {
             RootReadiness.NOT_GRANTED -> result(
                 WipeOutcome.NOT_APPLICABLE,
-                "Root access has not been granted",
+                AppText.text("wipe_root_not_granted"),
             )
             RootReadiness.NOT_ROOT -> result(
                 WipeOutcome.FAILED,
-                "Root shell service is not running as UID 0",
+                AppText.text("wipe_root_not_uid0"),
             )
             RootReadiness.UNAVAILABLE -> result(
                 WipeOutcome.FAILED,
-                "Root shell service is unavailable",
+                AppText.text("wipe_root_unavailable"),
             )
             RootReadiness.READY -> runOperations()
         }
     } catch (e: Throwable) {
-        result(WipeOutcome.FAILED, "Root wipe failed: ${e.describe()}")
+        result(WipeOutcome.FAILED, AppText.text("wipe_root_failed", e.describe()))
     }
 
     private fun runOperations(): WipeAttemptResult {
@@ -80,18 +84,18 @@ class RootWipeBackend(
             result(
                 WipeOutcome.COMPLETED,
                 if (errorSummary.isEmpty()) {
-                    "Root best-effort wipe completed"
+                    AppText.text("wipe_root_completed")
                 } else {
-                    "Root best-effort wipe completed with errors: $errorSummary"
+                    AppText.text("wipe_root_completed_errors", errorSummary)
                 },
             )
         } else {
             result(
                 WipeOutcome.FAILED,
                 if (errorSummary.isEmpty()) {
-                    "Root best-effort wipe failed"
+                    AppText.text("wipe_root_failed_plain")
                 } else {
-                    "Root best-effort wipe failed: $errorSummary"
+                    AppText.text("wipe_root_failed_errors", errorSummary)
                 },
             )
         }

@@ -2,6 +2,8 @@ package me.lucky.wasted.admin.wipe
 
 import java.io.File
 
+import me.lucky.wasted.i18n.AppText
+
 /**
  * Injectable filesystem seam for the manual wipe port. Production uses [LocalManualWipeFileSystem];
  * JVM tests use temporary directories or fake filesystems with injected failures.
@@ -49,7 +51,8 @@ object ManualStoragePolicy {
         "Ringtones",
     )
     const val SCREENSHOTS_DIRECTORY = "Screenshots"
-    const val EXTERNAL_ROOT_ITEM = "external root (loose files and other directories)"
+    val EXTERNAL_ROOT_ITEM: String
+        get() = AppText.text("wipe_item_external_root")
 
     fun strategyFor(sdkInt: Int): Strategy = when {
         sdkInt >= 30 -> Strategy.MANAGE_EXTERNAL_STORAGE
@@ -102,7 +105,7 @@ class LocalManualWipePort(
             items += ManualWipeItemResult(
                 item = ManualStoragePolicy.EXTERNAL_ROOT_ITEM,
                 status = ManualWipeItemStatus.FAILED,
-                detail = "external storage root is not a directory",
+                detail = AppText.text("wipe_detail_root_not_directory"),
             )
         } else {
             val children = listChildren(rootPath)
@@ -110,7 +113,7 @@ class LocalManualWipePort(
                 items += ManualWipeItemResult(
                     item = ManualStoragePolicy.EXTERNAL_ROOT_ITEM,
                     status = ManualWipeItemStatus.FAILED,
-                    detail = "could not list external storage root",
+                    detail = AppText.text("wipe_detail_could_not_list_root"),
                 )
             } else {
                 val loose = children.filterNot { child ->
@@ -134,7 +137,7 @@ class LocalManualWipePort(
     override fun deleteOwnAppData(): ManualWipeResult {
         val item = clearContents(
             path = dataDir.path,
-            item = "own app data",
+            item = AppText.text("wipe_item_own_app_data"),
             excludedChildPath = cacheDir.path,
         )
         return ManualWipeResult(listOf(item))
@@ -143,7 +146,7 @@ class LocalManualWipePort(
     override fun deleteOwnCache(): ManualWipeResult {
         val item = clearContents(
             path = cacheDir.path,
-            item = "own cache",
+            item = AppText.text("wipe_item_own_cache"),
             excludedChildPath = null,
         )
         return ManualWipeResult(listOf(item))
@@ -159,14 +162,14 @@ class LocalManualWipePort(
             return ManualWipeItemResult(
                 item = item,
                 status = ManualWipeItemStatus.FAILED,
-                detail = "not a directory",
+                detail = AppText.text("wipe_detail_not_a_directory"),
             )
         }
         val children = listChildren(path)
             ?: return ManualWipeItemResult(
                 item = item,
                 status = ManualWipeItemStatus.FAILED,
-                detail = "could not list directory",
+                detail = AppText.text("wipe_detail_could_not_list_dir"),
             )
         val excluded = excludedChildPath?.let { normalizePath(it) }
         val targets = children.filterNot { child ->
@@ -187,7 +190,7 @@ class LocalManualWipePort(
         if (safeIsDirectory(path)) {
             val children = listChildren(path)
             if (children == null) {
-                stats.recordFailure(path, "could not list directory")
+                stats.recordFailure(path, AppText.text("wipe_detail_could_not_list_dir"))
                 return false
             }
             var allChildrenDeleted = true
@@ -205,7 +208,7 @@ class LocalManualWipePort(
             stats.deleted++
             return true
         }
-        stats.recordFailure(path, "delete failed")
+        stats.recordFailure(path, AppText.text("wipe_detail_delete_failed"))
         return false
     }
 

@@ -15,6 +15,7 @@ import me.lucky.wasted.admin.privilege.DpmBinderReflection
 import me.lucky.wasted.admin.privilege.HiddenApiExemptionFailedException
 import me.lucky.wasted.admin.privilege.HiddenApiExemptionUnsupportedException
 import me.lucky.wasted.admin.privilege.HiddenApiExemptions
+import me.lucky.wasted.i18n.AppText
 
 interface DhizukuStatus {
     val sdkInt: Int
@@ -57,7 +58,7 @@ class DhizukuWipeBackend(
         if (!ready) {
             return result(
                 WipeOutcome.NOT_APPLICABLE,
-                "Dhizuku is not initialized, unavailable, or permission is not granted",
+                AppText.text("wipe_dhizuku_unavailable"),
             )
         }
         return try {
@@ -75,9 +76,12 @@ class DhizukuWipeBackend(
                     wipeApi.wipeData(WipeFlags.legacy(sdkInt))
                 }
             }
-            result(WipeOutcome.ACCEPTED, "Full device reset accepted via Dhizuku")
+            result(WipeOutcome.ACCEPTED, AppText.text("wipe_full_accepted_dhizuku"))
         } catch (e: Throwable) {
-            result(WipeOutcome.FAILED, wipeFailureMessage(e, "Dhizuku wipe failed"))
+            result(
+                WipeOutcome.FAILED,
+                wipeFailureMessage(e, AppText.text("wipe_dhizuku_failed")),
+            )
         }
     }
 
@@ -91,7 +95,8 @@ class DhizukuWipeBackend(
 
     companion object {
         const val ID = "dhizuku"
-        const val WIPE_REASON = "Wasted emergency device reset"
+        val WIPE_REASON: String
+            get() = AppText.text("wipe_reason_dhizuku")
 
         fun create(ctx: Context): DhizukuWipeBackend {
             val prefs by lazy { Preferences.new(ctx) }

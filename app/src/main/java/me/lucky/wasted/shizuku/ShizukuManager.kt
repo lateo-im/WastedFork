@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 import me.lucky.wasted.IRemoteShell
+import me.lucky.wasted.R
 import me.lucky.wasted.admin.privilege.PrivilegedShell
 import me.lucky.wasted.admin.privilege.ShellReadiness
 import me.lucky.wasted.admin.privilege.ShellResult
@@ -403,7 +404,9 @@ class ShizukuManager(private val ctx: Context) : PrivilegedShell {
      * Requires Shizuku to be running and shell to be connected.
      */
     fun checkHiddenAccounts(): String = try {
-        if (shell == null) return "Shell not connected. Wait a moment and try again."
+        if (shell == null) {
+            return ctx.getString(R.string.shizuku_shell_not_connected_check)
+        }
         Log.i(TAG, "Running: dumpsys account list")
         val result = runSetupCommand("dumpsys", "account", "list")
         val output = result.combinedOutput()
@@ -413,26 +416,29 @@ class ShizukuManager(private val ctx: Context) : PrivilegedShell {
                 AccountDiagnosticsFormatter.formatAccountListSummary(output),
         )
         if (!result.isProcessSuccess) {
-            "Error checking accounts: ${result.diagnostic}"
+            ctx.getString(R.string.shizuku_error_checking_accounts, result.diagnostic)
         } else {
             when {
                 output.isBlank() || output.contains("Accounts: 0", ignoreCase = true) ||
                     output.contains("No accounts", ignoreCase = true) -> {
                     Log.i(TAG, "No accounts detected")
-                    "✓ No accounts detected. You can now set Device Owner."
+                    ctx.getString(R.string.shizuku_no_accounts)
                 }
                 else -> {
                     Log.w(
                         TAG,
                         "Found accounts: " + AccountDiagnosticsFormatter.formatAccountListSummary(output),
                     )
-                    "⚠️ ACCOUNTS DETECTED:\n\n$output\n\nRemove them before setting Device Owner."
+                    ctx.getString(R.string.shizuku_accounts_detected, output)
                 }
             }
         }
     } catch (e: Exception) {
         Log.e(TAG, "checkHiddenAccounts failed: ${e.javaClass.simpleName}")
-        "Error checking accounts: ${e.message}"
+        ctx.getString(
+            R.string.shizuku_error_checking_accounts,
+            e.message.orEmpty(),
+        )
     }
 
     companion object {
@@ -441,5 +447,9 @@ class ShizukuManager(private val ctx: Context) : PrivilegedShell {
         private const val RC_PERMISSION = 1
         private const val SHELL_VERSION = 2
         private const val SETUP_COMMAND_TIMEOUT_MS = 15_000L
+
+        /** Locale-independent success detection for [checkHiddenAccounts] output. */
+        fun isNoAccountsResult(result: String): Boolean =
+            result.trimStart().startsWith("✓")
     }
 }

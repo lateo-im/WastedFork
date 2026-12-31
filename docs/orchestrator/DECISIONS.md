@@ -325,6 +325,11 @@ coverage/sign-off (D9/D14/OPEN-2) and does not change D10–D16.
   full-reset method is available, so at least that part starts immediately), while app own
   data/cache deletion remains strictly last after the worker barrier. Recorded as a future
   enhancement in `ROADMAP.md`; design pending and not implemented.
+- **Italian localization (owner request, 2026-12-31, F22):** complete `values-it` translation
+  (1024 keys, placeholder parity) and keyed `AppText`/`AppTextDefaults` UI text for Android-free
+  components; Android resolves localized resources, JVM fallbacks stay English; canonical protocol
+  statuses/reasons and wire formats are unchanged; no new permission/dependency/version bump/tag/
+  release. Independent review pending; `v4.0.1` remains the published pre-release.
 - **Review-3 / F20-fix, review-4 / F20-fix2 and review-5 / F20 closure (2026-12-29):** the third
   independent verification review returned NO-GO on `412b0dc` with residual findings R-1–R-5 (see
   `REVIEWS.md`); F20-fix fixed all five without changing D10–D15 or the release policy. The fourth

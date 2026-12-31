@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import me.lucky.wasted.i18n.AppText
 import me.lucky.wasted.p2p.database.PeerDao
 import me.lucky.wasted.p2p.models.Peer
 import me.lucky.wasted.p2p.models.PairingState
@@ -79,21 +80,21 @@ class PairingManager(
         Log.d(TAG, "P2P validation")
         val now = System.currentTimeMillis()
         if (now < pinLockoutUntil) {
-            _pairingError.value = "Too many attempts. Wait before trying again."
+            _pairingError.value = AppText.text("pairing_too_many_attempts_wait")
             return false
         }
         
         val currentPin = _currentPin.value
         if (currentPin == null) {
             Log.w(TAG, "P2P validation unavailable")
-            _pairingError.value = "No active pairing PIN"
+            _pairingError.value = AppText.text("pairing_no_active_pin")
             return false
         }
         
         val timeSinceGenerated = now - pinGeneratedTime
         if (timeSinceGenerated > PIN_VALIDITY_DURATION_MS) {
             Log.w(TAG, "P2P validation expired")
-            _pairingError.value = "Pairing PIN expired"
+            _pairingError.value = AppText.text("pairing_pin_expired")
             _currentPin.value = null
             return false
         }
@@ -114,7 +115,7 @@ class PairingManager(
         if (pinAttempts >= MAX_PIN_ATTEMPTS) {
             pinLockoutUntil = now + PIN_LOCKOUT_MS
             _currentPin.value = null
-            _pairingError.value = "Too many attempts. Generate a new PIN."
+            _pairingError.value = AppText.text("pairing_too_many_attempts_new_pin")
         }
         return false
     }
@@ -235,7 +236,7 @@ class PairingManager(
     }
 
     fun expirePendingPairing(peerDeviceId: String, nonce: String): Boolean =
-        failPendingPairing(peerDeviceId, nonce, "Pairing timed out")
+        failPendingPairing(peerDeviceId, nonce, AppText.text("pairing_timed_out"))
 
     fun markPairingFailed(message: String) {
         _pairingState.value = PairingState.PAIRING_FAILED

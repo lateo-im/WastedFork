@@ -333,6 +333,22 @@ create a tag/release, or change the published `v4.0.1` pre-release; D10–D16 un
 | GitHub Actions wrapper validation on commit `51d17cd` ([run `52917922909`](https://github.com/lateo-im/WastedFork/actions/runs/52917922909)) | **PASS** | Gradle wrapper validation succeeded. |
 | On-device checks | **NOT RUN** | Prohibited during implementation; E1/E2 tester checks require an unpublished debug build from the current commit, not the published `v4.0.1-debug.apk`; DO provisioning remains sacrificial-hardware-only (D9/D14/OPEN-2, D16). |
 
+## 3.17 Italian localization local verification (2026-12-31)
+
+Equipped local environment: portable JDK 17.0.21.1, Android SDK platform 36, Node 24.24.0, pnpm
+12.18.0; no device, emulator, ADB, or destructive operation used. Commands were run from the
+repository root (web tests from `web/`). This post-v4.0.1 work does not bump the version (still
+4.0.1/46), create a tag/release, or change the published `v4.0.1` pre-release; D10–D16 unchanged.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| `.\gradlew.bat testDebugUnitTest --no-daemon --console=plain` | **PASS** | 589 tests, 0 failures/errors/skips (61 suites), including new `LocalizationParityTest` (5 tests) and all existing 584 tests green. |
+| `.\gradlew.bat assembleDebug --no-daemon --console=plain` | **PASS** | Debug APK assembled; incidental generated assets (`dashboard-template.html`, `setup.sql`, `supabase/releases/*`) inspected and restored. |
+| `.\gradlew.bat assembleRelease --no-daemon --console=plain` | **PASS** | Unsigned release APK assembled for verification only (not published). |
+| `node --test tests/*.test.js` (`web/`) | **PASS** | 94 tests, 94 passed, 0 failed, 0 skipped. |
+| GitHub Actions CI on localization commit | **PENDING** | Recorded in the follow-up evidence commit/REVIEWS.md once pushed. |
+| On-device checks | **NOT RUN** | Prohibited during implementation; Italian-locale smoke checks added to `TESTER_GUIDE.md`; E1/E2 checks require an unpublished debug build from the current commit, not `Wasted-v4.0.1-debug.apk`. |
+
 ## 4. Required test coverage by milestone
 
 Use pure JVM JUnit tests with fakes; existing helpers (`InMemorySharedPreferences`,
@@ -599,7 +615,14 @@ Use [`ROADMAP.md`](../../ROADMAP.md) for batch details and [`ARCHITECTURE.md`](A
   `ResetExecutor`/`Utils`) never reference `EnvironmentAssessment`/`EnvironmentEvaluator`/
   `EnvironmentGuidance`/`EnvironmentProbe`/`admin.environment` (no aggregate wipe veto).
 - Full suite: 578 tests / 60 suites at E2 completion (2026-12-31); 584 tests / 60 suites after F21
-  review-6 fixes (2026-12-31), 0 failures/errors/skips; existing tests remain green.
+  review-6 fixes (2026-12-31); 589 tests / 61 suites after F22 Italian localization (2026-12-31),
+  0 failures/errors/skips; existing tests remain green.
+- `LocalizationParityTest` (F22, 5 tests): `values/strings.xml` and `values-it/strings.xml` key
+  equality/no duplicates, non-blank values and matching positional placeholders; `AppTextDefaults`
+  covers every resource key; `AppText` resolver returns localized text/args and falls back to
+  English when uninstalled; Italian misleading "not initiated" reason is filtered when a timeout
+  attempt is present and the ACK reports "not confirmed"; Italian clean Debug Mode blocked wording
+  still reports no destructive work.
 
 ## 5. Milestone completion checklist
 
@@ -638,10 +661,10 @@ program is defined in [`TESTER_GUIDE.md`](TESTER_GUIDE.md) and
   verification gate is closed by review-5 **GO** (2026-12-29). `v4.0.1` is published as a
   pre-release (tag `v4.0.1` at `57f8e11`; signed release + debug APKs/checksums attached, verified);
   `v4.0.0` remains historical/OUTDATED/SUPERSEDED. Post-v4.0.1 E1 environment capability
-  verification core, E2 in-app setup guide UI and review-6 fixes F21 (D16) are unreleased
-  (local 584 tests / 60 suites, 94 web tests, builds green); review-6 returned NO-GO on `7872d61`
-  and independent re-verification of F21 is pending. Parallel wipe scheduling stays deferred until
-  that re-verification; the owner's next-release direction (external-file cleanup alongside a slow
-  full-reset attempt, own data/cache last) is recorded in `ROADMAP.md`. Stable promotion remains
-  gated by the project owner's approval and owner-approved tester coverage/sign-off
-  (D9/D14/OPEN-2); no stable promotion was performed.
+  verification core, E2 in-app setup guide UI, review-6 fixes F21 (D16) and F22 Italian
+  localization are unreleased (local 589 tests / 61 suites, 94 web tests, builds green);
+  review-6 returned NO-GO on `7872d61` and independent review/re-verification of F21 + F22 is
+  pending. Parallel wipe scheduling stays deferred until that review; the owner's next-release
+  direction (external-file cleanup alongside a slow full-reset attempt, own data/cache last) is
+  recorded in `ROADMAP.md`. Stable promotion remains gated by the project owner's approval and
+  owner-approved tester coverage/sign-off (D9/D14/OPEN-2); no stable promotion was performed.

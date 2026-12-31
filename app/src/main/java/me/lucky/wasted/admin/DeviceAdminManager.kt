@@ -14,6 +14,7 @@ import me.lucky.wasted.admin.wipe.WipeFlags
 import me.lucky.wasted.admin.wipe.WipeStatusProvider
 import me.lucky.wasted.admin.wipe.WipeSupport
 import me.lucky.wasted.admin.wipe.WipeSupportStatus
+import me.lucky.wasted.i18n.AppText
 
 class DeviceAdminManager(private val ctx: Context) {
     data class ResetSupport(
@@ -38,11 +39,11 @@ class DeviceAdminManager(private val ctx: Context) {
 
     fun getManagementSummary(): String {
         return when {
-            isDeviceOwner() -> "Wasted is enrolled as Device Owner on this phone"
-            isOrgOwnedProfileOwner() -> "Wasted manages this phone as an organization-owned profile owner"
-            isProfileOwner() -> "Wasted is enrolled as a profile owner on this phone"
-            isActive() -> "Device Admin is active on this phone"
-            else -> "Wasted is not enrolled on this phone"
+            isDeviceOwner() -> AppText.text("admin_summary_device_owner")
+            isOrgOwnedProfileOwner() -> AppText.text("admin_summary_org_profile_owner")
+            isProfileOwner() -> AppText.text("admin_summary_profile_owner")
+            isActive() -> AppText.text("admin_summary_active")
+            else -> AppText.text("admin_summary_none")
         }
     }
 

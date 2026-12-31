@@ -81,7 +81,15 @@ class SetupHelperPolicyGuardTest {
 
     @Test
     fun `legacy setup UI copy includes manual Settings alternative and destructive warnings`() {
-        val text = File(sourceRoot, "p2p/P2PNetworkFragment.kt").readText()
+        val fragment = File(sourceRoot, "p2p/P2PNetworkFragment.kt").readText()
+        val resources = File(repoRoot, "app/src/main/res/values/strings.xml")
+            .readText()
+            .replace("&amp;", "&")
+        val p2pResources = Regex(
+            """<string name="p2p_[^"]+">(.*?)</string>""",
+            RegexOption.DOT_MATCHES_ALL,
+        ).findAll(resources).joinToString("\n") { it.groupValues[1] }
+        val text = fragment + "\n" + p2pResources
         assertTrue(text.contains("Optional setup-only", ignoreCase = true))
         assertTrue(text.contains("Passwords & accounts", ignoreCase = true))
         assertTrue(text.contains("Settings", ignoreCase = true))

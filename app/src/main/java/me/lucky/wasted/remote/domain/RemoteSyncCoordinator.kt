@@ -15,6 +15,7 @@ import me.lucky.wasted.remote.data.RemoteCommandDao
 import me.lucky.wasted.remote.data.RemoteCommandJournalEntity
 import me.lucky.wasted.remote.data.RemoteCredentialStore
 import me.lucky.wasted.remote.data.RemoteOutboxEntity
+import me.lucky.wasted.i18n.AppText
 
 sealed class SyncOutcome {
     data object NotConfigured : SyncOutcome()
@@ -207,11 +208,25 @@ class RemoteSyncCoordinator(
                 RemoteEvent(
                     kind = RemoteEvent.Kind.SETTINGS_CHANGED,
                     key = "settings-${settings.globalRevision}-${settings.deviceRevision}",
-                    title = "Remote settings applied",
-                    message = "Lock trigger " +
-                        (if (settings.lockTriggerEnabled) "on" else "off") +
-                        "; lock delay ${settings.lockTimerMinutes} min; USB trigger " +
-                        (if (settings.usbTriggerEnabled) "on." else "off."),
+                    title = AppText.text("remote_settings_applied_title"),
+                    message = AppText.text(
+                        "remote_settings_applied_message",
+                        AppText.text(
+                            if (settings.lockTriggerEnabled) {
+                                "remote_setting_state_on"
+                            } else {
+                                "remote_setting_state_off"
+                            },
+                        ),
+                        settings.lockTimerMinutes,
+                        AppText.text(
+                            if (settings.usbTriggerEnabled) {
+                                "remote_setting_state_on"
+                            } else {
+                                "remote_setting_state_off"
+                            },
+                        ),
+                    ),
                 ),
             )
         }
@@ -278,8 +293,8 @@ class RemoteSyncCoordinator(
                         RemoteEvent(
                             kind = RemoteEvent.Kind.SYNC_SUCCEEDED,
                             key = "sync-restored",
-                            title = "Remote sync complete",
-                            message = "The device synchronized with your account.",
+                            title = AppText.text("remote_sync_complete_title"),
+                            message = AppText.text("remote_sync_complete_message"),
                         ),
                     )
                 }

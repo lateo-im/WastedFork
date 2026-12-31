@@ -16,6 +16,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import kotlinx.coroutines.launch
+import me.lucky.wasted.R
 import me.lucky.wasted.p2p.models.Peer
 import me.lucky.wasted.p2p.network.P2PNetwork
 
@@ -49,7 +50,7 @@ class ConnectedDevicesFragment : Fragment() {
         }
         
         val titleView = TextView(requireContext()).apply {
-            text = "Connected Devices"
+            text = requireContext().getString(R.string.ui_connected_devices_title)
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
@@ -59,7 +60,7 @@ class ConnectedDevicesFragment : Fragment() {
         root.addView(titleView)
         
         emptyStateView = TextView(requireContext()).apply {
-            text = "No connected devices\nWaiting for peers..."
+            text = requireContext().getString(R.string.ui_no_connected_devices)
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
@@ -106,22 +107,33 @@ class ConnectedDevicesFragment : Fragment() {
     }
     
     private fun showDeviceControl(peer: Peer) {
+        val connectedLabel = if (peer.isConnected) {
+            getString(R.string.ui_boolean_true)
+        } else {
+            getString(R.string.ui_boolean_false)
+        }
         val dialog = AlertDialog.Builder(requireContext())
-            .setTitle("Control: ${peer.deviceName}")
-            .setMessage("Device IP: ${peer.ipAddress}\nConnected: ${peer.isConnected}")
-            .setPositiveButton("Close", null)
+            .setTitle(getString(R.string.ui_control_device_title, peer.deviceName))
+            .setMessage(
+                getString(
+                    R.string.ui_device_ip_connected,
+                    peer.ipAddress,
+                    connectedLabel,
+                ),
+            )
+            .setPositiveButton(R.string.ui_close, null)
             .create()
         dialog.show()
     }
     
     private fun initiateRemoteReset(peer: Peer) {
         AlertDialog.Builder(requireContext())
-            .setTitle("Remote Reset")
-            .setMessage("Send reset command to ${peer.deviceName}?")
-            .setPositiveButton("Send") { _, _ ->
+            .setTitle(R.string.ui_remote_reset)
+            .setMessage(getString(R.string.ui_send_reset_command_to, peer.deviceName))
+            .setPositiveButton(R.string.ui_send) { _, _ ->
                 // Send reset command via RemoteControlManager
             }
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton(R.string.cancel, null)
             .show()
     }
 }
@@ -187,7 +199,7 @@ class DeviceViewHolder(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             )
-            text = "Reset"
+            text = rootView.context.getString(R.string.ui_action_reset)
         }
         
         rootView.addView(deviceName)
@@ -197,7 +209,9 @@ class DeviceViewHolder(
     
     fun bind(peer: Peer) {
         deviceName.text = peer.deviceName
-        connectionStatus.text = if (peer.isConnected) "Connected" else "Offline"
+        connectionStatus.text = rootView.context.getString(
+            if (peer.isConnected) R.string.ui_connected else R.string.ui_offline,
+        )
         connectionStatus.setTextColor(
             if (peer.isConnected) Color.GREEN else Color.RED
         )

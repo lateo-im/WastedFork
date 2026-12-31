@@ -6,6 +6,8 @@ import java.net.URI
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
+import me.lucky.wasted.i18n.AppText
+
 data class RemoteConfig(
     val projectUrl: String,
     val publishableKey: String,
@@ -66,53 +68,68 @@ object RemoteConfigValidator {
 
     private fun validateWebUrl(value: String, maxLength: Int): String? {
         val trimmed = value.trim()
-        if (trimmed.isEmpty()) return "Required"
-        if (trimmed.length > maxLength) return "Must be at most $maxLength characters"
+        if (trimmed.isEmpty()) return AppText.text("remote_validation_required")
+        if (trimmed.length > maxLength) {
+            return AppText.text("remote_validation_max_chars", maxLength)
+        }
 
         val uri = try {
             URI(trimmed)
         } catch (_: Exception) {
-            return "Not a valid URL"
+            return AppText.text("remote_validation_invalid_url")
         }
 
-        if (uri.scheme?.lowercase() != "https") return "Must be an https:// URL"
-        if (uri.host.isNullOrEmpty()) return "Must include a host"
-        if (uri.userInfo != null) return "Must not contain credentials"
-        if (uri.rawQuery != null || uri.rawFragment != null) return "Must not contain a query or fragment"
+        if (uri.scheme?.lowercase() != "https") {
+            return AppText.text("remote_validation_https_url")
+        }
+        if (uri.host.isNullOrEmpty()) return AppText.text("remote_validation_host")
+        if (uri.userInfo != null) return AppText.text("remote_validation_credentials")
+        if (uri.rawQuery != null || uri.rawFragment != null) {
+            return AppText.text("remote_validation_query_fragment")
+        }
         return null
     }
 
     private fun validatePublishableKey(value: String): String? {
         val trimmed = value.trim()
-        if (trimmed.isEmpty()) return "Required"
-        if (trimmed.length > MAX_KEY_LENGTH) return "Must be at most $MAX_KEY_LENGTH characters"
-        if (trimmed.startsWith(SECRET_KEY_PREFIX)) return "Secret keys must never be stored in the app"
+        if (trimmed.isEmpty()) return AppText.text("remote_validation_required")
+        if (trimmed.length > MAX_KEY_LENGTH) {
+            return AppText.text("remote_validation_max_chars", MAX_KEY_LENGTH)
+        }
+        if (trimmed.startsWith(SECRET_KEY_PREFIX)) {
+            return AppText.text("remote_validation_secret_not_stored")
+        }
 
         if (trimmed.startsWith(PUBLISHABLE_KEY_PREFIX)) {
-            return if (trimmed.length > PUBLISHABLE_KEY_PREFIX.length) null else "Invalid publishable key"
+            return if (trimmed.length > PUBLISHABLE_KEY_PREFIX.length) {
+                null
+            } else {
+                AppText.text("remote_validation_invalid_publishable_key")
+            }
         }
 
         if (trimmed.startsWith(JWT_PREFIX)) return validateLegacyAnonKey(trimmed)
 
-        return "Not a Supabase publishable key"
+        return AppText.text("remote_validation_not_supabase_publishable")
     }
 
     private fun validateLegacyAnonKey(token: String): String? {
         val parts = token.split('.')
-        if (parts.size != 3) return "Malformed key"
+        if (parts.size != 3) return AppText.text("remote_validation_malformed_key")
 
-        val payload = decodeBase64Url(parts[1])?.toString(Charsets.UTF_8) ?: return "Malformed key"
+        val payload = decodeBase64Url(parts[1])?.toString(Charsets.UTF_8)
+            ?: return AppText.text("remote_validation_malformed_key")
 
         val role = try {
             JsonParser.parseString(payload).asJsonObject.get("role")?.asString
         } catch (_: Exception) {
-            return "Malformed key"
+            return AppText.text("remote_validation_malformed_key")
         }
 
         return when (role) {
             "anon" -> null
-            "service_role" -> "Secret keys must never be stored in the app"
-            else -> "Not an anonymous Supabase key"
+            "service_role" -> AppText.text("remote_validation_secret_not_stored")
+            else -> AppText.text("remote_validation_not_anonymous_key")
         }
     }
 

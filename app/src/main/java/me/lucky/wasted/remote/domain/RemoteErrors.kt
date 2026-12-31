@@ -1,5 +1,7 @@
 package me.lucky.wasted.remote.domain
 
+import me.lucky.wasted.i18n.AppText
+
 /** Sanitized remote failure classes; raw server text never leaves this layer. */
 sealed class RemoteError(val sanitizedReason: String) {
     data object Network : RemoteError("network unavailable")
@@ -15,6 +17,23 @@ sealed class RemoteError(val sanitizedReason: String) {
 
 class RemoteException(val error: RemoteError, cause: Throwable? = null) :
     Exception(error.sanitizedReason, cause)
+
+/** Maps canonical internal remote reasons to localized display text; matching stays canonical. */
+object RemoteReasonText {
+    fun of(reason: String): String = when (reason) {
+        "network unavailable" -> AppText.text("remote_reason_network_unavailable")
+        "rate limited" -> AppText.text("remote_reason_rate_limited")
+        "server error" -> AppText.text("remote_reason_server_error")
+        "authentication failed" -> AppText.text("remote_reason_authentication_failed")
+        "access denied" -> AppText.text("remote_reason_access_denied")
+        "state conflict" -> AppText.text("remote_reason_state_conflict")
+        "request rejected" -> AppText.text("remote_reason_request_rejected")
+        "backend function unavailable; retry after the server reloads" ->
+            AppText.text("remote_reason_backend_unavailable")
+        "unexpected error" -> AppText.text("remote_reason_unexpected_error")
+        else -> reason
+    }
+}
 
 object RemoteErrors {
 

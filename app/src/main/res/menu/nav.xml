@@ -36,12 +36,12 @@
 
     <item
         android:id="@+id/nav_p2p"
-        android:title="P2P Network"
+        android:title="@string/nav_p2p_title"
         android:checkable="true" />
 
     <item
         android:id="@+id/nav_remote"
-        android:title="Remote Management"
+        android:title="@string/remote_mgmt_title"
         android:checkable="true" />
 
 </menu>

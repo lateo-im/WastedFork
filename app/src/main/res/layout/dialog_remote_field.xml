@@ -31,7 +31,7 @@
         android:layout_height="wrap_content"
         android:layout_gravity="end"
         android:layout_marginTop="4dp"
-        android:text="Clear"
+        android:text="@string/ui_clear"
         android:visibility="gone" />
 
 </LinearLayout>

@@ -62,7 +62,7 @@ class DeviceControlFragment : Fragment() {
         
         // Device name header
         val nameView = TextView(requireContext()).apply {
-            text = "Device: $deviceName"
+            text = getString(R.string.ui_device_label, deviceName)
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
@@ -73,7 +73,7 @@ class DeviceControlFragment : Fragment() {
         
         // Settings display
         val settingsView = TextView(requireContext()).apply {
-            text = "Settings\nInactivity Timeout: 5min\nUSB Detection: Enabled\nAuto-Lock: Enabled"
+            text = getString(R.string.ui_device_settings_sample)
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
@@ -85,7 +85,7 @@ class DeviceControlFragment : Fragment() {
         
         // Lock button
         val lockButton = Button(requireContext()).apply {
-            text = "Lock Device"
+            text = getString(R.string.ui_lock_device)
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
@@ -96,7 +96,7 @@ class DeviceControlFragment : Fragment() {
         
         // Remote Reset button
         val resetButton = Button(requireContext()).apply {
-            text = "Reset Device"
+            text = getString(R.string.ui_reset_device)
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
@@ -119,25 +119,25 @@ class DeviceControlFragment : Fragment() {
     
     private fun showLockConfirmation() {
         AlertDialog.Builder(requireContext())
-            .setTitle("Lock Device?")
-            .setMessage("Lock '$deviceName' remotely?")
-            .setPositiveButton("Lock") { _, _ ->
+            .setTitle(R.string.ui_lock_device_confirm_title)
+            .setMessage(getString(R.string.ui_lock_device_confirm_message, deviceName))
+            .setPositiveButton(R.string.ui_lock) { _, _ ->
                 Log.i(TAG, "User confirmed lock")
                 // Call remoteControlManager.lockDeviceLocally()
             }
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton(R.string.cancel, null)
             .show()
     }
     
     private fun showResetConfirmation() {
         AlertDialog.Builder(requireContext())
-            .setTitle("Reset Device?")
-            .setMessage("Reset '$deviceName'? This will wipe all data and cannot be undone.")
-            .setPositiveButton("Reset") { _, _ ->
+            .setTitle(R.string.ui_reset_device_confirm_title)
+            .setMessage(getString(R.string.ui_reset_device_confirm_message, deviceName))
+            .setPositiveButton(R.string.ui_action_reset) { _, _ ->
                 Log.i(TAG, "User confirmed reset")
                 // Call remoteControlManager.sendRemoteReset(peer)
             }
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton(R.string.cancel, null)
             .show()
     }
 }
@@ -162,13 +162,13 @@ class LocalResetConfirmationDialog : DialogFragment() {
 
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
         return AlertDialog.Builder(requireContext())
-            .setTitle("Reset Device?")
-            .setMessage("Wipe all data? This cannot be undone.")
-            .setPositiveButton("Reset") { _, _ ->
+            .setTitle(R.string.ui_reset_device_confirm_title)
+            .setMessage(R.string.ui_wipe_all_data_confirm)
+            .setPositiveButton(R.string.ui_action_reset) { _, _ ->
                 Log.i(TAG, "Reset confirmed by user")
                 onConfirm?.invoke()
             }
-            .setNegativeButton("Cancel") { _, _ ->
+            .setNegativeButton(R.string.cancel) { _, _ ->
                 Log.d(TAG, "Reset cancelled by user")
                 onCancel?.invoke()
             }
@@ -196,16 +196,17 @@ class RemoteResetConfirmationDialog : DialogFragment() {
     }
 
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
-        val peerName = arguments?.getString(ARG_PEER_NAME) ?: "Remote Device"
+        val peerName = arguments?.getString(ARG_PEER_NAME)
+            ?: getString(R.string.device_name_remote_title_fallback)
         
         return AlertDialog.Builder(requireContext())
-            .setTitle("Remote Reset Request")
-            .setMessage("'$peerName' is requesting to reset this device. Wipe all data?")
-            .setPositiveButton("Confirm Reset") { _, _ ->
+            .setTitle(R.string.ui_remote_reset_request_title)
+            .setMessage(getString(R.string.ui_remote_reset_request_message, peerName))
+            .setPositiveButton(R.string.ui_confirm_reset) { _, _ ->
                 Log.i(TAG, "Remote reset confirmed")
                 onConfirm?.invoke()
             }
-            .setNegativeButton("Decline") { _, _ ->
+            .setNegativeButton(R.string.ui_decline) { _, _ ->
                 Log.d(TAG, "Remote reset declined")
                 onDecline?.invoke()
             }

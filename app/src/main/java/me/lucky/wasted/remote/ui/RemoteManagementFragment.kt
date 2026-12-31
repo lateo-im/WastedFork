@@ -1,5 +1,6 @@
 package me.lucky.wasted.remote.ui
 
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -44,6 +45,7 @@ import me.lucky.wasted.remote.domain.RemoteError
 import me.lucky.wasted.remote.domain.RemoteEvent
 import me.lucky.wasted.remote.domain.RemoteEventBus
 import me.lucky.wasted.remote.domain.RemoteException
+import me.lucky.wasted.remote.domain.RemoteReasonText
 import me.lucky.wasted.remote.domain.RemoteSyncStatus
 import me.lucky.wasted.remote.domain.SyncOutcome
 import me.lucky.wasted.trigger.shared.ForegroundService
@@ -157,13 +159,20 @@ class RemoteManagementFragment : Fragment() {
         notifications.isChecked = credentials.notificationsEnabled
         enrollmentSection.visibility = if (configStore.remoteEnabled) View.VISIBLE else View.GONE
         val enrolled = credentials.enrolled
-        enrollmentTitle.text = if (enrolled) "Device enrolled" else "4. Enroll this device"
-        enrollmentHint.text = if (enrolled) {
-            "This phone is linked to your owner account. Use Sync now or Reset enrollment below."
-        } else {
-            "In the dashboard, open Enroll a device → Create enrollment token, then paste it here. " +
-                "Each device needs its own token; it expires after 10 minutes."
-        }
+        enrollmentTitle.text = getString(
+            if (enrolled) {
+                R.string.remote_mgmt_device_enrolled_title
+            } else {
+                R.string.remote_mgmt_enroll_title
+            },
+        )
+        enrollmentHint.text = getString(
+            if (enrolled) {
+                R.string.remote_mgmt_enroll_hint_enrolled
+            } else {
+                R.string.remote_mgmt_enroll_hint_not_enrolled
+            },
+        )
         deviceName.visibility = if (enrolled) View.GONE else View.VISIBLE
         enrollmentToken.visibility = if (enrolled) View.GONE else View.VISIBLE
         claimEnrollment.visibility = if (enrolled) View.GONE else View.VISIBLE
@@ -173,38 +182,45 @@ class RemoteManagementFragment : Fragment() {
         testDashboard.isEnabled = !config?.websiteUrl.isNullOrBlank()
 
         // The screen renders saved values only; editing happens in the dialogs.
-        projectUrlValue.text = config?.projectUrl ?: draft?.projectUrl ?: "Not set"
+        projectUrlValue.text = config?.projectUrl
+            ?: draft?.projectUrl
+            ?: getString(R.string.remote_mgmt_not_set)
         val key = config?.publishableKey ?: draft?.publishableKey
         publishableKeyValue.text = if (key.isNullOrBlank()) {
-            "Publishable key: not set"
+            getString(R.string.remote_mgmt_publishable_not_set)
         } else {
-            "Publishable key: ${maskKey(key)}"
+            getString(R.string.remote_mgmt_publishable_masked, maskKey(key))
         }
-        websiteUrlValue.text = config?.websiteUrl?.takeIf { it.isNotBlank() } ?: "Not set"
+        websiteUrlValue.text = config?.websiteUrl?.takeIf { it.isNotBlank() }
+            ?: getString(R.string.remote_mgmt_not_set)
 
         val message = buildString {
             if (config == null) {
                 if (draft != null) {
-                    append("Supabase connection saved. Next: host the dashboard, paste its URL under 2. Dashboard URL, and tap Save dashboard URL.")
+                    append(getString(R.string.remote_mgmt_status_draft_saved))
                 } else {
-                    append("Not set up yet. Start with the setup wizard below.")
+                    append(getString(R.string.remote_mgmt_status_not_setup))
                 }
             } else {
-                append("Connection saved.")
+                append(getString(R.string.remote_mgmt_status_connection_saved))
                 if (!credentials.enrolled) {
-                    append("\nNext: enable Remote Management and claim an enrollment token.")
+                    append("\n")
+                    append(getString(R.string.remote_mgmt_status_next_enable_claim))
                 } else {
-                    append("\nThis device is enrolled.")
+                    append("\n")
+                    append(getString(R.string.remote_mgmt_status_enrolled))
                 }
             }
             val lastSync = credentials.lastSyncAt
             if (lastSync > 0) {
-                append("\nLast successful sync: ")
+                append("\n")
+                append(getString(R.string.remote_mgmt_status_last_sync_prefix))
                 append(java.text.DateFormat.getDateTimeInstance()
                     .format(java.util.Date(lastSync)))
             }
             if (configStore.remoteEnabled && credentials.enrolled) {
-                append("\nRemote sync is active while this device is unlocked.")
+                append("\n")
+                append(getString(R.string.remote_mgmt_status_active_while_unlocked))
             }
         }
         enrollmentStatus.text = message
@@ -238,9 +254,9 @@ class RemoteManagementFragment : Fragment() {
         )
 
         val dialog = MaterialAlertDialogBuilder(requireContext())
-            .setTitle("Supabase connection")
+            .setTitle(R.string.remote_mgmt_supabase_connection_title)
             .setView(dialogBinding.root)
-            .setPositiveButton("Save", null)
+            .setPositiveButton(R.string.ui_action_save, null)
             .setNegativeButton(android.R.string.cancel, null)
             .create()
 
@@ -272,12 +288,12 @@ class RemoteManagementFragment : Fragment() {
                     configStore.saveDraft(projectUrl, publishableKey)
                 }
                 if (!savedOk) {
-                    snackbar("Supabase connection could not be saved.")
+                    snackbar(getString(R.string.remote_mgmt_supabase_save_failed))
                     return@setOnClickListener
                 }
                 RemoteRuntime.reset()
                 dialog.dismiss()
-                snackbar("Supabase connection saved.")
+                snackbar(getString(R.string.remote_mgmt_supabase_saved))
                 // A different project means the saved dashboard URL almost certainly belongs to
                 // the previous one, so offer to clear it instead of quietly reusing it.
                 if (changed && existing?.websiteUrl?.isNotBlank() == true) {
@@ -297,27 +313,22 @@ class RemoteManagementFragment : Fragment() {
 
     private fun promptClearDashboardUrl() {
         MaterialAlertDialogBuilder(requireContext())
-            .setTitle("Clear the saved dashboard URL?")
-            .setMessage(
-                "The saved dashboard was built for a different Supabase project. Host the new " +
-                    "dashboard, then set its URL. Keeping the old one would open the wrong site.",
-            )
-            .setPositiveButton("Clear it") { _, _ ->
+            .setTitle(R.string.remote_mgmt_clear_url_title)
+            .setMessage(R.string.remote_mgmt_clear_url_message)
+            .setPositiveButton(R.string.remote_mgmt_clear_it) { _, _ ->
                 configStore.clearWebsiteUrl()
                 refreshState()
-                snackbar("Dashboard URL cleared.")
+                snackbar(getString(R.string.remote_mgmt_dashboard_url_cleared))
             }
-            .setNegativeButton("Keep", null)
+            .setNegativeButton(R.string.remote_mgmt_keep, null)
             .show()
     }
 
     private fun showEditDashboardDialog() {
         val dialogBinding = DialogRemoteFieldBinding.inflate(layoutInflater)
         val savedUrl = configStore.load()?.websiteUrl.orEmpty()
-        dialogBinding.hint.text =
-            "Paste the HTTPS URL of the hosted dashboard. If it is not hosted yet, use the setup " +
-                "wizard to generate the ZIP, then upload it to your Netlify project."
-        dialogBinding.field.hint = "Dashboard URL"
+        dialogBinding.hint.text = getString(R.string.remote_mgmt_dashboard_hint)
+        dialogBinding.field.hint = getString(R.string.ui_dashboard_url_label)
         dialogBinding.field.editText?.setText(savedUrl)
         dialogBinding.clear.setOnClickListener {
             dialogBinding.field.editText?.setText("")
@@ -325,9 +336,9 @@ class RemoteManagementFragment : Fragment() {
         dialogBinding.clear.visibility = if (savedUrl.isBlank()) View.GONE else View.VISIBLE
 
         val dialog = MaterialAlertDialogBuilder(requireContext())
-            .setTitle("Dashboard URL")
+            .setTitle(R.string.ui_dashboard_url_label)
             .setView(dialogBinding.root)
-            .setPositiveButton("Save", null)
+            .setPositiveButton(R.string.ui_action_save, null)
             .setNegativeButton(android.R.string.cancel, null)
             .create()
 
@@ -340,28 +351,31 @@ class RemoteManagementFragment : Fragment() {
                     configStore.clearWebsiteUrl()
                     RemoteRuntime.reset()
                     dialog.dismiss()
-                    snackbar("Dashboard URL cleared.")
+                    snackbar(getString(R.string.remote_mgmt_dashboard_url_cleared))
                     refreshState()
                     return@setOnClickListener
                 }
                 val uri = runCatching { java.net.URI(raw) }.getOrNull()
                 if (uri?.scheme != "https" || uri.host.isNullOrBlank()) {
-                    dialogBinding.field.error = "Enter a valid HTTPS URL."
+                    dialogBinding.field.error =
+                        getString(R.string.remote_mgmt_enter_valid_https)
                     return@setOnClickListener
                 }
                 val existing = configStore.load()
                 val draft = if (existing == null) configStore.loadDraft() else null
                 if (existing == null && draft == null) {
-                    dialogBinding.field.error = "Save the Supabase connection first."
+                    dialogBinding.field.error =
+                        getString(R.string.remote_mgmt_save_supabase_first)
                     return@setOnClickListener
                 }
                 if (!configStore.saveWebsiteUrl(raw)) {
-                    dialogBinding.field.error = "Could not save the dashboard URL."
+                    dialogBinding.field.error =
+                        getString(R.string.remote_mgmt_dashboard_url_save_failed)
                     return@setOnClickListener
                 }
                 RemoteRuntime.reset()
                 dialog.dismiss()
-                snackbar("Dashboard URL saved.")
+                snackbar(getString(R.string.remote_mgmt_dashboard_url_saved))
                 refreshState()
             }
         }
@@ -374,10 +388,10 @@ class RemoteManagementFragment : Fragment() {
         val projectUrl = saved?.projectUrl ?: draft?.projectUrl
         val publishableKey = saved?.publishableKey ?: draft?.publishableKey
         if (projectUrl == null || publishableKey == null) {
-            snackbar("Save the Supabase connection first.")
+            snackbar(getString(R.string.remote_mgmt_save_supabase_first))
             return
         }
-        snackbar("Testing Supabase connection…")
+        snackbar(getString(R.string.remote_mgmt_testing_supabase))
         scope.launch {
             val result = withContext(Dispatchers.IO) {
                 val repository = RemoteRuntime.repository(requireContext())
@@ -392,19 +406,18 @@ class RemoteManagementFragment : Fragment() {
             result.fold(
                 onSuccess = { anonymousEnabled ->
                     if (anonymousEnabled) {
-                        snackbar("Supabase connection OK. Anonymous sign-ins are enabled.")
+                        snackbar(getString(R.string.remote_mgmt_test_ok))
                     } else {
                         showAnonymousSignInsDialog()
                     }
                 },
                 onFailure = { error ->
-                    val message = when (error) {
-                        is RemoteException ->
-                            "Supabase connection failed: ${connectionErrorMessage(error.error)}"
-                        else ->
-                            "Supabase connection failed: ${error.message ?: "unknown error"}"
+                    val reason = when (error) {
+                        is RemoteException -> connectionErrorMessage(error.error)
+                        else -> error.message
+                            ?: getString(R.string.remote_mgmt_unknown_error)
                     }
-                    snackbar(message)
+                    snackbar(getString(R.string.remote_mgmt_connection_failed, reason))
                 },
             )
         }
@@ -412,20 +425,13 @@ class RemoteManagementFragment : Fragment() {
 
     private fun showAnonymousSignInsDialog() {
         MaterialAlertDialogBuilder(requireContext())
-            .setTitle("Anonymous sign-ins are off")
-            .setMessage(
-                "Remote Management uses anonymous sign-ins to give each device its own private " +
-                    "identity. That links a device to your account without storing your email or " +
-                    "password on it.\n\nIf you leave this off, your owner account and dashboard " +
-                    "still work, but this device cannot enroll or sync remote commands.\n\nEnable “Allow " +
-                    "anonymous sign-ins” in Supabase → Authentication → Providers if you want " +
-                    "Remote Management.",
-            )
-            .setPositiveButton("Open Auth settings") { _, _ ->
+            .setTitle(R.string.remote_mgmt_anon_off_title)
+            .setMessage(R.string.remote_mgmt_anon_off_message)
+            .setPositiveButton(R.string.remote_mgmt_open_auth_settings) { _, _ ->
                 projectAuthUrl()?.let(::openUrl)
-                    ?: snackbar("Save a valid project URL first.")
+                    ?: snackbar(getString(R.string.remote_mgmt_save_valid_project_url))
             }
-            .setNegativeButton("Not now", null)
+            .setNegativeButton(R.string.ui_not_now, null)
             .show()
     }
 
@@ -441,17 +447,18 @@ class RemoteManagementFragment : Fragment() {
         val raw = configStore.load()?.websiteUrl?.trim().orEmpty()
         if (raw.isEmpty()) {
             setDashboardTestVisual(false)
-            binding.dashboardStatus.text = "Set the dashboard URL first."
+            binding.dashboardStatus.text =
+                getString(R.string.remote_mgmt_dashboard_set_url_first)
             return
         }
         val uri = runCatching { java.net.URI(raw) }.getOrNull()
         if (uri?.scheme != "https" || uri.host.isNullOrBlank()) {
             setDashboardTestVisual(false)
-            binding.dashboardStatus.text = "Enter a valid HTTPS URL."
+            binding.dashboardStatus.text = getString(R.string.remote_mgmt_enter_valid_https)
             return
         }
         setDashboardTestVisual(false)
-        binding.dashboardStatus.text = "Checking…"
+        binding.dashboardStatus.text = getString(R.string.remote_mgmt_checking)
         scope.launch {
             val code = withContext(Dispatchers.IO) {
                 runCatching {
@@ -467,25 +474,30 @@ class RemoteManagementFragment : Fragment() {
             when {
                 code == null -> {
                     setDashboardTestVisual(false)
-                    binding.dashboardStatus.text = "Could not reach the dashboard. Check the URL and your connection."
+                    binding.dashboardStatus.text =
+                        getString(R.string.remote_mgmt_dashboard_unreachable)
                 }
                 code in 200..299 -> {
                     setDashboardTestVisual(true)
-                    binding.dashboardStatus.text = "Dashboard is reachable (HTTP $code)."
+                    binding.dashboardStatus.text =
+                        getString(R.string.remote_mgmt_dashboard_reachable, code)
                 }
                 code == 401 || code == 403 -> {
                     setDashboardTestVisual(false)
-                    binding.dashboardStatus.text =
-                        "Dashboard responded with HTTP $code. Make the hosted site public or disable password protection, then test again."
+                    binding.dashboardStatus.text = getString(
+                        R.string.remote_mgmt_dashboard_forbidden,
+                        code,
+                    )
                 }
                 code == 404 -> {
                     setDashboardTestVisual(false)
                     binding.dashboardStatus.text =
-                        "Dashboard responded with HTTP 404. Make sure the uploaded file is named index.html at the site root."
+                        getString(R.string.remote_mgmt_dashboard_404)
                 }
                 else -> {
                     setDashboardTestVisual(false)
-                    binding.dashboardStatus.text = "Dashboard responded with HTTP $code."
+                    binding.dashboardStatus.text =
+                        getString(R.string.remote_mgmt_dashboard_http, code)
                 }
             }
         }
@@ -503,35 +515,29 @@ class RemoteManagementFragment : Fragment() {
         if (key.length <= 16) key else "${key.take(12)}…${key.takeLast(4)}"
 
     private fun connectionErrorMessage(error: RemoteError): String = when (error) {
-        RemoteError.Network -> "network unavailable. Check your internet connection."
+        RemoteError.Network -> getString(R.string.remote_mgmt_conn_network)
         is RemoteError.RateLimited ->
-            "Supabase rate-limited the request. Wait a minute and try again."
+            getString(R.string.remote_mgmt_conn_rate_limited)
         is RemoteError.Server ->
-            "Supabase server error (${error.statusCode}). Try again shortly."
+            getString(R.string.remote_mgmt_conn_server, error.statusCode)
         RemoteError.Authentication ->
-            "Supabase rejected the key. Check the Project URL and publishable key."
+            getString(R.string.remote_mgmt_conn_auth)
         RemoteError.RlsDenied ->
-            "Supabase denied access. Check that setup.sql ran successfully."
+            getString(R.string.remote_mgmt_conn_rls)
         RemoteError.Conflict ->
-            "Supabase reported a configuration conflict."
+            getString(R.string.remote_mgmt_conn_conflict)
         RemoteError.Validation ->
-            "Supabase rejected the request. Check the Project URL and publishable key, and make sure the backend setup is complete."
+            getString(R.string.remote_mgmt_conn_validation)
         RemoteError.BackendUnavailable ->
-            "Supabase cannot find the backend function. Reload the schema cache or re-run the backend setup."
+            getString(R.string.remote_mgmt_conn_backend_unavailable)
         is RemoteError.Unknown ->
-            "unexpected Supabase error. Check the Project URL/key and Auth settings."
+            getString(R.string.remote_mgmt_conn_unexpected)
     }
 
     private fun showEnrollmentHelp() {
         MaterialAlertDialogBuilder(requireContext())
-            .setTitle("Enrollment buttons")
-            .setMessage(
-                "Claim enrollment — paste the one-time token from the dashboard. It links this phone to your owner account. Each token works once and expires after 10 minutes.\n\n" +
-                    "Sync now — asks the app to reconcile with Supabase immediately instead of waiting for the next automatic sync.\n\n" +
-                    "Reset enrollment — removes this phone's local device identity and saved remote session. It does not remove the device record from your dashboard; use Revoke there to stop its remote access. The record is kept for audit. You need a new token to enroll this phone again.\n\n" +
-                    "Turning Remote Management off stops sync but keeps this device enrolled. Use Reset enrollment when you want to remove the local identity.\n\n" +
-                    "Open dashboard — opens your hosted dashboard to create a token or manage this device.",
-            )
+            .setTitle(R.string.remote_mgmt_enrollment_help_title)
+            .setMessage(R.string.remote_mgmt_enrollment_help_message)
             .setPositiveButton(android.R.string.ok, null)
             .show()
     }
@@ -539,7 +545,7 @@ class RemoteManagementFragment : Fragment() {
     private fun openWebsite() {
         val url = configStore.load()?.websiteUrl
         if (url.isNullOrBlank()) {
-            snackbar("Host the generated dashboard first, then save its HTTPS URL here.")
+            snackbar(getString(R.string.remote_mgmt_host_dashboard_first))
             return
         }
         openUrl(url)
@@ -549,7 +555,7 @@ class RemoteManagementFragment : Fragment() {
         runCatching {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
         }.onFailure {
-            snackbar("No browser available.")
+            snackbar(getString(R.string.ui_no_browser))
         }
     }
 
@@ -559,7 +565,7 @@ class RemoteManagementFragment : Fragment() {
                 detachListeners()
                 binding.enableRemote.isChecked = false
                 attachListeners()
-                snackbar("Save the project URL, publishable key, and dashboard URL first (or use the setup wizard).")
+                snackbar(getString(R.string.remote_mgmt_save_all_first))
                 return
             }
             // First enablement locally forces Debug Mode ON before enrollment.
@@ -567,7 +573,7 @@ class RemoteManagementFragment : Fragment() {
                 detachListeners()
                 binding.enableRemote.isChecked = false
                 attachListeners()
-                snackbar("Could not persist Debug Mode; Remote Management was not enabled.")
+                snackbar(getString(R.string.remote_mgmt_debug_persist_enable_failed))
                 return
             }
         }
@@ -581,21 +587,17 @@ class RemoteManagementFragment : Fragment() {
     private fun setDebugMode(enabled: Boolean) {
         if (enabled) {
             if (!persistDebugMode(true)) {
-                snackbar("Could not persist Debug Mode.")
+                snackbar(getString(R.string.remote_mgmt_debug_persist_failed))
             }
             refreshState()
             return
         }
         MaterialAlertDialogBuilder(requireContext())
-            .setTitle("Turn Debug Mode OFF?")
-            .setMessage(
-                "While Debug Mode is OFF, dangerous commands (including a remote " +
-                    "Force Reset) can wipe this device. Only turn it off when you are " +
-                    "ready for real destructive actions.",
-            )
-            .setPositiveButton("Turn OFF") { _, _ ->
+            .setTitle(R.string.remote_mgmt_debug_off_title)
+            .setMessage(R.string.remote_mgmt_debug_off_message)
+            .setPositiveButton(R.string.remote_mgmt_turn_off) { _, _ ->
                 if (!persistDebugMode(false)) {
-                    snackbar("Could not persist Debug Mode.")
+                    snackbar(getString(R.string.remote_mgmt_debug_persist_failed))
                 }
                 refreshState()
             }
@@ -611,30 +613,32 @@ class RemoteManagementFragment : Fragment() {
 
     private fun claimEnrollment() {
         if (!configStore.remoteEnabled) {
-            snackbar("Enable Remote Management first.")
+            snackbar(getString(R.string.remote_mgmt_enable_remote_first))
             return
         }
         if (credentials.enrolled) {
-            snackbar("This device is already enrolled.")
+            snackbar(getString(R.string.remote_mgmt_already_enrolled))
             return
         }
         val token = binding.enrollmentToken.editText?.text?.toString()?.trim().orEmpty()
         if (token.length != 64 || token.any { it !in "0123456789abcdef" }) {
-            binding.enrollmentToken.error = "Enter the 64-character lowercase hex token"
+            binding.enrollmentToken.error =
+                getString(R.string.remote_mgmt_token_invalid)
             return
         }
         binding.enrollmentToken.error = null
         val deviceName = binding.deviceName.editText?.text?.toString()?.trim()
             .orEmpty()
-            .ifBlank { Build.MODEL ?: "Android device" }
+            .ifBlank { Build.MODEL ?: getString(R.string.remote_mgmt_android_device) }
             .take(80)
         binding.enrollmentProgress.visibility = View.VISIBLE
         binding.claimEnrollment.isEnabled = false
-        snackbar("Claiming enrollment…")
+        snackbar(getString(R.string.remote_mgmt_claiming_enrollment))
+        val appContext = requireContext().applicationContext
         scope.launch {
             val wasEnrolled = credentials.enrolled
             val message = withContext(Dispatchers.IO) {
-                val repository = RemoteRuntime.repository(requireContext())
+                val repository = RemoteRuntime.repository(appContext)
                 try {
                     repository.ensureAnonymousSession()
                     val device = repository.claimEnrollment(
@@ -652,9 +656,12 @@ class RemoteManagementFragment : Fragment() {
                     credentials.enrolled = true
                     credentials.appliedGlobalSettingsRevision = 0
                     credentials.appliedDeviceSettingsRevision = 0
-                    "Enrolled as ${device.name}."
+                    appContext.getString(R.string.remote_mgmt_enrolled_as, device.name)
                 } catch (e: Exception) {
-                    "Enrollment failed: ${enrollmentFailureReason(e)}"
+                    appContext.getString(
+                        R.string.remote_mgmt_enrollment_failed,
+                        enrollmentFailureReason(e, appContext),
+                    )
                 }
             }
             binding.enrollmentProgress.visibility = View.GONE
@@ -672,63 +679,72 @@ class RemoteManagementFragment : Fragment() {
      * Turns an enrollment failure into the next action. The sanitized reason alone ("request
      * rejected") does not tell the owner whether to make a new token, reset the device, or retry.
      */
-    private fun enrollmentFailureReason(e: Exception): String {
+    private fun enrollmentFailureReason(e: Exception, ctx: Context): String {
         val error = (e as? RemoteException)?.error
         return when (error) {
             is RemoteError.Conflict ->
-                "this token has expired or was already used. Create a new enrollment token in the " +
-                    "dashboard and try again."
+                ctx.getString(R.string.remote_mgmt_enroll_reason_conflict)
             RemoteError.Authentication ->
-                "this device's session is no longer valid. Tap Reset enrollment, then claim a new " +
-                    "token."
+                ctx.getString(R.string.remote_mgmt_enroll_reason_auth)
             RemoteError.RlsDenied ->
-                "the backend rejected the request. Check that setup.sql ran and that you are " +
-                    "claiming a token from your own dashboard."
+                ctx.getString(R.string.remote_mgmt_enroll_reason_rls)
             RemoteError.Validation ->
-                "the backend rejected this enrollment. Check the token was copied in full from " +
-                    "your dashboard, then try again."
+                ctx.getString(R.string.remote_mgmt_enroll_reason_validation)
             RemoteError.BackendUnavailable ->
-                "the backend function is still loading. Wait a few seconds and try again."
+                ctx.getString(R.string.remote_mgmt_enroll_reason_backend)
             is RemoteError.RateLimited ->
-                "too many attempts. Wait a minute and try again."
+                ctx.getString(R.string.remote_mgmt_enroll_reason_rate_limited)
             RemoteError.Network ->
-                "no network connection. Check your internet and try again."
+                ctx.getString(R.string.remote_mgmt_enroll_reason_network)
             is RemoteError.Server ->
-                "Supabase returned an error. Wait a moment and try again."
-            else -> e.message ?: "unexpected error."
+                ctx.getString(R.string.remote_mgmt_enroll_reason_server)
+            else -> e.message
+                ?: ctx.getString(R.string.remote_mgmt_enroll_reason_unexpected)
         }
     }
 
     private fun manualSync() {
         if (!configStore.canStartRemoteWork() || !credentials.enrolled) {
-            snackbar("Enable Remote Management and enroll first.")
+            snackbar(getString(R.string.remote_mgmt_enable_remote_and_enroll_first))
             return
         }
-        snackbar("Syncing…")
+        snackbar(getString(R.string.remote_mgmt_syncing))
         val ctx = requireContext()
         scope.launch {
             val message = withContext(Dispatchers.IO) {
                 val engine = RemoteEngine.create(ctx)
                 if (engine == null) {
-                    "Remote is not available."
+                    ctx.getString(R.string.remote_mgmt_remote_unavailable)
                 } else {
                     try {
                         when (val outcome = engine.runSync()) {
-                            is SyncOutcome.Success -> "Sync complete."
+                            is SyncOutcome.Success ->
+                                ctx.getString(R.string.remote_mgmt_sync_complete)
                             is SyncOutcome.Failed -> if (
                                 outcome.reason == "access denied" ||
                                 outcome.reason == "authentication failed"
                             ) {
-                                "Sync failed: this device could not restore its session. Check that it is still active in the dashboard."
+                                ctx.getString(
+                                    R.string.remote_mgmt_sync_session_restore_failed,
+                                )
                             } else {
-                                "Sync failed: ${outcome.reason}"
+                                ctx.getString(
+                                    R.string.remote_mgmt_sync_failed_reason,
+                                    RemoteReasonText.of(outcome.reason),
+                                )
                             }
-                            SyncOutcome.NotConfigured -> "Remote is not configured."
-                            SyncOutcome.NotEnrolled -> "Device is not enrolled."
-                            SyncOutcome.Coalesced -> "A sync is already running."
+                            SyncOutcome.NotConfigured ->
+                                ctx.getString(R.string.remote_mgmt_not_configured)
+                            SyncOutcome.NotEnrolled ->
+                                ctx.getString(R.string.remote_mgmt_not_enrolled)
+                            SyncOutcome.Coalesced ->
+                                ctx.getString(R.string.remote_mgmt_sync_already_running)
                         }
                     } catch (e: Exception) {
-                        "Sync failed: ${e.message}"
+                        ctx.getString(
+                            R.string.remote_mgmt_sync_failed_reason,
+                            e.message.orEmpty(),
+                        )
                     } finally {
                         engine.close()
                     }
@@ -741,22 +757,16 @@ class RemoteManagementFragment : Fragment() {
 
     private fun confirmResetEnrollment() {
         MaterialAlertDialogBuilder(requireContext())
-            .setTitle("Reset Remote Enrollment?")
-            .setMessage(
-                "This stops remote sync, clears the device session and the encrypted " +
-                    "remote journal/outbox, and rotates this device's installation ID. " +
-                    "The device record remains in your dashboard; revoke it there to stop remote access. " +
-                    "A fresh enrollment token from the dashboard is required. Local " +
-                    "settings, timers, Device Admin, and P2P are not affected.",
-            )
-            .setPositiveButton("Reset") { _, _ ->
+            .setTitle(R.string.remote_mgmt_reset_enrollment_title)
+            .setMessage(R.string.remote_mgmt_reset_enrollment_message)
+            .setPositiveButton(R.string.ui_action_reset) { _, _ ->
                 credentials.clearSession()
                 credentials.rotateInstallationId()
                 configStore.remoteEnabled = false
                 RemoteRuntime.reset()
                 RemoteDatabase.clear(requireContext())
                 Utils(requireContext()).updateForegroundRequiredEnabled()
-                snackbar("Remote enrollment reset.")
+                snackbar(getString(R.string.remote_mgmt_enrollment_reset_done))
                 refreshState()
             }
             .setNegativeButton(android.R.string.cancel, null)

@@ -19,14 +19,14 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Remote Management"
+                android:text="@string/remote_mgmt_title"
                 android:textAppearance="?attr/textAppearanceTitleMedium" />
 
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
-                android:text="Optional. Connects this device to your own Supabase project and dashboard. Off by default; no network work until enabled."
+                android:text="@string/remote_mgmt_subtitle"
                 android:textAppearance="?attr/textAppearanceBodySmall" />
 
             <com.google.android.material.card.MaterialCardView
@@ -47,14 +47,14 @@
                     <TextView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="Full factory reset setup recommended"
+                        android:text="@string/remote_mgmt_do_hint_title"
                         android:textAppearance="?attr/textAppearanceTitleSmall" />
 
                     <TextView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
-                        android:text="On Android 14+, Device Owner or Dhizuku enables full factory reset. Without a full-reset backend, remote/local resets still attempt root, Shizuku, and manual cleanup. Go to Home to configure a backend."
+                        android:text="@string/remote_mgmt_do_hint_body"
                         android:textAppearance="?attr/textAppearanceBodySmall" />
 
                     <com.google.android.material.button.MaterialButton
@@ -63,7 +63,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
-                        android:text="Go to Home setup" />
+                        android:text="@string/remote_mgmt_go_home_setup" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
@@ -84,14 +84,14 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="16dp"
-                    android:text="Setup wizard"
+                    android:text="@string/remote_mgmt_setup_wizard_title"
                     android:textAppearance="?attr/textAppearanceTitleSmall" />
 
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:text="Use it for first-time setup, to generate or regenerate the dashboard package, or to add this device to an existing backend. You can also enter the details directly below."
+                    android:text="@string/remote_mgmt_setup_wizard_desc"
                     android:textAppearance="?attr/textAppearanceBodySmall" />
 
                 <com.google.android.material.button.MaterialButton
@@ -100,7 +100,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:text="Open setup wizard" />
+                    android:text="@string/remote_mgmt_open_setup_wizard" />
             </LinearLayout>
 
             <Space
@@ -110,14 +110,14 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="1. Connect to your Supabase project"
+                android:text="@string/remote_mgmt_step1_title"
                 android:textAppearance="?attr/textAppearanceTitleSmall" />
 
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
-                android:text="In Supabase, open Connect (or Settings → API Keys) and copy the Project URL and publishable key. Never use the secret/service-role key."
+                android:text="@string/ui_supabase_connect_hint"
                 android:textAppearance="?attr/textAppearanceBodySmall" />
 
             <TextView
@@ -125,7 +125,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:text="Not set"
+                android:text="@string/remote_mgmt_not_set"
                 android:textAppearance="?attr/textAppearanceBodyMedium"
                 android:textIsSelectable="true" />
 
@@ -134,7 +134,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
-                android:text="Not set"
+                android:text="@string/remote_mgmt_not_set"
                 android:textAppearance="?attr/textAppearanceBodySmall"
                 android:textIsSelectable="true" />
 
@@ -143,7 +143,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:text="Edit Supabase connection" />
+                android:text="@string/remote_mgmt_edit_connection" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/testConnection"
@@ -151,14 +151,14 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:text="Test Supabase connection" />
+                android:text="@string/remote_mgmt_test_connection" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/openSupabase"
                 style="@style/Widget.Material3.Button.TextButton"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Open Supabase dashboard" />
+                android:text="@string/remote_mgmt_open_supabase_dashboard" />
 
             <Space
                 android:layout_width="match_parent"
@@ -167,21 +167,21 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="2. Dashboard URL"
+                android:text="@string/remote_mgmt_step2_title"
                 android:textAppearance="?attr/textAppearanceTitleSmall" />
 
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
-                android:text="Already hosted? Paste its HTTPS URL here and tap Test dashboard URL. If it is not hosted yet, use the setup wizard to generate the dashboard ZIP, then upload it to your Netlify project."
+                android:text="@string/remote_mgmt_dashboard_url_desc"
                 android:textAppearance="?attr/textAppearanceBodySmall" />
 
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
-                android:text="If the test returns HTTP 401 or 403, the site is private or password-protected. Make the Netlify project public (or disable password protection), then test again."
+                android:text="@string/remote_mgmt_dashboard_test_note"
                 android:textAppearance="?attr/textAppearanceBodySmall" />
 
             <TextView
@@ -189,7 +189,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:text="Not set"
+                android:text="@string/remote_mgmt_not_set"
                 android:textAppearance="?attr/textAppearanceBodyMedium"
                 android:textIsSelectable="true" />
 
@@ -198,7 +198,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:text="Edit dashboard URL" />
+                android:text="@string/remote_mgmt_edit_dashboard_url" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/testDashboard"
@@ -206,7 +206,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:text="Test dashboard URL" />
+                android:text="@string/remote_mgmt_test_dashboard_url" />
 
             <TextView
                 android:id="@+id/dashboardStatus"
@@ -220,7 +220,7 @@
                 style="@style/Widget.Material3.Button.TextButton"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Open dashboard" />
+                android:text="@string/remote_mgmt_open_dashboard" />
 
             <Space
                 android:layout_width="match_parent"
@@ -229,7 +229,7 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="3. This device"
+                android:text="@string/remote_mgmt_step3_title"
                 android:textAppearance="?attr/textAppearanceTitleSmall" />
 
             <com.google.android.material.materialswitch.MaterialSwitch
@@ -237,20 +237,20 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:text="Enable Remote Management"
+                android:text="@string/remote_mgmt_enable_remote"
                 android:textAppearance="?attr/textAppearanceBodyLarge" />
 
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Starts background sync on this device. Requires the connection above. After enabling, the enrollment token field appears below."
+                android:text="@string/remote_mgmt_enable_remote_desc"
                 android:textAppearance="?attr/textAppearanceBodySmall" />
 
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:text="Global settings control the Lock trigger, Lock delay, and USB trigger for every device that inherits them; a device override applies only to that device. Local changes are reported as this device's values but do not rewrite the account or device target. The Lock delay only runs while the Lock trigger is ON. Wipe data remains a local phone setting and is not changed by Remote Management."
+                android:text="@string/remote_mgmt_global_settings_desc"
                 android:textAppearance="?attr/textAppearanceBodySmall" />
 
             <com.google.android.material.materialswitch.MaterialSwitch
@@ -258,13 +258,13 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
-                android:text="Debug Mode"
+                android:text="@string/remote_mgmt_debug_mode"
                 android:textAppearance="?attr/textAppearanceBodyLarge" />
 
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="ON: wipes and dangerous commands are blocked, logged, and notified. OFF: real wipes are allowed; turning it off requires local confirmation. Defaults ON in debug builds and OFF in release builds; unreadable settings fail closed."
+                android:text="@string/remote_mgmt_debug_mode_desc"
                 android:textAppearance="?attr/textAppearanceBodySmall" />
 
             <com.google.android.material.materialswitch.MaterialSwitch
@@ -272,13 +272,13 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
-                android:text="Remote event notifications"
+                android:text="@string/remote_mgmt_notifications"
                 android:textAppearance="?attr/textAppearanceBodyLarge" />
 
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="On by default. Local alerts for settings applied, commands, Debug Mode changes, failures, the first sync, and sync restored after a reconnect. Turn off only if you do not want alerts."
+                android:text="@string/remote_mgmt_notifications_desc"
                 android:textAppearance="?attr/textAppearanceBodySmall" />
 
             <Space
@@ -295,7 +295,7 @@
                     android:id="@+id/enrollmentTitle"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="4. Enroll this device"
+                    android:text="@string/remote_mgmt_enroll_title"
                     android:textAppearance="?attr/textAppearanceTitleSmall" />
 
                 <TextView
@@ -303,7 +303,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:text="In the dashboard, open Enroll a device → Create enrollment token, then paste it here. Each device needs its own token; it expires after 10 minutes."
+                    android:text="@string/remote_mgmt_enroll_hint_not_enrolled"
                     android:textAppearance="?attr/textAppearanceBodySmall" />
 
                 <com.google.android.material.button.MaterialButton
@@ -312,7 +312,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:text="What do these buttons do?"
+                    android:text="@string/remote_mgmt_help_button"
                     app:icon="@drawable/ic_baseline_help_outline_24"
                     app:iconGravity="textStart" />
 
@@ -321,14 +321,14 @@
                     style="@style/Widget.Material3.Button.OutlinedButton"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Open dashboard" />
+                    android:text="@string/remote_mgmt_open_dashboard" />
 
                 <com.google.android.material.textfield.TextInputLayout
                     android:id="@+id/deviceName"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:hint="Device name (optional)">
+                    android:hint="@string/remote_mgmt_device_name_hint">
 
                     <com.google.android.material.textfield.TextInputEditText
                         android:layout_width="match_parent"
@@ -341,7 +341,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:text="Shown in the dashboard so you can recognize this phone. Leave blank to use the phone model."
+                    android:text="@string/remote_mgmt_device_name_desc"
                     android:textAppearance="?attr/textAppearanceBodySmall" />
 
                 <com.google.android.material.textfield.TextInputLayout
@@ -349,7 +349,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:hint="Enrollment token (from the dashboard)">
+                    android:hint="@string/remote_mgmt_token_hint">
 
                     <com.google.android.material.textfield.TextInputEditText
                         android:layout_width="match_parent"
@@ -371,7 +371,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:text="Claim enrollment" />
+                    android:text="@string/remote_mgmt_claim_enrollment" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/manualSync"
@@ -379,14 +379,14 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:text="Sync now" />
+                    android:text="@string/remote_mgmt_sync_now" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/resetEnrollment"
                     style="@style/Widget.Material3.Button.TextButton"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Reset enrollment" />
+                    android:text="@string/remote_mgmt_reset_enrollment_button" />
             </LinearLayout>
 
         </LinearLayout>

@@ -3,6 +3,7 @@ package me.lucky.wasted.p2p.protocol
 import me.lucky.wasted.admin.ResetResult
 import me.lucky.wasted.admin.wipe.WipeOutcome
 import me.lucky.wasted.admin.wipe.WipeReport
+import me.lucky.wasted.i18n.AppText
 
 /**
  * Pure P2P reset-command execution seam used after the paired-peer/auth ingress gate.
@@ -44,7 +45,9 @@ class P2PResetCommandHandler(
         val result = try {
             execute()
         } catch (exc: Throwable) {
-            ResetResult.Failed("Reset failed: ${exc.javaClass.simpleName}")
+            ResetResult.Failed(
+                AppText.text("p2p_reset_execute_failed", exc.javaClass.simpleName),
+            )
         }
         val execution = mapResult(result)
         try {
@@ -62,7 +65,7 @@ class P2PResetCommandHandler(
         fun mapResult(result: ResetResult): ExecutionResult = when (result) {
             is ResetResult.Initiated -> ExecutionResult(
                 success = true,
-                userMessage = "Device reset requested",
+                userMessage = AppText.text("p2p_reset_requested"),
                 ackStatus = "confirmed",
                 report = result.report,
             )
@@ -126,8 +129,7 @@ class P2PResetCommandHandler(
             val attempts = report.attempts.joinToString(", ") {
                 "${it.backendId} (${it.outcome.name.lowercase()})"
             }
-            return "Debug Mode blocked remaining backends after earlier attempts that may have " +
-                "performed destructive work: $attempts"
+            return AppText.text("p2p_debug_blocked_after_destructive", attempts)
         }
 
         /** Maps every RESET_ACK status to user-visible feedback; null means ignore unknown status. */
@@ -140,7 +142,7 @@ class P2PResetCommandHandler(
         ): String? {
             val cleanReason = reason?.trim()?.takeIf { it.isNotEmpty() }
             val reasonMentionsTimeout =
-                cleanReason?.contains("timed out", ignoreCase = true) == true
+                cleanReason?.let { containsAny(it, "timed out", "scadut", "timeout") } == true
             val hasTimedOutAttempt = attempts.any {
                 it.substringAfterLast(':').trim().equals("timed_out", ignoreCase = true)
             } || reasonMentionsTimeout
@@ -151,25 +153,20 @@ class P2PResetCommandHandler(
                 isMisleadingNoWorkClaim(cleanReason, hasTimedOutAttempt)
             val reasonSuffix = cleanReason
                 ?.takeUnless { reasonHasMisleadingNoWorkClaim }
-                ?.let { " ($it)" }
+                ?.let { AppText.text("p2p_ack_reason_suffix", it) }
                 .orEmpty()
             return when (status) {
-                "confirmed" -> "$deviceName confirmed the reset request"
+                "confirmed" -> AppText.text("p2p_ack_confirmed", deviceName)
                 "best_effort" -> if (hasTimedOutAttempt) {
-                    "$deviceName completed a best-effort wipe; full factory reset was not confirmed " +
-                        "(one or more attempts timed out)"
+                    AppText.text("p2p_ack_best_effort_timeout", deviceName)
                 } else {
-                    "$deviceName completed a best-effort wipe; " +
-                        "full factory reset was not initiated"
+                    AppText.text("p2p_ack_best_effort", deviceName)
                 }
                 "partial" -> {
                     val base = if (hasTimedOutAttempt) {
-                        "$deviceName partially wiped data or an attempt timed out " +
-                            "(possibly destructive) before Debug Mode blocked the remaining " +
-                            "backends; full factory reset was not confirmed"
+                        AppText.text("p2p_ack_partial_timeout", deviceName)
                     } else {
-                        "$deviceName partially wiped data before Debug Mode blocked the " +
-                            "remaining backends; full factory reset was not confirmed"
+                        AppText.text("p2p_ack_partial", deviceName)
                     }
                     base + reasonSuffix
                 }
@@ -179,28 +176,52 @@ class P2PResetCommandHandler(
                             val attemptsSuffix = if (attempts.isEmpty()) {
                                 ""
                             } else {
-                                " (attempts: ${attempts.joinToString(", ")})"
+                                AppText.text(
+                                    "p2p_ack_attempts_suffix",
+                                    attempts.joinToString(", "),
+                                )
                             }
-                            "$deviceName blocked the reset with Debug Mode ON before completing; " +
-                                "one or more earlier attempts timed out or ran and may have " +
-                                "performed destructive work" + attemptsSuffix + reasonSuffix
+                            AppText.text(
+                                "p2p_ack_debug_blocked_destructive",
+                                deviceName,
+                            ) + attemptsSuffix + reasonSuffix
                         }
                         attempts.isNotEmpty() ->
-                            "$deviceName blocked the reset with Debug Mode ON before completing; " +
-                                "earlier attempts: ${attempts.joinToString(", ")}" + reasonSuffix
-                        else -> "$deviceName blocked the reset with Debug Mode ON; " +
-                            "no destructive work was executed" + reasonSuffix
+                            AppText.text(
+                                "p2p_ack_debug_blocked_attempts",
+                                deviceName,
+                                attempts.joinToString(", "),
+                            ) + reasonSuffix
+                        else -> AppText.text(
+                            "p2p_ack_debug_blocked_none",
+                            deviceName,
+                        ) + reasonSuffix
                     }
                 }
-                "declined" -> "$deviceName declined the reset request"
-                "failed" -> cleanReason ?: "$deviceName could not start the reset"
+                "declined" -> AppText.text("p2p_ack_declined", deviceName)
+                "failed" -> cleanReason ?: AppText.text("p2p_ack_failed", deviceName)
                 else -> null
             }
         }
 
+        private fun containsAny(text: String, vararg needles: String): Boolean =
+            needles.any { text.contains(it, ignoreCase = true) }
+
         private fun isMisleadingNoWorkClaim(text: String, hasTimedOutAttempt: Boolean): Boolean =
-            text.contains("not executed", ignoreCase = true) ||
-                text.contains("no destructive work", ignoreCase = true) ||
-                (hasTimedOutAttempt && text.contains("not initiated", ignoreCase = true))
+            containsAny(
+                text,
+                "not executed",
+                "non è stato eseguito",
+                "non è stata eseguita",
+                "no destructive work",
+                "nessuna operazione distruttiva",
+                "alcuna operazione distruttiva",
+            ) ||
+                (hasTimedOutAttempt && containsAny(
+                    text,
+                    "not initiated",
+                    "non è stato avviato",
+                    "non è stata avviata",
+                ))
     }
 }

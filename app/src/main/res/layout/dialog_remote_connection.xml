@@ -9,7 +9,7 @@
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="In Supabase, open Connect (or Settings → API Keys) and copy the Project URL and publishable key. Never use the secret/service-role key."
+        android:text="@string/xml_remote_connection_hint"
         android:textAppearance="?attr/textAppearanceBodySmall" />
 
     <com.google.android.material.textfield.TextInputLayout
@@ -17,7 +17,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="12dp"
-        android:hint="Project URL">
+        android:hint="@string/ui_project_url_label">
 
         <com.google.android.material.textfield.TextInputEditText
             android:layout_width="match_parent"
@@ -30,7 +30,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
-        android:hint="Publishable key">
+        android:hint="@string/ui_publishable_key_label">
 
         <com.google.android.material.textfield.TextInputEditText
             android:layout_width="match_parent"

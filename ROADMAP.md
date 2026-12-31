@@ -1167,10 +1167,11 @@ version verification, tag, pre-release and asset re-hash checks passed as record
 
 **Status:** E1 (core) implemented (2026-12-30); E2 (in-app setup guide UI) implemented
 (2026-12-31); independent review-6 (2026-12-31) returned **NO-GO** on `7872d61`, and fix batch
-**F21** addresses all review-6 findings (local 584 JVM tests / 60 suites, builds/web green;
-independent re-verification pending). Not part of the published `v4.0.1` pre-release: no version
-bump, tag, or release for E1/E2/F21. D10–D16 unchanged. The parallel wipe/cancellation scheduler
-remains deferred/blocked until independent re-verification of E1 + E2 + F21 is complete.
+**F21** addresses all review-6 findings; Italian localization (owner request 2026-12-31) is
+implemented. Local gates after F21 + localization: 589 JVM tests / 61 suites, web 94/94, builds
+green; independent re-verification/review pending. Not part of the published `v4.0.1` pre-release:
+no version bump, tag, or release for E1/E2/F21/localization. D10–D16 unchanged. The parallel
+wipe/cancellation scheduler remains deferred/blocked until independent review is complete.
 
 **Goal:** show the user which wipe/setup backends are usable now and which can be
 installed/activated without pre-formatting the device (Android/API, Device Owner/Profile
@@ -1353,15 +1354,41 @@ bump, tag, or release (`v4.0.1` remains the published pre-release). Review-6
       and [wrapper validation run 52917922909](https://github.com/lateo-im/WastedFork/actions/runs/52917922909)
       succeeded. Independent re-verification pending; no version bump/tag/release.
 
-**Sequencing:** independent re-verification of E1 + E2 + F21 must return **GO** before preparing
-the next feature release. The parallel wipe/cancellation scheduler remains a later future
-enhancement and is deferred until that re-verification (D16); do not implement it in E1/E2/F21.
+### F22 — Italian localization (owner request 2026-12-31)
+
+**Status:** Implemented and locally verified; independent review pending; no version bump, tag, or
+release (`v4.0.1` remains the published pre-release).
+
+- Completed `app/src/main/res/values-it/strings.xml` (1024 keys; placeholder parity with
+  `values/strings.xml`; no missing/duplicate keys) and extracted remaining hardcoded user-visible
+  UI strings into default and Italian resources across setup guide, provisioning, wipe/status,
+  P2P, remote management, triggers, and settings.
+- Added keyed `i18n/AppText` + `i18n/AppTextDefaults` for pure Android-free components:
+  `Application.attachBaseContext` installs a resource resolver so Android runs show localized
+  strings, while JVM tests/non-Android fallbacks keep English defaults. Localized wipe/P2P/remote
+  outcome wording keeps timeout/partial honesty with English+Italian safety keywords; protocol
+  status values and canonical internal reasons are unchanged.
+- Added `LocalizationParityTest` (5 tests: Italian key/placeholder completeness, English default
+  parity, resolver fallback/localization, Italian misleading-reason filtering for timeout ACKs,
+  Italian clean Debug Mode blocked wording).
+- Updated affected tests/guards for resource-backed copy (`SetupHelperPolicyGuardTest`,
+  `P2PLocalResetRunnerTest`) without weakening coverage.
+- **Local evidence (2026-12-31):** `testDebugUnitTest` — PASS 589 tests / 61 suites, 0
+  failures/errors/skipped; `assembleDebug` and unsigned `assembleRelease` — PASS; web tests 94/94 —
+  PASS; generated assets inspected and restored. No device/emulator/ADB/wipe was used. No new
+  permission/dependency/build-stack change; commit/CI evidence recorded after push; independent
+  review pending; `v4.0.1` unchanged.
+
+**Sequencing:** independent review/re-verification of E1 + E2 + F21 + F22 (Italian localization)
+must return **GO** before preparing the next feature release. The parallel wipe/cancellation
+scheduler remains a later future enhancement and is deferred until that review (D16); do not
+implement it in E1/E2/F21/F22.
 
 ## Future enhancements (not pre-stable gates)
 
-- **Parallel wipe/cancellation attempts (deferred per D16 — E1 + E2 + F21 implemented, blocked until
-  independent re-verification is complete; future feature release; owner request 2026-12-29; owner
-  direction refined 2026-12-31; not v4.0.1):** design and implement a future version (not
+- **Parallel wipe/cancellation attempts (deferred per D16 — E1 + E2 + F21 + F22 implemented,
+  blocked until independent review is complete; future feature release; owner request 2026-12-29;
+  owner direction refined 2026-12-31; not v4.0.1):** design and implement a future version (not
   `v4.0.1`; for example a later feature release such as 4.1.0/5.0.0, version to be decided) that
   stays faithful to the "maximize erasure" mission. Design is pending and requires a dedicated
   review/owner decision before implementation; do not implement now. Owner direction for the next

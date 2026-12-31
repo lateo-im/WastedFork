@@ -91,7 +91,9 @@ class SettingsFragment : Fragment() {
             .setTitle(R.string.lock_now_confirm_title)
             .setMessage(R.string.lock_now_confirm_message)
             .setNegativeButton(android.R.string.cancel, null)
-            .setPositiveButton("Continue") { _, _ -> confirmLockNowAgain() }
+            .setPositiveButton(R.string.ui_action_continue) { _, _ ->
+                confirmLockNowAgain()
+            }
             .show()
     }
 

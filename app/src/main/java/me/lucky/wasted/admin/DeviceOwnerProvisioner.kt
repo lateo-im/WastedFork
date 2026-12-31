@@ -12,6 +12,7 @@ import me.lucky.wasted.admin.privilege.PrivilegedShell
 import me.lucky.wasted.admin.privilege.ShellReadiness
 import me.lucky.wasted.admin.privilege.ShellResult
 import me.lucky.wasted.admin.wipe.DeviceOwnerStatus
+import me.lucky.wasted.i18n.AppText
 import me.lucky.wasted.shizuku.ShizukuManager
 
 sealed class ProvisioningResult {
@@ -119,7 +120,9 @@ class SharedPrefsPendingSetupSnapshotStore(
         if (editor.commit()) {
             PendingSetupSnapshotWrite.Ok
         } else {
-            PendingSetupSnapshotWrite.Failed("SharedPreferences commit returned false")
+            PendingSetupSnapshotWrite.Failed(
+                AppText.text("owner_setup_shared_prefs_commit_failed"),
+            )
         }
     } catch (t: Throwable) {
         PendingSetupSnapshotWrite.Failed(t.describe())
@@ -152,11 +155,17 @@ class ShellDeviceOwnerSetupState(
             ),
         )
         if (!result.isSuccess) {
-            return SetupStateRead.Failed(result.diagnostic.ifBlank { "settings get failed" })
+            return SetupStateRead.Failed(
+                result.diagnostic.ifBlank {
+                    AppText.text("owner_setup_settings_get_failed")
+                },
+            )
         }
         val raw = result.stdout.trim()
         if (raw.isEmpty()) {
-            return SetupStateRead.Failed("settings get returned no value")
+            return SetupStateRead.Failed(
+                AppText.text("owner_setup_settings_get_no_value"),
+            )
         }
         return SetupStateRead.Value(raw)
     }
@@ -207,7 +216,11 @@ class ShellDeviceOwnerSetupState(
         if (isSuccess) {
             SetupStateWrite.Ok
         } else {
-            SetupStateWrite.Failed(diagnostic.ifBlank { "settings command failed" })
+            SetupStateWrite.Failed(
+                diagnostic.ifBlank {
+                    AppText.text("owner_setup_settings_cmd_failed")
+                },
+            )
         }
 
     companion object {
@@ -241,7 +254,7 @@ class DeviceOwnerProvisioner(
         } catch (t: Throwable) {
             return ProvisioningResult.Failed(
                 ProvisioningResult.FailureReason.UNEXPECTED_ERROR,
-                "Could not check current Device Owner status: ${t.describe()}",
+                AppText.text("owner_setup_check_status_failed", t.describe()),
             )
         }
         if (alreadyOwner) return ProvisioningResult.AlreadyDeviceOwner
@@ -262,8 +275,7 @@ class DeviceOwnerProvisioner(
             is SetupStateRead.Value -> snapshot.raw
             is SetupStateRead.Failed -> return ProvisioningResult.Failed(
                 ProvisioningResult.FailureReason.SETUP_STATE_READ_FAILED,
-                "Could not read secure $SETUP_STATE_KEY before provisioning; nothing was changed. " +
-                    "Details: ${snapshot.detail}",
+                AppText.text("owner_setup_read_state_failed", snapshot.detail),
             )
         }
 
@@ -275,8 +287,7 @@ class DeviceOwnerProvisioner(
         if (markerResult is PendingSetupSnapshotWrite.Failed) {
             return ProvisioningResult.Failed(
                 ProvisioningResult.FailureReason.SETUP_STATE_SNAPSHOT_FAILED,
-                "Could not persist the secure $SETUP_STATE_KEY snapshot before provisioning; " +
-                    "nothing was changed. Details: ${markerResult.detail}",
+                AppText.text("owner_setup_persist_snapshot_failed", markerResult.detail),
             )
         }
 
@@ -291,20 +302,22 @@ class DeviceOwnerProvisioner(
             outcome = when (setResult) {
                 is SetupStateWrite.Failed -> ProvisioningResult.Failed(
                     ProvisioningResult.FailureReason.SETUP_STATE_WRITE_FAILED,
-                    "Could not temporarily set secure $SETUP_STATE_KEY to 0; provisioning was not " +
-                        "attempted. Details: ${setResult.detail}",
+                    AppText.text("owner_setup_set_zero_failed", setResult.detail),
                 )
                 SetupStateWrite.Ok -> attemptProvisioning()
             }
         } catch (t: Throwable) {
             outcome = ProvisioningResult.Failed(
                 ProvisioningResult.FailureReason.UNEXPECTED_ERROR,
-                "Device Owner provisioning failed unexpectedly: ${t.describe()}",
+                AppText.text("owner_setup_unexpected_failed", t.describe()),
             )
         } finally {
             val restoreResult = restoreAndVerify(snapshotValue)
             if (restoreResult is SetupStateWrite.Failed) {
-                warnings += "Warning: failed to restore secure $SETUP_STATE_KEY: ${restoreResult.detail}"
+                warnings += AppText.text(
+                    "owner_setup_warning_restore_failed",
+                    restoreResult.detail,
+                )
                 Log.e(
                     TAG,
                     "Failed to restore secure $SETUP_STATE_KEY: ${restoreResult.detail}",
@@ -316,8 +329,10 @@ class DeviceOwnerProvisioner(
                     PendingSetupSnapshotWrite.Failed(t.describe())
                 }
                 if (clearResult is PendingSetupSnapshotWrite.Failed) {
-                    warnings += "Warning: restored secure $SETUP_STATE_KEY but could not clear the " +
-                        "pending recovery marker: ${clearResult.detail}"
+                    warnings += AppText.text(
+                        "owner_setup_warning_clear_marker_failed",
+                        clearResult.detail,
+                    )
                     Log.e(
                         TAG,
                         "Could not clear pending setup snapshot marker: ${clearResult.detail}",
@@ -354,8 +369,7 @@ class DeviceOwnerProvisioner(
             PendingSetupSnapshotRead.None -> return null
             is PendingSetupSnapshotRead.Failed -> return ProvisioningResult.Failed(
                 ProvisioningResult.FailureReason.SETUP_STATE_SNAPSHOT_FAILED,
-                "Could not read the pending secure $SETUP_STATE_KEY snapshot marker. " +
-                    "Provisioning was not attempted. Details: ${pending.detail}",
+                AppText.text("owner_setup_read_pending_marker_failed", pending.detail),
             )
             is PendingSetupSnapshotRead.Pending -> pending.rawValue
         }
@@ -367,8 +381,10 @@ class DeviceOwnerProvisioner(
             )
             return ProvisioningResult.Failed(
                 ProvisioningResult.FailureReason.SETUP_STATE_RESTORE_FAILED,
-                "A previous provisioning attempt was interrupted and secure $SETUP_STATE_KEY " +
-                    "could not be restored to the saved value. Details: ${restoreResult.detail}",
+                AppText.text(
+                    "owner_setup_recover_restore_failed",
+                    restoreResult.detail,
+                ),
             )
         }
         val clearResult = try {
@@ -406,7 +422,11 @@ class DeviceOwnerProvisioner(
         return when (readBack) {
             is SetupStateRead.Failed ->
                 SetupStateWrite.Failed(
-                    "could not verify restore of '$expected': ${readBack.detail}",
+                    AppText.text(
+                        "owner_setup_verify_restore_read_failed",
+                        expected,
+                        readBack.detail,
+                    ),
                 )
             is SetupStateRead.Value -> {
                 val actual = readBack.raw.trim()
@@ -414,7 +434,11 @@ class DeviceOwnerProvisioner(
                     SetupStateWrite.Ok
                 } else {
                     SetupStateWrite.Failed(
-                        "restore verification failed: expected '$expected' but read '$actual'",
+                        AppText.text(
+                            "owner_setup_verify_restore_mismatch",
+                            expected,
+                            actual,
+                        ),
                     )
                 }
             }
@@ -432,7 +456,7 @@ class DeviceOwnerProvisioner(
             Log.i(TAG, "Device Owner provisioned via privileged binder")
             return ProvisioningResult.Provisioned(
                 ProvisioningResult.Method.PRIVILEGED_BINDER,
-                "Wasted is now Device Owner (privileged binder).",
+                AppText.text("owner_setup_provisioned_binder"),
             )
         }
 
@@ -448,11 +472,11 @@ class DeviceOwnerProvisioner(
                 val suffix = if (cliResult.isSuccess) {
                     ""
                 } else {
-                    " (diagnostic: ${cliResult.diagnostic})"
+                    AppText.text("owner_setup_diag_suffix", cliResult.diagnostic)
                 }
                 ProvisioningResult.Provisioned(
                     ProvisioningResult.Method.CLI_FALLBACK,
-                    "Wasted is now Device Owner (dpm CLI fallback)$suffix.",
+                    AppText.text("owner_setup_provisioned_cli", suffix),
                 )
             }
             !cliResult.isSuccess -> ProvisioningResult.Failed(
@@ -461,9 +485,12 @@ class DeviceOwnerProvisioner(
             )
             else -> ProvisioningResult.Failed(
                 ProvisioningResult.FailureReason.OWNERSHIP_NOT_CONFIRMED,
-                "The provisioning command finished, but Android does not confirm Wasted as Device " +
-                    "Owner. Check for accounts, managed profiles, or an existing owner and try again. " +
-                    "Diagnostic: ${cliResult.diagnostic.ifBlank { "no command output" }}",
+                AppText.text(
+                    "owner_setup_not_confirmed",
+                    cliResult.diagnostic.ifBlank {
+                        AppText.text("owner_setup_no_command_output")
+                    },
+                ),
             )
         }
     }
@@ -473,21 +500,19 @@ class DeviceOwnerProvisioner(
             ShellReadiness.READY -> null
             ShellReadiness.SHIZUKU_NOT_RUNNING -> ProvisioningResult.Failed(
                 ProvisioningResult.FailureReason.SHIZUKU_NOT_RUNNING,
-                "Shizuku is not running. Open Shizuku and start it via Wireless Debugging, then try again.",
+                AppText.text("owner_setup_shizuku_not_running"),
             )
             ShellReadiness.SHIZUKU_PERMISSION_MISSING -> ProvisioningResult.Failed(
                 ProvisioningResult.FailureReason.SHIZUKU_PERMISSION_MISSING,
-                "Shizuku permission has not been granted. Grant permission in the Wasted setup " +
-                    "card, then try again.",
+                AppText.text("owner_setup_shizuku_permission"),
             )
             ShellReadiness.SHELL_NOT_CONNECTED -> ProvisioningResult.Failed(
                 ProvisioningResult.FailureReason.SHELL_NOT_CONNECTED,
-                "Shizuku shell is not connected yet. Wait a moment and try again.",
+                AppText.text("owner_setup_shell_not_connected"),
             )
             ShellReadiness.UNAVAILABLE -> ProvisioningResult.Failed(
                 ProvisioningResult.FailureReason.SHELL_UNAVAILABLE,
-                "The Shizuku shell is unavailable on this device. Open Shizuku, make sure it is " +
-                    "running and permitted, then try again.",
+                AppText.text("owner_setup_shell_unavailable"),
             )
         }
 
@@ -517,33 +542,26 @@ class DeviceOwnerProvisioner(
         val lower = output.lowercase()
         val binderDetail = when (binderOutcome) {
             is BinderProvisioningOutcome.Failed ->
-                " Privileged binder attempt: ${binderOutcome.reason}."
+                AppText.text("owner_setup_cli_binder_detail", binderOutcome.reason)
             is BinderProvisioningOutcome.Unsupported ->
-                " Privileged binder attempt: ${binderOutcome.reason}."
+                AppText.text("owner_setup_cli_binder_detail", binderOutcome.reason)
             BinderProvisioningOutcome.Success -> ""
         }
         val diagnostic = if (output.isNotEmpty()) output else result.diagnostic
         return when {
-            lower.contains("account") -> buildString {
-                append("Device Owner was not set because the phone still has accounts registered.\n\n")
-                append("Remove every account in Settings → Accounts (including Gmail, Samsung, and ")
-                append("Google), reboot the phone, then try again.\n\n")
-                append("Details: ").append(diagnostic).append(binderDetail)
-            }
+            lower.contains("account") ->
+                AppText.text("owner_setup_cli_account", diagnostic, binderDetail)
             lower.contains("managed profile") ||
                 lower.contains("work profile") ||
-                (lower.contains("profile") && lower.contains("owner")) -> buildString {
-                append("Device Owner was not set because a managed profile or another profile ")
-                append("owner exists on this phone.\n\n")
-                append("Remove the work/managed profile from Settings, then try again.\n\n")
-                append("Details: ").append(diagnostic).append(binderDetail)
-            }
-            lower.contains("already") && lower.contains("owner") -> buildString {
-                append("A device or profile owner is already set on this phone.\n\n")
-                append("A factory reset is required before Wasted can become Device Owner.\n\n")
-                append("Details: ").append(diagnostic).append(binderDetail)
-            }
-            else -> "Device Owner setup failed: $diagnostic.$binderDetail".trim()
+                (lower.contains("profile") && lower.contains("owner")) ->
+                AppText.text("owner_setup_cli_profile", diagnostic, binderDetail)
+            lower.contains("already") && lower.contains("owner") ->
+                AppText.text("owner_setup_cli_owner_exists", diagnostic, binderDetail)
+            else -> AppText.text(
+                "owner_setup_cli_failed",
+                diagnostic,
+                binderDetail,
+            ).trim()
         }
     }
 
@@ -598,7 +616,7 @@ class DeviceOwnerProvisioner(
             override fun execute(argv: List<String>, timeoutMs: Long): ShellResult =
                 ShellResult(
                     exitCode = null,
-                    processError = "Shizuku shell is unavailable",
+                    processError = AppText.text("shizuku_shell_unavailable"),
                 )
         }
     }

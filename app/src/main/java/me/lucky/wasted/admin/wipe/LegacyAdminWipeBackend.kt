@@ -6,6 +6,7 @@ import android.content.Context
 import android.os.Build
 
 import me.lucky.wasted.admin.DeviceAdminReceiver
+import me.lucky.wasted.i18n.AppText
 
 interface LegacyAdminStatus {
     val sdkInt: Int
@@ -38,16 +39,19 @@ class LegacyAdminWipeBackend(
         if (status.sdkInt >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             result(
                 WipeOutcome.NOT_APPLICABLE,
-                "Legacy Device Admin wipe is not available on Android 14+",
+                AppText.text("wipe_legacy_not_available"),
             )
         } else if (!status.isAdminActive) {
-            result(WipeOutcome.NOT_APPLICABLE, "Device Admin is not active")
+            result(WipeOutcome.NOT_APPLICABLE, AppText.text("wipe_admin_not_active"))
         } else {
             wipeApi.wipeData(WipeFlags.legacy(status.sdkInt))
-            result(WipeOutcome.ACCEPTED, "Full device reset accepted")
+            result(WipeOutcome.ACCEPTED, AppText.text("wipe_full_accepted"))
         }
     } catch (e: Throwable) {
-        result(WipeOutcome.FAILED, wipeFailureMessage(e, "Device Admin wipe failed"))
+        result(
+            WipeOutcome.FAILED,
+            wipeFailureMessage(e, AppText.text("wipe_legacy_failed")),
+        )
     }
 
     private fun isAvailable(): Boolean =

@@ -140,6 +140,18 @@ Run only checks that cannot destroy user data. Helpful coverage:
     redacted counts/state identifiers and never raw `dumpsys` output, account names, or emails.
     Record which blockers were reported as unknown (expected when Shizuku is not ready or OEM
     `dumpsys` output is not recognized).
+- **Italian localization (F22, requires an unpublished debug build from the current commit):** with
+  the device language set to Italiano and Debug Mode **ON**, verify Home/toggle/labels, the Setup
+  guide (Device Owner first; Shizuku-only-setup-bridge/Android-14+ wording; details/steps/warnings),
+  root/Dhizuku/Files Access dialogs, P2P pairing/reset wording, Remote Management setup/status and
+  notification strings are Italian and placeholders/plural values display correctly. Trigger
+  blocked/local reset flows must still show honest timeout/partial/Debug Mode wording (never a
+  clean "no destructive work" claim after a timed-out or possibly destructive attempt); canonical
+  task/manifest labels (`nav_*`, notification channels) and untranslated technical names
+  (Shizuku, Dhizuku, Device Owner, ADB, P2P, Debug Mode) may remain as designed. Compare strings
+  with `app/src/main/res/values-it/strings.xml`; report untranslated/ambiguous strings without
+  sharing personal data. Do not disable Debug Mode or run destructive checks on non-sacrificial
+  hardware.
 - **P2P pairing (no real reset):** pair/unpair two test phones if available; send settings; verify
   pairing/revocation gates (a revoked, unpaired, or unauthenticated/uncertified peer reset command
   is rejected); send a reset command between paired devices while the receiving device has Debug
@@ -253,6 +265,6 @@ coverage/sign-off is sufficient, or explicitly records risk acceptance. Until th
 a pre-release (D9/D14/OPEN-2). Accepted limitations remain D10 (DPS mirror confidentiality / no
 protected-storage dependency) and D13 (direct-boot `force_reset` at-least-once; normal mode
 exactly-once); no parallel wipe scheduling is included in v4.0.1. Post-v4.0.1 E1/E2/review-6/F21
-work is unreleased; review-6 returned NO-GO on `7872d61`, F21 fixes its findings, and independent
-re-verification plus the next feature release gate are pending; the E1/E2 tester checks above
-require an unpublished debug build from the current commit.
+work and F22 Italian localization are unreleased; review-6 returned NO-GO on `7872d61`, F21 fixes
+its findings, and independent review plus the next feature release gate are pending; the E1/E2/F22
+tester checks above require an unpublished debug build from the current commit.

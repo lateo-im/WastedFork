@@ -5,6 +5,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 
 import me.lucky.wasted.admin.ResetResult
+import me.lucky.wasted.i18n.AppText
 
 /**
  * Pure sequencing logic for wipe backends.
@@ -82,8 +83,10 @@ class WipeOrchestrator(
             val attempt = if (remainingBudgetMs <= 0L) {
                 timedOutResult(
                     backend = backend,
-                    message = "Best-effort budget of " +
-                        "${timeoutPolicy.bestEffortOverallBudgetMs} ms exhausted before attempt",
+                    message = AppText.text(
+                        "wipe_orchestrator_budget_exhausted",
+                        timeoutPolicy.bestEffortOverallBudgetMs,
+                    ),
                 )
             } else {
                 attemptWithWatchdog(
@@ -119,8 +122,10 @@ class WipeOrchestrator(
                 backendId = backendId,
                 capability = capability,
                 outcome = WipeOutcome.FAILED,
-                message = "A previous $backendId attempt is still running; " +
-                    "duplicate destructive call skipped",
+                message = AppText.text(
+                    "wipe_orchestrator_duplicate_attempt",
+                    backendId,
+                ),
             )
         }
 
@@ -147,7 +152,10 @@ class WipeOrchestrator(
                 capability = capability,
                 outcome = WipeOutcome.FAILED,
                 message = e.message?.trim()?.takeIf { it.isNotEmpty() }
-                    ?: "Could not start watchdog worker (${e.javaClass.simpleName})",
+                    ?: AppText.text(
+                        "wipe_orchestrator_watchdog_start_failed",
+                        e.javaClass.simpleName,
+                    ),
             )
         }
 
@@ -162,8 +170,10 @@ class WipeOrchestrator(
                 backendId = backendId,
                 capability = capability,
                 outcome = WipeOutcome.TIMED_OUT,
-                message = "Backend timed out after $effectiveTimeoutMs ms; " +
-                    "result not accepted or confirmed",
+                message = AppText.text(
+                    "wipe_orchestrator_timed_out",
+                    effectiveTimeoutMs,
+                ),
             )
         }
 
@@ -173,14 +183,17 @@ class WipeOrchestrator(
                 capability = capability,
                 outcome = WipeOutcome.FAILED,
                 message = e.message?.trim()?.takeIf { it.isNotEmpty() }
-                    ?: "Backend threw ${e.javaClass.simpleName}",
+                    ?: AppText.text(
+                        "wipe_orchestrator_backend_threw",
+                        e.javaClass.simpleName,
+                    ),
             )
         }
         return resultRef.get() ?: WipeAttemptResult(
             backendId = backendId,
             capability = capability,
             outcome = WipeOutcome.FAILED,
-            message = "Backend returned no result",
+            message = AppText.text("wipe_orchestrator_no_result"),
         )
     }
 
@@ -221,7 +234,11 @@ class WipeOrchestrator(
         }
         val blockedIds = remainingBackends.map { backendMetadata(it).first }
         val blocked = blockedIds.joinToString(", ")
-        val suffix = if (blocked.isEmpty()) "" else " Remaining blocked: $blocked."
+        val suffix = if (blocked.isEmpty()) {
+            ""
+        } else {
+            AppText.text("wipe_orchestrator_remaining_blocked", blocked)
+        }
         val hasCompletedAttempt = attempts.any { it.outcome == WipeOutcome.COMPLETED }
         val hasTimedOutAttempt = attempts.any { it.outcome == WipeOutcome.TIMED_OUT }
         val baseMessage = when {
@@ -264,26 +281,23 @@ class WipeOrchestrator(
     }
 
     companion object {
-        const val DEBUG_BLOCKED_MESSAGE =
-            "Debug Mode is ON — device reset was not executed"
-        const val INITIATED_MESSAGE = "Device reset initiated"
-        const val BEST_EFFORT_MESSAGE =
-            "Best-effort wipe completed; full factory reset was not initiated"
-        const val BEST_EFFORT_TIMEOUT_MESSAGE =
-            "Best-effort wipe completed; full factory reset was not confirmed " +
-                "(one or more attempts timed out)"
-        const val PARTIAL_DEBUG_BLOCKED_MESSAGE =
-            "Partial best-effort wipe completed before Debug Mode turned ON; " +
-                "remaining backends were blocked and full factory reset was not initiated."
-        const val PARTIAL_TIMEOUT_DEBUG_BLOCKED_MESSAGE =
-            "Partial wipe attempt: one or more backends timed out and may have performed " +
-                "destructive work before Debug Mode turned ON; remaining backends were blocked " +
-                "and full factory reset was not confirmed."
-        const val PARTIAL_COMPLETED_TIMEOUT_DEBUG_BLOCKED_MESSAGE =
-            "Partial best-effort wipe completed and one or more backends timed out and may have " +
-                "performed destructive work before Debug Mode turned ON; remaining backends " +
-                "were blocked and full factory reset was not confirmed."
-        const val NOT_SUPPORTED_MESSAGE = "No wipe backend is available on this device"
-        const val DEFAULT_FAILED_MESSAGE = "Reset failed — no wipe backend completed"
+        val DEBUG_BLOCKED_MESSAGE: String
+            get() = AppText.text("wipe_orchestrator_debug_blocked")
+        val INITIATED_MESSAGE: String
+            get() = AppText.text("wipe_orchestrator_initiated")
+        val BEST_EFFORT_MESSAGE: String
+            get() = AppText.text("wipe_orchestrator_best_effort")
+        val BEST_EFFORT_TIMEOUT_MESSAGE: String
+            get() = AppText.text("wipe_orchestrator_best_effort_timeout")
+        val PARTIAL_DEBUG_BLOCKED_MESSAGE: String
+            get() = AppText.text("wipe_orchestrator_partial_debug_blocked")
+        val PARTIAL_TIMEOUT_DEBUG_BLOCKED_MESSAGE: String
+            get() = AppText.text("wipe_orchestrator_partial_timeout_debug_blocked")
+        val PARTIAL_COMPLETED_TIMEOUT_DEBUG_BLOCKED_MESSAGE: String
+            get() = AppText.text("wipe_orchestrator_partial_completed_timeout_debug_blocked")
+        val NOT_SUPPORTED_MESSAGE: String
+            get() = AppText.text("wipe_orchestrator_not_supported")
+        val DEFAULT_FAILED_MESSAGE: String
+            get() = AppText.text("wipe_orchestrator_default_failed")
     }
 }

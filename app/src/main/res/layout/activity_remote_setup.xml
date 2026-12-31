@@ -13,7 +13,7 @@
         android:layout_height="?attr/actionBarSize"
         app:navigationIcon="@drawable/ic_arrow_back_24"
         app:navigationIconTint="?attr/colorOnSurface"
-        app:title="Remote setup"
+        app:title="@string/xml_remote_setup_title"
         app:titleTextAppearance="?attr/textAppearanceTitleMedium" />
 
     <LinearLayout
@@ -63,14 +63,14 @@
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="How do you want to start?"
+                    android:text="@string/xml_remote_setup_start_title"
                     android:textAppearance="?attr/textAppearanceTitleLarge" />
 
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
-                    android:text="Choose one path. You can go back and change your choice at any time."
+                    android:text="@string/xml_remote_setup_start_desc"
                     android:textAppearance="?attr/textAppearanceBodyMedium" />
 
                 <com.google.android.material.card.MaterialCardView
@@ -94,14 +94,14 @@
                         <TextView
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Set up from scratch"
+                            android:text="@string/xml_remote_setup_scratch_title"
                             android:textAppearance="?attr/textAppearanceTitleMedium" />
 
                         <TextView
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
-                            android:text="Create the Supabase database, Authentication settings, and a Netlify-ready dashboard ZIP."
+                            android:text="@string/xml_remote_setup_scratch_desc"
                             android:textAppearance="?attr/textAppearanceBodySmall" />
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
@@ -127,14 +127,14 @@
                         <TextView
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="I already have a backend"
+                            android:text="@string/xml_remote_setup_existing_title"
                             android:textAppearance="?attr/textAppearanceTitleMedium" />
 
                         <TextView
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
-                            android:text="The Supabase project and dashboard already exist. Only add this device and claim a new enrollment token."
+                            android:text="@string/xml_remote_setup_existing_desc"
                             android:textAppearance="?attr/textAppearanceBodySmall" />
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
@@ -143,7 +143,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="24dp"
-                    android:text="Never share your Supabase password, secret key, or service-role key."
+                    android:text="@string/xml_remote_setup_never_share"
                     android:textAppearance="?attr/textAppearanceBodySmall" />
             </LinearLayout>
         </ScrollView>
@@ -164,7 +164,7 @@
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="1. Create a free Supabase project"
+                    android:text="@string/xml_remote_setup_step1_title"
                     android:textAppearance="?attr/textAppearanceTitleMedium" />
 
                 <TextView
@@ -179,7 +179,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:text="• Name — anything you like, for example Wasted.\n• Database password — a strong password you keep safe. It protects the database itself and is never used by this app; you only need it for the Supabase dashboard.\n• Region — keep Auto.\n• Enable Data API — leave it ON, the app talks to the database through it.\n• Automatically expose new tables and Enable automatic RLS — either setting is fine. The setup SQL removes whatever access these grant, enables and forces Row Level Security on every table, and allows nothing to anon."
+                    android:text="@string/xml_remote_setup_project_fields"
                     android:textAppearance="?attr/textAppearanceBodySmall" />
 
                 <com.google.android.material.button.MaterialButton
@@ -188,7 +188,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
-                    android:text="Create new project" />
+                    android:text="@string/xml_remote_setup_create_project" />
 
                 <TextView
                     android:id="@+id/copyKeysHint"
@@ -204,14 +204,14 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
-                    android:text="Open Supabase dashboard" />
+                    android:text="@string/xml_remote_setup_open_project_hint" />
 
                 <com.google.android.material.textfield.TextInputLayout
                     android:id="@+id/projectUrl"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
-                    android:hint="Project URL">
+                    android:hint="@string/ui_project_url_label">
 
                     <com.google.android.material.textfield.TextInputEditText
                         android:layout_width="match_parent"
@@ -224,7 +224,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:hint="Publishable key">
+                    android:hint="@string/ui_publishable_key_label">
 
                     <com.google.android.material.textfield.TextInputEditText
                         android:layout_width="match_parent"
@@ -236,7 +236,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:text="These details stay on this device and are written into the dashboard output later. Tap Continue when both fields are filled in."
+                    android:text="@string/xml_remote_setup_project_details_note"
                     android:textAppearance="?attr/textAppearanceBodySmall" />
 
                 <com.google.android.material.button.MaterialButton
@@ -245,12 +245,12 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:text="Skip to dashboard ZIP" />
+                    android:text="@string/xml_remote_setup_skip_to_dashboard" />
 
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Use this if you already have the Project URL and publishable key and only want the dashboard ZIP. You can finish the SQL and Auth steps later."
+                    android:text="@string/xml_remote_setup_skip_to_dashboard_desc"
                     android:textAppearance="?attr/textAppearanceBodySmall" />
             </LinearLayout>
         </ScrollView>
@@ -271,14 +271,14 @@
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="2. Create the database"
+                    android:text="@string/xml_remote_setup_step2_title"
                     android:textAppearance="?attr/textAppearanceTitleMedium" />
 
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
-                    android:text="This app generates a setup SQL file for you. SQL is simply the script that creates the tables, security rules, and functions this app needs. Open your Supabase project → SQL Editor, paste the setup SQL, and press Run. You do not need to write SQL yourself, and the app never runs it for you."
+                    android:text="@string/xml_remote_setup_sql_desc"
                     android:textAppearance="?attr/textAppearanceBodyMedium" />
 
                 <com.google.android.material.button.MaterialButton
@@ -286,7 +286,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="16dp"
-                    android:text="Copy setup SQL" />
+                    android:text="@string/xml_remote_setup_copy_sql" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/openSqlEditor"
@@ -294,7 +294,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:text="Open Supabase SQL Editor" />
+                    android:text="@string/xml_remote_setup_open_sql_editor" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/saveSetupSql"
@@ -302,13 +302,13 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:text="Save setup SQL file" />
+                    android:text="@string/xml_remote_setup_save_sql" />
 
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
-                    android:text="Use “Save setup SQL file” only if you want to run it on a computer instead of pasting it from the phone."
+                    android:text="@string/xml_remote_setup_save_sql_note"
                     android:textAppearance="?attr/textAppearanceBodySmall" />
             </LinearLayout>
         </ScrollView>
@@ -329,28 +329,28 @@
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="3. Configure Authentication"
+                    android:text="@string/xml_remote_setup_step3_title"
                     android:textAppearance="?attr/textAppearanceTitleMedium" />
 
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
-                    android:text="Three settings on the same Supabase page. Tap a button, change the setting, then come back here."
+                    android:text="@string/xml_remote_setup_auth_intro"
                     android:textAppearance="?attr/textAppearanceBodyMedium" />
 
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="16dp"
-                    android:text="a. Allow anonymous sign-ins"
+                    android:text="@string/xml_remote_setup_auth_anon_title"
                     android:textAppearance="?attr/textAppearanceTitleSmall" />
 
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
-                    android:text="Turn ON. Each device gets its own private identity, so your email and password are never stored on the phone."
+                    android:text="@string/xml_remote_setup_auth_anon_desc"
                     android:textAppearance="?attr/textAppearanceBodySmall" />
 
                 <com.google.android.material.button.MaterialButton
@@ -358,34 +358,34 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:text="Open Authentication settings" />
+                    android:text="@string/xml_remote_setup_open_auth_settings" />
 
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="16dp"
-                    android:text="b. Confirm email"
+                    android:text="@string/xml_remote_setup_auth_confirm_title"
                     android:textAppearance="?attr/textAppearanceTitleSmall" />
 
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
-                    android:text="On the same page under Providers → Email, keep the Email provider ON and turn Confirm email OFF. Signup is then direct and no email is sent."
+                    android:text="@string/xml_remote_setup_auth_confirm_desc"
                     android:textAppearance="?attr/textAppearanceBodySmall" />
 
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="16dp"
-                    android:text="c. Before User Created hook"
+                    android:text="@string/xml_remote_setup_auth_hook_title"
                     android:textAppearance="?attr/textAppearanceTitleSmall" />
 
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
-                    android:text="Turn the hook ON, choose Hook type Postgres, schema public, function hook_single_owner_signup, then Save. This is what stops a second email account from ever being created."
+                    android:text="@string/xml_remote_setup_auth_hook_desc"
                     android:textAppearance="?attr/textAppearanceBodySmall" />
 
                 <com.google.android.material.button.MaterialButton
@@ -393,13 +393,13 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:text="Open Auth Hooks" />
+                    android:text="@string/xml_remote_setup_open_auth_hooks" />
 
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="16dp"
-                    android:text="The first account you create becomes the only owner. Later email signups are rejected, even if someone finds your dashboard URL. If you do not want Remote Management, anonymous sign-ins can stay off — the dashboard still works, but this phone cannot enroll or sync."
+                    android:text="@string/xml_remote_setup_auth_owner_note"
                     android:textAppearance="?attr/textAppearanceBodySmall" />
 
             </LinearLayout>
@@ -421,14 +421,14 @@
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="4. Save the dashboard ZIP"
+                    android:text="@string/xml_remote_setup_step4_title"
                     android:textAppearance="?attr/textAppearanceTitleMedium" />
 
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
-                    android:text="The app builds the dashboard from the Project URL and publishable key you saved. Tap Save dashboard ZIP. It contains index.html, manifest.webmanifest, sw.js, icons, and _headers.\n\nThis is the website you host; it is not the Supabase dashboard. It contains only your public publishable key, never a secret key."
+                    android:text="@string/xml_remote_setup_dashboard_zip_desc"
                     android:textAppearance="?attr/textAppearanceBodyMedium" />
 
                 <com.google.android.material.button.MaterialButton
@@ -436,7 +436,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="16dp"
-                    android:text="Save dashboard ZIP" />
+                    android:text="@string/xml_remote_setup_save_dashboard_zip" />
 
                 <TextView
                     android:id="@+id/dashboardGeneratedStatus"
@@ -463,14 +463,14 @@
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="5. Create the Netlify project"
+                    android:text="@string/xml_remote_setup_step5_title"
                     android:textAppearance="?attr/textAppearanceTitleMedium" />
 
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
-                    android:text="Open Netlify, sign in if asked, and choose Add new project → Deploy manually. Upload the ZIP there; Netlify creates the project immediately. Copy its site URL.\n\nUpdating later: upload the new ZIP to the same project. Do not create another project, or the URL changes."
+                    android:text="@string/xml_remote_setup_netlify_desc"
                     android:textAppearance="?attr/textAppearanceBodyMedium" />
 
                 <com.google.android.material.button.MaterialButton
@@ -478,13 +478,13 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="16dp"
-                    android:text="Open Netlify dashboard" />
+                    android:text="@string/xml_remote_setup_open_netlify" />
 
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:text="If the new site is private, make it public so the dashboard URL opens. Then copy the final https://… URL into the field above."
+                    android:text="@string/xml_remote_setup_netlify_public_note"
                     android:textAppearance="?attr/textAppearanceBodySmall" />
 
                 <com.google.android.material.textfield.TextInputLayout
@@ -492,7 +492,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="16dp"
-                    android:hint="Dashboard URL (after hosting)">
+                    android:hint="@string/xml_remote_setup_dashboard_url_hint">
 
                     <com.google.android.material.textfield.TextInputEditText
                         android:layout_width="match_parent"
@@ -504,7 +504,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
-                    android:text="Paste the live URL to save it now. If you prefer, leave it blank and add it later in Remote Management → 2. Dashboard URL. Tap Finish setup when you are done."
+                    android:text="@string/xml_remote_setup_dashboard_url_note"
                     android:textAppearance="?attr/textAppearanceBodySmall" />
             </LinearLayout>
         </ScrollView>
@@ -525,21 +525,21 @@
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Add this device to an existing backend"
+                    android:text="@string/xml_remote_setup_add_existing_title"
                     android:textAppearance="?attr/textAppearanceTitleMedium" />
 
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
-                    android:text="Do not run setup.sql or change Auth settings again. The backend is already ready; this device only needs to be linked."
+                    android:text="@string/xml_remote_setup_add_existing_desc"
                     android:textAppearance="?attr/textAppearanceBodyMedium" />
 
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
-                    android:text="1. Go back to Remote Management.\n2. Enter the Project URL and publishable key, then tap Save Supabase connection.\n3. Enter the dashboard URL, then tap Save dashboard URL.\n4. Enable Remote Management.\n5. Create a token in the dashboard and claim it on this device. Each device needs its own token."
+                    android:text="@string/xml_remote_setup_add_existing_steps"
                     android:textAppearance="?attr/textAppearanceBodyMedium" />
 
                 <com.google.android.material.button.MaterialButton
@@ -547,7 +547,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="16dp"
-                    android:text="Back to Remote Management" />
+                    android:text="@string/xml_remote_setup_back_to_remote" />
 
                 <Space
                     android:layout_width="match_parent"
@@ -556,14 +556,14 @@
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Updating an existing installation"
+                    android:text="@string/xml_remote_setup_update_title"
                     android:textAppearance="?attr/textAppearanceTitleSmall" />
 
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:text="Skip this unless the release notes for your app version say a database update is needed. Save the update file for your current version, open the Supabase SQL Editor, and run it once. Each update file is cumulative and covers that upgrade. Never run setup.sql again on an existing project."
+                    android:text="@string/xml_remote_setup_update_desc"
                     android:textAppearance="?attr/textAppearanceBodySmall" />
 
                 <com.google.android.material.button.MaterialButton
@@ -572,14 +572,14 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:text="Save database update file" />
+                    android:text="@string/xml_remote_setup_save_update" />
 
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="24dp"
                     android:layout_marginBottom="24dp"
-                    android:text="Never share your Supabase password, secret key, or service-role key."
+                    android:text="@string/xml_remote_setup_never_share"
                     android:textAppearance="?attr/textAppearanceBodySmall" />
             </LinearLayout>
         </ScrollView>
@@ -596,6 +596,6 @@
             android:id="@+id/wizardNext"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Continue" />
+            android:text="@string/ui_action_continue" />
     </LinearLayout>
 </LinearLayout>

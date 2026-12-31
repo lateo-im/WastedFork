@@ -9,6 +9,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import me.lucky.wasted.admin.ResetResult
 import me.lucky.wasted.admin.wipe.WipeOutcome
 import me.lucky.wasted.admin.wipe.WipeReport
+import me.lucky.wasted.i18n.AppText
 import me.lucky.wasted.remote.data.RemoteCommandDao
 import me.lucky.wasted.remote.data.RemoteCommandJournalEntity
 import me.lucky.wasted.remote.data.RemoteCredentialStore
@@ -119,8 +120,8 @@ class RemoteCommandProcessor(
                             RemoteEvent(
                                 kind = RemoteEvent.Kind.LOCK_APPLIED,
                                 key = row.commandId,
-                                title = "Device locked",
-                                message = "The screen was locked after the interrupted command.",
+                                title = AppText.text("remote_title_device_locked"),
+                                message = AppText.text("remote_msg_locked_after_interrupted"),
                             ),
                         )
                     }
@@ -147,8 +148,8 @@ class RemoteCommandProcessor(
                             RemoteEvent(
                                 kind = RemoteEvent.Kind.RESET_TIMER_APPLIED,
                                 key = row.commandId,
-                                title = "Reset Timer",
-                                message = "The lock timer was restarted after a restart.",
+                                title = AppText.text("remote_title_reset_timer"),
+                                message = AppText.text("remote_msg_timer_restarted_after_restart"),
                             ),
                         )
                     }
@@ -244,8 +245,8 @@ class RemoteCommandProcessor(
                 RemoteEvent(
                     kind = RemoteEvent.Kind.COMMAND_FAILED,
                     key = row.commandId,
-                    title = "Debug Mode not changed",
-                    message = "The device could not update its local preference.",
+                    title = AppText.text("remote_title_debug_mode_not_changed"),
+                    message = AppText.text("remote_msg_debug_preference_failed"),
                 ),
             )
             Log.w(TAG, "Debug mode ${row.commandId} failed to persist the preference")
@@ -366,8 +367,8 @@ class RemoteCommandProcessor(
                 RemoteEvent(
                     kind = RemoteEvent.Kind.LOCK_APPLIED,
                     key = row.commandId,
-                    title = "Device locked",
-                    message = "The screen was locked.",
+                    title = AppText.text("remote_title_device_locked"),
+                    message = AppText.text("remote_msg_screen_locked"),
                 ),
             )
             Log.i(TAG, "Lock ${row.commandId} applied")
@@ -376,8 +377,8 @@ class RemoteCommandProcessor(
                 RemoteEvent(
                     kind = RemoteEvent.Kind.COMMAND_FAILED,
                     key = row.commandId,
-                    title = "Lock failed",
-                    message = "The device could not lock the screen. Check Device Admin.",
+                    title = AppText.text("remote_title_lock_failed"),
+                    message = AppText.text("remote_msg_lock_failed"),
                 ),
             )
             Log.w(TAG, "Lock ${row.commandId} failed")
@@ -446,12 +447,10 @@ class RemoteCommandProcessor(
             RemoteEvent(
                 kind = RemoteEvent.Kind.RESET_TIMER_APPLIED,
                 key = row.commandId,
-                title = "Reset Timer",
-                message = if (restarted) {
-                    "The lock timer was restarted."
-                } else {
-                    "The timer was inactive; nothing needed restarting."
-                },
+                title = AppText.text("remote_title_reset_timer"),
+                message = AppText.text(
+                    if (restarted) "remote_msg_timer_restarted" else "remote_msg_timer_inactive",
+                ),
             ),
         )
         return true
@@ -509,8 +508,8 @@ class RemoteCommandProcessor(
                         RemoteEvent(
                             kind = RemoteEvent.Kind.COMMAND_FAILED,
                             key = row.commandId,
-                            title = "Force Reset not executed",
-                            message = "The local attempt marker could not be saved; the reset was not called.",
+                            title = AppText.text("remote_title_force_reset_not_executed"),
+                            message = AppText.text("remote_msg_attempt_marker_failed"),
                         ),
                     )
                 }
@@ -526,7 +525,9 @@ class RemoteCommandProcessor(
         val result = try {
             reset()
         } catch (exc: Throwable) {
-            ResetResult.Failed("reset failed: ${exc.javaClass.simpleName}")
+            ResetResult.Failed(
+                AppText.text("remote_msg_reset_failed_exception", exc.javaClass.simpleName),
+            )
         }
 
         // 4. Persist a terminal, non-retryable local state before any server notification.
@@ -717,18 +718,14 @@ class RemoteCommandProcessor(
             RemoteEvent(
                 kind = RemoteEvent.Kind.DEBUG_BLOCKED,
                 key = commandId,
-                title = "Force Reset blocked",
-                message = when {
-                    potentiallyDestructive ->
-                        "Debug Mode is ON. The wipe sequence stopped after one or more attempts " +
-                            "that timed out or ran and may have performed destructive work; " +
-                            "no full reset or best-effort wipe completed."
-                    hasAttempts ->
-                        "Debug Mode is ON. The wipe sequence stopped before completing; " +
-                            "no full reset or best-effort wipe completed."
-                    else ->
-                        "Debug Mode is ON. The command was logged and not executed."
-                },
+                title = AppText.text("remote_title_force_reset_blocked"),
+                message = AppText.text(
+                    when {
+                        potentiallyDestructive -> "remote_msg_debug_blocked_destructive"
+                        hasAttempts -> "remote_msg_debug_blocked_attempts"
+                        else -> "remote_msg_debug_blocked_logged"
+                    },
+                ),
             ),
         )
     }
@@ -749,22 +746,22 @@ class RemoteCommandProcessor(
             .filter { it.outcome == WipeOutcome.TIMED_OUT }
             .map { it.backendId }
         val hasTimedOutAttempt = timedOutIds.isNotEmpty() ||
-            clean.contains("timed out", ignoreCase = true)
-        val misleadingNoWorkClaim = clean.contains("not executed", ignoreCase = true) ||
-            clean.contains("no destructive work", ignoreCase = true) ||
-            (hasTimedOutAttempt && clean.contains("not initiated", ignoreCase = true))
+            containsAny(clean, "timed out", "scadut", "timeout")
+        val misleadingNoWorkClaim = isMisleadingNoWorkClaim(clean, hasTimedOutAttempt)
         if (clean.isNotEmpty() && !misleadingNoWorkClaim) {
             return clean
         }
         val detail = if (timedOutIds.isNotEmpty()) {
-            "timed-out attempts: ${timedOutIds.joinToString(", ")}"
+            AppText.text("remote_msg_timed_out_attempts", timedOutIds.joinToString(", "))
         } else if (report.attempts.isNotEmpty()) {
-            "earlier attempts: ${report.attempts.joinToString(", ") { it.backendId }}"
+            AppText.text(
+                "remote_msg_earlier_attempts",
+                report.attempts.joinToString(", ") { it.backendId },
+            )
         } else {
-            "no backend completed"
+            AppText.text("remote_msg_no_backend_completed")
         }
-        return "Partial wipe attempt stopped before completing ($detail); remaining backends " +
-            "were blocked and full factory reset was not confirmed."
+        return AppText.text("remote_msg_partial_stopped", detail)
     }
 
     private fun bestEffortWipeMessage(message: String, report: WipeReport): String {
@@ -773,32 +770,53 @@ class RemoteCommandProcessor(
             .filter { it.outcome == WipeOutcome.TIMED_OUT }
             .map { it.backendId }
         val hasTimedOutAttempt = timedOutIds.isNotEmpty() ||
-            clean.contains("timed out", ignoreCase = true)
-        val misleadingNoWorkClaim = clean.contains("not executed", ignoreCase = true) ||
-            clean.contains("no destructive work", ignoreCase = true) ||
-            (hasTimedOutAttempt && clean.contains("not initiated", ignoreCase = true))
+            containsAny(clean, "timed out", "scadut", "timeout")
+        val misleadingNoWorkClaim = isMisleadingNoWorkClaim(clean, hasTimedOutAttempt)
         if (clean.isNotEmpty() && !misleadingNoWorkClaim) {
             return clean
         }
         val detail = if (timedOutIds.isNotEmpty()) {
-            "one or more attempts timed out: ${timedOutIds.joinToString(", ")}"
+            AppText.text(
+                "remote_msg_one_or_more_timed_out_with_ids",
+                timedOutIds.joinToString(", "),
+            )
         } else {
-            "one or more attempts timed out"
+            AppText.text("remote_msg_one_or_more_timed_out")
         }
         return if (hasTimedOutAttempt) {
-            "Best-effort wipe completed; full factory reset was not confirmed ($detail)."
+            AppText.text("remote_msg_best_effort_unconfirmed_detail", detail)
         } else {
-            "Best-effort wipe completed; full factory reset was not confirmed."
+            AppText.text("remote_msg_best_effort_unconfirmed")
         }
     }
+
+    private fun containsAny(text: String, vararg needles: String): Boolean =
+        needles.any { text.contains(it, ignoreCase = true) }
+
+    private fun isMisleadingNoWorkClaim(text: String, hasTimedOutAttempt: Boolean): Boolean =
+        containsAny(
+            text,
+            "not executed",
+            "non è stato eseguito",
+            "non è stata eseguita",
+            "no destructive work",
+            "nessuna operazione distruttiva",
+            "alcuna operazione distruttiva",
+        ) ||
+            (hasTimedOutAttempt && containsAny(
+                text,
+                "not initiated",
+                "non è stato avviato",
+                "non è stata avviata",
+            ))
 
     private fun emitInterruptedForceResetFailed(commandId: String) {
         events.emit(
             RemoteEvent(
                 kind = RemoteEvent.Kind.COMMAND_FAILED,
                 key = commandId,
-                title = "Force Reset not executed",
-                message = "The command was interrupted before the reset and was failed safely.",
+                title = AppText.text("remote_title_force_reset_not_executed"),
+                message = AppText.text("remote_msg_interrupted_reset_failed_safely"),
             ),
         )
     }
@@ -809,15 +827,15 @@ class RemoteCommandProcessor(
                 RemoteEvent(
                     kind = RemoteEvent.Kind.FORCE_RESET_INITIATED,
                     key = commandId,
-                    title = "Force Reset initiated",
-                    message = "The device reset was requested.",
+                    title = AppText.text("remote_title_force_reset_initiated"),
+                    message = AppText.text("remote_msg_reset_requested"),
                 ),
             )
             is ResetResult.BestEffort -> events.emit(
                 RemoteEvent(
                     kind = RemoteEvent.Kind.COMMAND_FAILED,
                     key = commandId,
-                    title = "Force Reset partial",
+                    title = AppText.text("remote_title_force_reset_partial"),
                     message = bestEffortWipeMessage(result.message, result.report),
                 ),
             )
@@ -825,7 +843,7 @@ class RemoteCommandProcessor(
                 RemoteEvent(
                     kind = RemoteEvent.Kind.COMMAND_FAILED,
                     key = commandId,
-                    title = "Force Reset partial",
+                    title = AppText.text("remote_title_force_reset_partial"),
                     message = partialWipeMessage(result.message, result.report),
                 ),
             )
@@ -834,7 +852,7 @@ class RemoteCommandProcessor(
                     RemoteEvent(
                         kind = RemoteEvent.Kind.COMMAND_FAILED,
                         key = commandId,
-                        title = "Force Reset partial",
+                        title = AppText.text("remote_title_force_reset_partial"),
                         message = partialWipeMessage(result.message, result.report),
                     ),
                 )
@@ -845,7 +863,7 @@ class RemoteCommandProcessor(
                 RemoteEvent(
                     kind = RemoteEvent.Kind.COMMAND_FAILED,
                     key = commandId,
-                    title = "Force Reset failed",
+                    title = AppText.text("remote_title_force_reset_failed"),
                     message = result.message,
                 ),
             )
@@ -853,7 +871,7 @@ class RemoteCommandProcessor(
                 RemoteEvent(
                     kind = RemoteEvent.Kind.COMMAND_FAILED,
                     key = commandId,
-                    title = "Force Reset not supported",
+                    title = AppText.text("remote_title_force_reset_not_supported"),
                     message = result.message,
                 ),
             )
@@ -916,17 +934,19 @@ class RemoteCommandProcessor(
     }
 
     private fun emitDebugModeChanged(commandId: String, enabled: Boolean, already: Boolean = false) {
-        val message = when {
-            already && enabled -> "Debug Mode was already ON."
-            already -> "Debug Mode was already OFF."
-            enabled -> "Debug Mode is now ON. Destructive remote commands are blocked."
-            else -> "Debug Mode is now OFF. Destructive remote commands can execute."
-        }
+        val message = AppText.text(
+            when {
+                already && enabled -> "remote_msg_debug_already_on"
+                already -> "remote_msg_debug_already_off"
+                enabled -> "remote_msg_debug_now_on"
+                else -> "remote_msg_debug_now_off"
+            },
+        )
         events.emit(
             RemoteEvent(
                 kind = RemoteEvent.Kind.DEBUG_MODE_CHANGED,
                 key = commandId,
-                title = "Debug Mode updated",
+                title = AppText.text("remote_title_debug_mode_updated"),
                 message = message,
             ),
         )

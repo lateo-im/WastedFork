@@ -36,6 +36,7 @@ import me.lucky.wasted.remote.data.RemoteBootPolicy
 import me.lucky.wasted.remote.data.RemoteConfigStore
 import me.lucky.wasted.remote.data.RemoteRealtimeClient
 import me.lucky.wasted.remote.data.RemoteRuntime
+import me.lucky.wasted.remote.domain.RemoteReasonText
 import me.lucky.wasted.remote.domain.SyncOutcome
 import me.lucky.wasted.remote.work.RemoteRecoveryWorker
 import me.lucky.wasted.trigger.lock.TimerCoordinator
@@ -251,8 +252,8 @@ class ForegroundService : Service() {
                     if (engine.credentials.notificationsEnabled) {
                         NotificationManager(this).notifyRemoteEvent(
                             NOTIFICATION_ID_REMOTE_SYNC,
-                            "Remote sync failed",
-                            outcome.reason,
+                            getString(R.string.remote_sync_failed_title),
+                            RemoteReasonText.of(outcome.reason),
                         )
                     }
                 }

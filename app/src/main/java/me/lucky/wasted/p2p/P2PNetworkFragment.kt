@@ -107,9 +107,9 @@ class P2PNetworkFragment : Fragment() {
         updateLocalDeviceActionsState()
         controller.announceCurrentSettings()
         if (it.resultCode == Activity.RESULT_OK && adminManager.isActive()) {
-            showMessage("Device Admin enabled for this phone")
+            showMessage(getString(R.string.p2p_admin_enabled_message))
         } else if (!adminManager.isActive()) {
-            showMessage("Device Admin is still disabled on this phone")
+            showMessage(getString(R.string.p2p_admin_still_disabled_message))
         }
     }
 
@@ -154,21 +154,18 @@ class P2PNetworkFragment : Fragment() {
 
     private fun showP2PStorageUnavailableDialog() {
         MaterialAlertDialogBuilder(requireContext())
-            .setTitle("P2P storage unavailable")
-            .setMessage(
-                "P2P pairing data can't be opened or is blocked on this phone. Reset local P2P data " +
-                    "to repair it? This clears P2P peers on this phone only; Remote Management is not affected.",
-            )
+            .setTitle(R.string.p2p_storage_unavailable_title)
+            .setMessage(R.string.p2p_storage_unavailable_message)
             .setCancelable(false)
-            .setNegativeButton("Not now", null)
-            .setPositiveButton("Reset P2P data") { _, _ ->
+            .setNegativeButton(R.string.ui_not_now, null)
+            .setPositiveButton(R.string.p2p_reset_p2p_data) { _, _ ->
                 val reset = WastedP2PDatabase.resetLocalState(requireContext())
                 if (reset) {
                     P2PController.resetInstance()
-                    showMessage("P2P data reset. Reopening…")
+                    showMessage(getString(R.string.p2p_data_reset_reopening))
                     requireActivity().recreate()
                 } else {
-                    showMessage("Could not reset P2P data. Try again from app settings.")
+                    showMessage(getString(R.string.p2p_data_reset_failed))
                 }
             }
             .show()
@@ -240,10 +237,14 @@ class P2PNetworkFragment : Fragment() {
         generatePinButton.setOnClickListener {
             val pin = controller.generatePairingPin()
             pairingPinValue.text = pin.chunked(3).joinToString(" ")
-            pairingStatusText.text = "Share this PIN or QR with a device you trust. It stays valid for 5 minutes."
+            pairingStatusText.text = getString(R.string.p2p_pin_share_status)
             val currentView = view ?: return@setOnClickListener
-            Snackbar.make(currentView, "Pairing PIN ready", Snackbar.LENGTH_LONG)
-                .setAction("Cancel") { controller.cancelPairing() }
+            Snackbar.make(
+                currentView,
+                getString(R.string.p2p_pairing_pin_ready),
+                Snackbar.LENGTH_LONG,
+            )
+                .setAction(R.string.cancel) { controller.cancelPairing() }
                 .show()
         }
 
@@ -256,7 +257,7 @@ class P2PNetworkFragment : Fragment() {
         scanQrButton.setOnClickListener {
             val options = ScanOptions()
                 .setDesiredBarcodeFormats(ScanOptions.QR_CODE)
-                .setPrompt("Scan the other device's pairing QR")
+                .setPrompt(getString(R.string.p2p_scan_prompt))
                 .setBeepEnabled(true)
                 .setOrientationLocked(true)
                 .setCaptureActivity(PortraitCaptureActivity::class.java)
@@ -298,16 +299,20 @@ class P2PNetworkFragment : Fragment() {
             }
 
             controller.saveLocalSettings(updatedSettings)
-            showMessage("This phone's Wasted settings were saved and shared with approved phones")
+            showMessage(getString(R.string.p2p_settings_saved_shared))
         }
 
         lockDeviceButton.setOnClickListener {
             if (!adminManager.isActive()) {
-                showAdminRequiredDialog("Lock This Device")
+                showAdminRequiredDialog(getString(R.string.p2p_lock_this_device))
                 return@setOnClickListener
             }
             val locked = controller.remoteControlManager.lockDeviceLocally()
-            showMessage(if (locked) "Device lock requested" else "Device Admin is not active")
+            showMessage(
+                getString(
+                    if (locked) R.string.p2p_lock_requested else R.string.p2p_admin_not_active,
+                ),
+            )
         }
 
         localResetButton.setOnClickListener {
@@ -317,18 +322,18 @@ class P2PNetworkFragment : Fragment() {
                 }
                 if (!resetSupport.isSupported) {
                     MaterialAlertDialogBuilder(requireContext())
-                        .setTitle("Reset unavailable")
+                        .setTitle(R.string.p2p_reset_unavailable)
                         .setMessage(resetSupport.userMessage)
-                        .setPositiveButton("OK", null)
+                        .setPositiveButton(android.R.string.ok, null)
                         .show()
                     return@launch
                 }
 
                 MaterialAlertDialogBuilder(requireContext())
-                    .setTitle("Reset this device?")
-                    .setMessage("This attempts a full factory reset when available, otherwise best-effort cleanup. It cannot be undone.")
-                    .setNegativeButton("Cancel", null)
-                    .setPositiveButton("Reset") { _, _ ->
+                    .setTitle(R.string.p2p_reset_this_device_title)
+                    .setMessage(R.string.p2p_reset_this_device_message)
+                    .setNegativeButton(R.string.cancel, null)
+                    .setPositiveButton(R.string.ui_action_reset) { _, _ ->
                         runLocalReset()
                     }
                     .show()
@@ -385,13 +390,16 @@ class P2PNetworkFragment : Fragment() {
                     controller.connectedPeers.collectLatest { peers ->
                         val approvedPeers = peers.filter { it.pairedAt > 0L }
                         binding.statusHeadline.text = when (approvedPeers.size) {
-                            0 -> "No approved device connected yet"
-                            1 -> "1 approved device connected"
-                            else -> "${approvedPeers.size} approved devices connected"
+                            0 -> getString(R.string.p2p_no_approved_connected)
+                            1 -> getString(R.string.p2p_one_approved_connected)
+                            else -> getString(
+                                R.string.p2p_n_approved_connected,
+                                approvedPeers.size,
+                            )
                         }
                         binding.statusDetail.text = when (approvedPeers.size) {
-                            0 -> "Keep both phones on the same Wi-Fi or hotspot. Pair a phone below before you change its settings or send a reset request."
-                            else -> "Approved phones show their own current settings here and can be updated one by one."
+                            0 -> getString(R.string.p2p_status_detail_empty)
+                            else -> getString(R.string.p2p_status_detail_peers)
                         }
                     }
                 }
@@ -409,17 +417,20 @@ class P2PNetworkFragment : Fragment() {
                 }
                 launch {
                     controller.currentPin.collectLatest { pin ->
-                        binding.pairingPinValue.text = pin?.chunked(3)?.joinToString(" ") ?: "PIN not generated yet"
+                        binding.pairingPinValue.text = pin?.chunked(3)?.joinToString(" ")
+                            ?: getString(R.string.p2p_pin_not_generated)
                     }
                 }
                 launch {
                     controller.pairingState.collectLatest { state ->
-                        binding.pairingStatusText.text = when (state) {
-                            PairingState.UNPAIRED -> "🔓 Ready to pair. Tap 'Generate PIN' or 'Show QR' to start. Tap on info icon for full setup guide."
-                            PairingState.PAIRING -> "⏳ Pairing active. Ask the other device to enter this PIN or scan the QR. Valid for 5 minutes."
-                            PairingState.PAIRED -> "✓ Paired! Both phones can now sync settings and send immediate reset commands. For full factory reset on Android 14+, set up a full-reset backend (Device Owner or Dhizuku); otherwise resets still run best-effort."
-                            PairingState.PAIRING_FAILED -> "❌ Pairing failed. Check the PIN/QR and network connection, then try again."
-                        }
+                        binding.pairingStatusText.text = getString(
+                            when (state) {
+                                PairingState.UNPAIRED -> R.string.p2p_state_unpaired
+                                PairingState.PAIRING -> R.string.p2p_state_pairing
+                                PairingState.PAIRED -> R.string.p2p_state_paired
+                                PairingState.PAIRING_FAILED -> R.string.p2p_state_pairing_failed
+                            },
+                        )
                     }
                 }
                 launch {
@@ -442,9 +453,13 @@ class P2PNetworkFragment : Fragment() {
                 launch {
                     controller.settingsSyncManager.lastSyncTime.collectLatest { timestamp ->
                         binding.lastSyncText.text = if (timestamp == 0L) {
-                            "No device status shared yet"
+                            getString(R.string.p2p_no_device_status_shared)
                         } else {
-                            "Last local settings update shared at ${DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(timestamp))}"
+                            getString(
+                                R.string.p2p_last_sync_shared_at,
+                                DateFormat.getTimeInstance(DateFormat.SHORT)
+                                    .format(Date(timestamp)),
+                            )
                         }
                     }
                 }
@@ -481,9 +496,27 @@ class P2PNetworkFragment : Fragment() {
             content.addView(title)
 
             val subtitle = TextView(requireContext()).apply {
-                val approved = if (peer.pairedAt > 0L) "Approved" else "Not paired"
-                val status = if (peer.isConnected) "Reachable" else "Offline"
-                text = "$approved • $status • ${peer.ipAddress}:${peer.port}"
+                val approved = getString(
+                    if (peer.pairedAt > 0L) {
+                        R.string.p2p_peer_approved
+                    } else {
+                        R.string.p2p_peer_not_paired
+                    },
+                )
+                val status = getString(
+                    if (peer.isConnected) {
+                        R.string.p2p_peer_reachable
+                    } else {
+                        R.string.ui_offline
+                    },
+                )
+                text = getString(
+                    R.string.p2p_peer_subtitle_format,
+                    approved,
+                    status,
+                    peer.ipAddress,
+                    peer.port,
+                )
                 textSize = 13f
             }
             content.addView(subtitle)
@@ -496,7 +529,7 @@ class P2PNetworkFragment : Fragment() {
                 text = if (peer.pairedAt > 0L) {
                     buildPeerSettingsText(peer)
                 } else {
-                    "Pair this phone first before it can receive synced settings or reset requests."
+                    getString(R.string.p2p_pair_first_message)
                 }
                 textSize = 13f
                 setPadding(0, 10.dp, 0, 0)
@@ -510,24 +543,35 @@ class P2PNetworkFragment : Fragment() {
             }
 
             if (peer.pairedAt <= 0L) {
-                val pairButton = createPeerActionButton("Enter Code").apply {
-                    text = "Enter Code"
+                val pairButton = createPeerActionButton(
+                    getString(R.string.p2p_enter_code),
+                ).apply {
+                    text = getString(R.string.p2p_enter_code)
                     setOnClickListener { showManualPairDialog(peer) }
                 }
                 buttonRow.addView(pairButton)
 
-                val scanButton = createPeerActionButton("Scan QR").apply {
-                    text = "Scan QR"
+                val scanButton = createPeerActionButton(
+                    getString(R.string.p2p_scan_qr),
+                ).apply {
+                    text = getString(R.string.p2p_scan_qr)
                     setOnClickListener { launchQrScanner() }
                 }
                 buttonRow.addView(scanButton)
             } else {
-                val editSettingsButton = createPeerActionButton("Edit Settings").apply {
+                val editSettingsButton = createPeerActionButton(
+                    getString(R.string.p2p_edit_settings),
+                ).apply {
                     setOnClickListener {
                         val snapshot = peerSettingsSnapshots[peer.deviceId]
                         if (snapshot == null) {
                             controller.requestPeerSettings(peer, force = true)
-                            showMessage("Requesting current settings from ${peer.deviceName}")
+                            showMessage(
+                                getString(
+                                    R.string.p2p_requesting_settings,
+                                    peer.deviceName,
+                                ),
+                            )
                         } else {
                             showPeerSettingsDialog(peer, snapshot)
                         }
@@ -535,28 +579,47 @@ class P2PNetworkFragment : Fragment() {
                 }
                 buttonRow.addView(editSettingsButton)
 
-                val refreshButton = createPeerActionButton("Refresh").apply {
+                val refreshButton = createPeerActionButton(
+                    getString(R.string.p2p_refresh),
+                ).apply {
                     setOnClickListener {
                         controller.requestPeerSettings(peer, force = true)
-                        showMessage("Refreshing settings from ${peer.deviceName}")
+                        showMessage(
+                            getString(
+                                R.string.p2p_refreshing_settings,
+                                peer.deviceName,
+                            ),
+                        )
                     }
                 }
                 buttonRow.addView(refreshButton)
             }
 
             val peerSnapshot = peerSettingsSnapshots[peer.deviceId]
-            val resetButton = createPeerActionButton("Remote Reset").apply {
-                text = "Remote Reset"
+            val resetButton = createPeerActionButton(
+                getString(R.string.ui_remote_reset),
+            ).apply {
+                text = getString(R.string.ui_remote_reset)
                 isEnabled = peer.pairedAt > 0L
                 setOnClickListener {
-                    val resetMessage = "Send a reset request to ${peer.deviceName}. Once received, that phone executes it immediately without a local confirmation dialog: full factory reset when a full-reset backend is available, otherwise best-effort wipe."
+                    val resetMessage = getString(
+                        R.string.p2p_remote_reset_message,
+                        peer.deviceName,
+                    )
                     MaterialAlertDialogBuilder(requireContext())
-                        .setTitle("Reset ${peer.deviceName}?")
+                        .setTitle(
+                            getString(R.string.p2p_remote_reset_title, peer.deviceName),
+                        )
                         .setMessage(resetMessage)
-                        .setNegativeButton("Cancel", null)
-                        .setPositiveButton("Send") { _, _ ->
+                        .setNegativeButton(R.string.cancel, null)
+                        .setPositiveButton(R.string.ui_send) { _, _ ->
                             controller.remoteControlManager.sendRemoteReset(peer)
-                            showMessage("Reset request queued for ${peer.deviceName}")
+                            showMessage(
+                                getString(
+                                    R.string.p2p_reset_request_queued,
+                                    peer.deviceName,
+                                ),
+                            )
                         }
                         .show()
                 }
@@ -571,13 +634,19 @@ class P2PNetworkFragment : Fragment() {
                     orientation = LinearLayout.HORIZONTAL
                     setPadding(0, 10.dp, 0, 0)
                 }
-                val unpairButton = createWideActionButton("Unpair ${peer.deviceName}").apply {
+                val unpairButton = createWideActionButton(
+                    getString(R.string.p2p_unpair_named, peer.deviceName),
+                ).apply {
                     setOnClickListener {
                         MaterialAlertDialogBuilder(requireContext())
-                            .setTitle("Unpair ${peer.deviceName}?")
-                            .setMessage("This removes approval for ${peer.deviceName}. It will stay visible on the network, but it must be paired again before its settings can be changed or it can receive reset requests.")
-                            .setNegativeButton("Cancel", null)
-                            .setPositiveButton("Unpair") { _, _ ->
+                            .setTitle(
+                                getString(R.string.p2p_unpair_title, peer.deviceName),
+                            )
+                            .setMessage(
+                                getString(R.string.p2p_unpair_message, peer.deviceName),
+                            )
+                            .setNegativeButton(R.string.cancel, null)
+                            .setPositiveButton(R.string.p2p_unpair) { _, _ ->
                                 controller.unpairPeer(peer)
                             }
                             .show()
@@ -594,22 +663,22 @@ class P2PNetworkFragment : Fragment() {
 
     private fun showPeerSettingsDialog(peer: Peer, snapshot: DeviceSettingsSnapshot) {
         val header = TextView(requireContext()).apply {
-            text = "Changes apply only to ${peer.deviceName}. The target phone saves them locally and every approved phone updates its live view when that phone reports back."
+            text = getString(R.string.p2p_peer_edit_header, peer.deviceName)
             textSize = 14f
         }
 
         val appEnabledSwitch = SwitchMaterial(requireContext()).apply {
-            text = "Enable Wasted"
+            text = getString(R.string.p2p_enable_wasted)
             isChecked = snapshot.appEnabled
         }
 
         val wipeDataSwitch = SwitchMaterial(requireContext()).apply {
-            text = "Wipe data on trigger"
+            text = getString(R.string.p2p_wipe_data_on_trigger)
             isChecked = snapshot.wipeDataEnabled
         }
 
         val wipeEmbeddedSimSwitch = SwitchMaterial(requireContext()).apply {
-            text = "Wipe eSIM with reset"
+            text = getString(R.string.p2p_wipe_esim)
             isChecked = snapshot.wipeEmbeddedSimEnabled
             isEnabled = snapshot.wipeDataEnabled
         }
@@ -637,22 +706,22 @@ class P2PNetworkFragment : Fragment() {
         }
 
         val usbSwitch = SwitchMaterial(requireContext()).apply {
-            text = "Enable USB trigger"
+            text = getString(R.string.p2p_enable_usb)
             isChecked = snapshot.usbDetectionEnabled
         }
 
         val lockSwitch = SwitchMaterial(requireContext()).apply {
-            text = "Enable inactivity trigger"
+            text = getString(R.string.p2p_enable_inactivity)
             isChecked = snapshot.autoLockEnabled
         }
 
         val panicKitSwitch = SwitchMaterial(requireContext()).apply {
-            text = "Enable PanicKit trigger"
+            text = getString(R.string.p2p_enable_panickit)
             isChecked = hasFlag(snapshot.triggerMask, Trigger.PANIC_KIT.value)
         }
 
         val tileSwitch = SwitchMaterial(requireContext()).apply {
-            text = "Enable tile trigger"
+            text = getString(R.string.p2p_enable_tile)
             isChecked = hasFlag(snapshot.triggerMask, Trigger.TILE.value)
         }
 
@@ -672,42 +741,42 @@ class P2PNetworkFragment : Fragment() {
         }
 
         val shortcutSwitch = SwitchMaterial(requireContext()).apply {
-            text = "Enable shortcut trigger"
+            text = getString(R.string.p2p_enable_shortcut)
             isChecked = hasFlag(snapshot.triggerMask, Trigger.SHORTCUT.value)
         }
 
         val broadcastSwitch = SwitchMaterial(requireContext()).apply {
-            text = "Enable broadcast trigger"
+            text = getString(R.string.p2p_enable_broadcast)
             isChecked = hasFlag(snapshot.triggerMask, Trigger.BROADCAST.value)
         }
 
         val notificationSwitch = SwitchMaterial(requireContext()).apply {
-            text = "Enable notification trigger"
+            text = getString(R.string.p2p_enable_notification)
             isChecked = hasFlag(snapshot.triggerMask, Trigger.NOTIFICATION.value)
         }
 
         val applicationSwitch = SwitchMaterial(requireContext()).apply {
-            text = "Enable fake application trigger"
+            text = getString(R.string.p2p_enable_fake_application)
             isChecked = hasFlag(snapshot.triggerMask, Trigger.APPLICATION.value)
         }
 
         val signalSwitch = SwitchMaterial(requireContext()).apply {
-            text = "Signal"
+            text = getString(R.string.signal)
             isChecked = hasFlag(snapshot.applicationOptionsMask, ApplicationOption.SIGNAL.value)
         }
 
         val telegramSwitch = SwitchMaterial(requireContext()).apply {
-            text = "Telegram"
+            text = getString(R.string.telegram)
             isChecked = hasFlag(snapshot.applicationOptionsMask, ApplicationOption.TELEGRAM.value)
         }
 
         val threemaSwitch = SwitchMaterial(requireContext()).apply {
-            text = "Threema"
+            text = getString(R.string.threema)
             isChecked = hasFlag(snapshot.applicationOptionsMask, ApplicationOption.THREEMA.value)
         }
 
         val sessionSwitch = SwitchMaterial(requireContext()).apply {
-            text = "Session"
+            text = getString(R.string.session)
             isChecked = hasFlag(snapshot.applicationOptionsMask, ApplicationOption.SESSION.value)
         }
 
@@ -718,27 +787,27 @@ class P2PNetworkFragment : Fragment() {
         }
 
         val recastSwitch = SwitchMaterial(requireContext()).apply {
-            text = "Enable recast broadcast"
+            text = getString(R.string.p2p_enable_recast)
             isChecked = snapshot.recastEnabled
         }
 
         val recastActionInput = EditText(requireContext()).apply {
-            hint = "Action"
+            hint = getString(R.string.p2p_hint_action)
             setText(snapshot.recastAction)
         }
 
         val recastReceiverInput = EditText(requireContext()).apply {
-            hint = "Receiver"
+            hint = getString(R.string.p2p_hint_receiver)
             setText(snapshot.recastReceiver)
         }
 
         val recastExtraKeyInput = EditText(requireContext()).apply {
-            hint = "Extra key"
+            hint = getString(R.string.p2p_hint_extra_key)
             setText(snapshot.recastExtraKey)
         }
 
         val recastExtraValueInput = EditText(requireContext()).apply {
-            hint = "Extra value"
+            hint = getString(R.string.p2p_hint_extra_value)
             setText(snapshot.recastExtraValue)
         }
 
@@ -750,9 +819,9 @@ class P2PNetworkFragment : Fragment() {
 
         val adminState = TextView(requireContext()).apply {
             text = if (snapshot.deviceAdminActive) {
-                "Device Admin active on ${peer.deviceName}"
+                getString(R.string.p2p_peer_admin_active, peer.deviceName)
             } else {
-                "Device Admin inactive on ${peer.deviceName}; lock will not work there. Reset still attempts Device Owner, Dhizuku, root, Shizuku, and cleanup backends."
+                getString(R.string.p2p_peer_admin_inactive, peer.deviceName)
             }
             setPadding(0, 12.dp, 0, 0)
         }
@@ -764,7 +833,7 @@ class P2PNetworkFragment : Fragment() {
             addView(appEnabledSwitch)
             addView(wipeDataSwitch)
             addView(wipeEmbeddedSimSwitch)
-            addView(createSectionLabel("Trigger Settings"))
+            addView(createSectionLabel(getString(R.string.p2p_trigger_settings_heading)))
             addView(timeoutInputLayout)
             addView(panicKitSwitch)
             addView(tileSwitch)
@@ -780,7 +849,7 @@ class P2PNetworkFragment : Fragment() {
             addView(telegramSwitch)
             addView(threemaSwitch)
             addView(sessionSwitch)
-            addView(createSectionLabel("Recast"))
+            addView(createSectionLabel(getString(R.string.recast)))
             addView(recastSwitch)
             addView(recastActionInput)
             addView(recastReceiverInput)
@@ -794,10 +863,10 @@ class P2PNetworkFragment : Fragment() {
         }
 
         val dialog = MaterialAlertDialogBuilder(requireContext())
-            .setTitle("Edit ${peer.deviceName} Settings")
+            .setTitle(getString(R.string.p2p_edit_peer_settings_title, peer.deviceName))
             .setView(scrollView)
-            .setNegativeButton("Cancel", null)
-            .setPositiveButton("Save", null)
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.ui_action_save, null)
             .show()
 
         dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
@@ -839,13 +908,13 @@ class P2PNetworkFragment : Fragment() {
 
     private fun showManualPairDialog(peer: Peer) {
         val copy = TextView(requireContext()).apply {
-            text = "Ask ${peer.deviceName} to generate a 6-digit code or QR on its Pair A Device section. You can type the code here or scan the QR instead."
+            text = getString(R.string.p2p_manual_pair_copy, peer.deviceName)
             textSize = 14f
         }
 
         val input = EditText(requireContext()).apply {
             inputType = InputType.TYPE_CLASS_NUMBER
-            hint = "Enter 6-digit PIN"
+            hint = getString(R.string.p2p_enter_pin_hint)
         }
 
         val content = LinearLayout(requireContext()).apply {
@@ -860,19 +929,19 @@ class P2PNetworkFragment : Fragment() {
         }
 
         val dialog = MaterialAlertDialogBuilder(requireContext())
-            .setTitle("Pair with ${peer.deviceName}")
+            .setTitle(getString(R.string.p2p_pair_with_title, peer.deviceName))
             .setView(scrollView)
-            .setNegativeButton("Cancel", null)
-            .setNeutralButton("Scan QR") { _, _ ->
+            .setNegativeButton(R.string.cancel, null)
+            .setNeutralButton(R.string.p2p_scan_qr) { _, _ ->
                 launchQrScanner()
             }
-            .setPositiveButton("Send Request", null)
+            .setPositiveButton(R.string.p2p_send_request, null)
             .show()
 
         dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
             val pin = input.text?.toString()?.trim().orEmpty()
             if (pin.length != 6) {
-                showMessage("PIN must be 6 digits")
+                showMessage(getString(R.string.p2p_pin_must_be_6))
             } else {
                 val result = controller.sendPairingRequest(peer, pin)
                 showMessage(result.message)
@@ -893,21 +962,24 @@ class P2PNetworkFragment : Fragment() {
         }
 
         val pinText = TextView(requireContext()).apply {
-            text = "Code: ${controller.getOrCreatePairingPin().chunked(3).joinToString(" ")}"
+            text = getString(
+                R.string.p2p_qr_code_label,
+                controller.getOrCreatePairingPin().chunked(3).joinToString(" "),
+            )
             textSize = 18f
             setTypeface(typeface, Typeface.BOLD)
             setPadding(0, 12.dp, 0, 0)
         }
 
         val bodyText = TextView(requireContext()).apply {
-            text = "Open Pair A Device on the other phone and scan this QR. If camera access is not convenient, type the code shown below instead."
+            text = getString(R.string.p2p_qr_instructions)
             textSize = 14f
             setPadding(0, 12.dp, 0, 0)
         }
 
         val dialog = BottomSheetDialog(requireContext())
         val cancelButton = MaterialButton(requireContext()).apply {
-            text = "Cancel pairing"
+            text = getString(R.string.p2p_cancel_pairing)
             setOnClickListener {
                 controller.cancelPairing()
                 dialog.dismiss()
@@ -941,77 +1013,29 @@ class P2PNetworkFragment : Fragment() {
 
     private fun showHelpDialog() {
         showScrollableInfoDialog(
-            title = "Peer Control Help",
-            body =
-                "🔒 FULL FACTORY RESET BACKENDS:\n" +
-                "Android 14+: Device Owner (or Dhizuku) enables full factory reset; legacy Device Admin works on Android 13 and below. If no full-reset backend is available, Wasted still attempts root, Shizuku, and manual cleanup.\n\n" +
-                "🔗 PAIRING FLOW:\n" +
-                "1. One phone: Tap 'Generate PIN' or 'Show QR'\n" +
-                "2. Other phone: Scan QR or enter PIN code\n" +
-                "3. Pairing completes automatically (no approval needed)\n\n" +
-                "✓ ONCE PAIRED:\n" +
-                "• View each phone's settings\n" +
-                "• Edit another phone's settings\n" +
-                "• Send immediate reset requests (no local confirmation dialog)\n" +
-                "• Peer discovery is automatic on same local network\n\n" +
-                "🔐 SAFETY:\n" +
-                "• Only paired, authenticated phones can send commands\n" +
-                "• Reset executes Debug Mode gate and all applicable backends in order\n" +
-                "• All traffic is encrypted (TLS) and stays on local network"
+            title = getString(R.string.p2p_help_title),
+            body = getString(R.string.p2p_help_body),
         )
     }
 
     private fun showPairingHelpDialog() {
         showScrollableInfoDialog(
-            title = "Pairing Guide",
-            body =
-                "✓ Pairing works on all Android versions.\n\n" +
-                "🔗 TO PAIR ANOTHER PHONE:\n" +
-                "1. On this phone: Tap 'Generate PIN' or 'Show QR'\n" +
-                "2. On the other phone:\n" +
-                "   • Open Wasted → P2P tab\n" +
-                "   • Scan this phone's QR code, OR\n" +
-                "   • Enter the PIN code\n" +
-                "3. Pairing completes automatically — both phones exchange settings\n\n" +
-                "📌 FULL FACTORY RESET (Android 14+):\n" +
-                "For a full factory reset via P2P on Android 14+, set up Device Owner (or Dhizuku) using the setup cards/actions in the app. Without one, reset still runs the best-effort backends (root, Shizuku, cleanup).\n\n" +
-                "💬 RESET EXECUTION:\n" +
-                "Remote reset commands execute immediately after the paired/auth check, with no local confirmation dialog. Debug Mode still blocks all destructive work when ON.\n\n" +
-                "🔐 FULL CONTROL:\n" +
-                "All paired phones retain full control of reset commands. Unpair or revoke a phone to stop it from sending commands."
+            title = getString(R.string.p2p_pairing_help_title),
+            body = getString(R.string.p2p_pairing_help_body),
         )
     }
 
     private fun showSettingsHelpDialog() {
         showScrollableInfoDialog(
-            title = "This Device Settings",
-            body =
-                "This section edits only this phone.\n\n" +
-                "📝 SETTINGS MANAGED HERE:\n" +
-                "Wasted enable state, wipe options, trigger toggles, inactivity timeout, tile delay, fake applications, and recast fields.\n\n" +
-                "💬 REMOTE RESET:\n" +
-                "Paired reset commands execute immediately without a local confirmation dialog. Debug Mode remains the only global suppression gate; unreadable settings fail closed.\n\n" +
-                "⏱️ TIMEOUT FORMAT:\n" +
-                "Use format like: 7d (days), 48h (hours), or 120m (minutes).\n\n" +
-                "💾 SAVING:\n" +
-                "Saves values on this phone and syncs state with paired peers for their device lists. To change another phone's settings, use that phone's card in the Devices section."
+            title = getString(R.string.p2p_device_settings_title),
+            body = getString(R.string.p2p_settings_help_body),
         )
     }
 
     private fun showLocalActionsHelpDialog() {
         showScrollableInfoDialog(
-            title = "This Device Actions",
-            body =
-                "These actions affect only the phone in your hand.\n\n" +
-                "📋 ENABLE DEVICE ADMIN:\n" +
-                "Grants Wasted system privilege for locking.\n" +
-                "• Android 14+: Locking only (legacy admin wipe needs Android 13 or earlier)\n" +
-                "• Android 13 and below: Locking AND full factory reset\n\n" +
-                "🔒 FULL FACTORY RESET SETUP:\n" +
-                "On Android 14+, configure Device Owner or Dhizuku for full factory reset; root and Shizuku provide stronger best-effort cleanup. If none are configured, Wasted still attempts root, Shizuku, and manual cleanup on trigger.\n\n" +
-                "⚙️ LOCK & RESET BUTTONS:\n" +
-                "• Lock: Sends to lock screen immediately (no data loss)\n" +
-                "• Reset: Attempts full factory reset when available, otherwise best-effort cleanup (wipes data if enabled)"
+            title = getString(R.string.p2p_local_actions_help_title),
+            body = getString(R.string.p2p_local_actions_help_body),
         )
     }
 
@@ -1021,10 +1045,10 @@ class P2PNetworkFragment : Fragment() {
 
     private fun showAdminRequiredDialog(actionLabel: String) {
         MaterialAlertDialogBuilder(requireContext())
-            .setTitle("Enable Device Admin")
-            .setMessage("$actionLabel needs Device Admin on this phone. Enable it now so Wasted can lock this device when asked.")
-            .setNegativeButton("Cancel", null)
-            .setPositiveButton("Enable") { _, _ -> requestDeviceAdmin() }
+            .setTitle(R.string.p2p_enable_device_admin)
+            .setMessage(getString(R.string.p2p_enable_admin_message, actionLabel))
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.enable) { _, _ -> requestDeviceAdmin() }
             .show()
     }
 
@@ -1044,13 +1068,22 @@ class P2PNetworkFragment : Fragment() {
             binding.enableAdminButton.isVisible = !active
             binding.localActionsDescription.text = when {
                 active && resetSupport.isSupported ->
-                    "Use these only for this phone. Triggers run without confirmation; the Reset button asks before starting."
+                    getString(R.string.p2p_local_actions_description_default)
                 active ->
-                    "Lock works on this phone, but reset is unavailable here. ${resetSupport.userMessage}"
+                    getString(
+                        R.string.p2p_local_actions_active_no_reset,
+                        resetSupport.userMessage,
+                    )
                 resetSupport.isSupported ->
-                    "Lock needs Device Admin on this phone. Reset is available: ${resetSupport.userMessage}"
+                    getString(
+                        R.string.p2p_local_actions_no_admin_reset_available,
+                        resetSupport.userMessage,
+                    )
                 else ->
-                    "Lock needs Device Admin on this phone, and no reset backend is available. ${resetSupport.userMessage}"
+                    getString(
+                        R.string.p2p_local_actions_no_admin_no_reset,
+                        resetSupport.userMessage,
+                    )
             }
         }
     }
@@ -1135,13 +1168,12 @@ class P2PNetworkFragment : Fragment() {
             val deviceOwner = guidance?.deviceOwner
             if (guidance == null || deviceOwner == null) {
                 binding.p2pSetupCard.visibility = View.VISIBLE
-                binding.p2pSetupTitle.text = "Device Owner setup"
-                binding.p2pSetupBody.text =
-                    "The environment check could not be read. Open the Home setup guide to retry."
+                binding.p2pSetupTitle.text = getString(R.string.p2p_setup_title)
+                binding.p2pSetupBody.text = getString(R.string.p2p_setup_check_unreadable)
                 binding.p2pSetupAction.apply {
                     visibility = View.VISIBLE
                     isEnabled = true
-                    text = "Open Home setup guide"
+                    text = getString(R.string.p2p_open_home_setup_guide)
                     setOnClickListener { (activity as? MainActivity)?.openHomeScreen() }
                 }
                 return@launchInto
@@ -1159,27 +1191,30 @@ class P2PNetworkFragment : Fragment() {
             }
             val ready = deviceOwner.state ==
                 me.lucky.wasted.admin.environment.EnvironmentCapabilityState.READY
-            binding.p2pSetupTitle.text = when {
-                ready -> "Device Owner active"
-                deviceOwner.action == EnvironmentGuideAction.NONE -> "Device Owner unavailable"
-                else -> "Device Owner setup recommended"
-            }
+            binding.p2pSetupTitle.text = getString(
+                when {
+                    ready -> R.string.p2p_do_active
+                    deviceOwner.action == EnvironmentGuideAction.NONE ->
+                        R.string.p2p_do_unavailable
+                    else -> R.string.p2p_setup_recommended_title
+                },
+            )
             binding.p2pSetupAction.apply {
                 visibility = View.VISIBLE
                 when {
                     ready -> {
                         isEnabled = false
-                        text = "Device Owner active"
+                        text = getString(R.string.p2p_do_active)
                         setOnClickListener(null)
                     }
                     deviceOwner.action == EnvironmentGuideAction.NONE -> {
                         isEnabled = true
-                        text = "Open Home setup guide"
+                        text = getString(R.string.p2p_open_home_setup_guide)
                         setOnClickListener { (activity as? MainActivity)?.openHomeScreen() }
                     }
                     else -> {
                         isEnabled = true
-                        text = "Set up Device Owner"
+                        text = getString(R.string.p2p_setup_action)
                         setOnClickListener { jumpToMainTab() }
                     }
                 }
@@ -1205,7 +1240,7 @@ class P2PNetworkFragment : Fragment() {
         }
 
         val title = TextView(ctx).apply {
-            text = "🔒 Set up Device Owner"
+            text = ctx.getString(R.string.p2p_bottom_sheet_title)
             textSize = 20f
             setTypeface(null, android.graphics.Typeface.BOLD)
             layoutParams = LinearLayout.LayoutParams(
@@ -1235,9 +1270,10 @@ class P2PNetworkFragment : Fragment() {
         // State machine
         when {
             admin.isDeviceOwner() || admin.isOrgOwnedProfileOwner() -> {
-                title.text = "Device Owner Active"
+                title.text = ctx.getString(R.string.p2p_do_active_title)
                 body.text = EnvironmentGuidancePresenter.DEVICE_OWNER_READY_NOTE +
-                    "\n\nAndroid blocks uninstalling Wasted while it owns this device. A factory reset is required to remove ownership."
+                    "\n\n" +
+                    ctx.getString(R.string.p2p_do_active_body_extra)
                 button.visibility = View.GONE
                 bottomSheet.setOnDismissListener { 
                     refreshP2pSetupCard()
@@ -1246,10 +1282,10 @@ class P2PNetworkFragment : Fragment() {
             }
 
             shizuku == null || !shizuku.isInstalled() -> {
-                title.text = "Step 1 — Install Shizuku"
-                body.text = "Shizuku lets Wasted clear all app data before wiping.\n\nDownload Shizuku v13.6.0 and install it."
+                title.text = ctx.getString(R.string.p2p_step1_title)
+                body.text = ctx.getString(R.string.p2p_step1_body)
                 button.apply {
-                    text = "Download Shizuku"
+                    text = ctx.getString(R.string.p2p_download_shizuku)
                     setOnClickListener { 
                         openShizukuGitHub()
                         bottomSheet.dismiss()
@@ -1258,12 +1294,10 @@ class P2PNetworkFragment : Fragment() {
             }
 
             !shizuku.isRunning() -> {
-                title.text = "Step 2 — Start Shizuku"
-                body.text = "Enable Wireless Debugging:\n" +
-                    "Settings → Developer Options → Wireless Debugging ON\n\n" +
-                    "Then open Shizuku and tap 'Start via Wireless Debugging'."
+                title.text = ctx.getString(R.string.p2p_step2_title)
+                body.text = ctx.getString(R.string.p2p_step2_body)
                 button.apply {
-                    text = "Open Shizuku"
+                    text = ctx.getString(R.string.p2p_open_shizuku)
                     setOnClickListener { 
                         val intent = ctx.packageManager.getLaunchIntentForPackage(ShizukuManager.SHIZUKU_PACKAGE)
                         if (intent != null) startActivity(intent) else openShizukuGitHub()
@@ -1273,10 +1307,10 @@ class P2PNetworkFragment : Fragment() {
             }
 
             !shizuku.hasPermission() -> {
-                title.text = "Step 3 — Grant Permission"
-                body.text = "Wasted needs permission to use Shizuku.\n\nTap 'Grant Permission' — allow it in the Shizuku dialog."
+                title.text = ctx.getString(R.string.p2p_step3_title)
+                body.text = ctx.getString(R.string.p2p_step3_body)
                 button.apply {
-                    text = "Grant Permission"
+                    text = ctx.getString(R.string.p2p_grant_permission)
                     setOnClickListener { 
                         shizuku.requestPermission()
                         bottomSheet.dismiss()
@@ -1285,8 +1319,8 @@ class P2PNetworkFragment : Fragment() {
             }
 
             !shizuku.isConnected() -> {
-                title.text = "⏳ Connecting Shell…"
-                body.text = "Shizuku shell is starting. Please wait…"
+                title.text = ctx.getString(R.string.p2p_connecting_shell_title)
+                body.text = ctx.getString(R.string.p2p_connecting_shell_body)
                 button.visibility = View.GONE
                 
                 // Live update: poll until shell connects, then auto-refresh the dialog
@@ -1299,7 +1333,10 @@ class P2PNetworkFragment : Fragment() {
                         val act = activity ?: return@Thread
                         act.runOnUiThread {
                             if (!isAdded) return@runOnUiThread
-                            body.text = "Shizuku shell is starting.\n${elapsed / 1000}s elapsed…"
+                            body.text = getString(
+                                R.string.p2p_connecting_shell_elapsed,
+                                elapsed / 1000,
+                            )
                         }
                     }
                     
@@ -1316,11 +1353,11 @@ class P2PNetworkFragment : Fragment() {
                         val act = activity ?: return@Thread
                         act.runOnUiThread {
                             if (!isAdded) return@runOnUiThread
-                            title.text = "❌ Connection Timeout"
-                            body.text = "Shizuku shell did not connect after 15 seconds.\n\nTry:\n1. Close and reopen Shizuku app\n2. Restart this dialog"
+                            title.text = getString(R.string.p2p_connection_timeout_title)
+                            body.text = getString(R.string.p2p_connection_timeout_body)
                             button.apply {
                                 visibility = View.VISIBLE
-                                text = "Retry"
+                                text = getString(R.string.p2p_retry)
                                 setOnClickListener { 
                                     bottomSheet.dismiss()
                                     jumpToMainTab()
@@ -1332,15 +1369,12 @@ class P2PNetworkFragment : Fragment() {
             }
 
             else -> {
-                title.text = "Set up Device Owner"
-                body.text = EnvironmentGuidancePresenter.DEVICE_OWNER_SETUP_BRIDGE_NOTE + "\n\n" +
-                    "Remove all linked accounts first from your phone, else we cannot set Wasted as Device Owner:\n" +
-                    "Settings → Accounts → remove each one (Gmail etc.)\n" +
-                    "Then tap 'Set up Device Owner'.\n" +
-                    "Reboot phone (only if 'Set up Device Owner' option doesn't work).\n\n" +
-                    "THIS IS FINAL: while Wasted is Device Owner, Android blocks uninstalling it. You cannot remove ownership from Settings; the normal way to remove it is a factory reset.\n\n"
+                title.text = getString(R.string.p2p_setup_action)
+                body.text = EnvironmentGuidancePresenter.DEVICE_OWNER_SETUP_BRIDGE_NOTE +
+                    "\n\n" +
+                    getString(R.string.p2p_setup_do_body)
                 button.apply {
-                    text = "Check Accounts First"
+                    text = getString(R.string.p2p_check_accounts_first)
                     setOnClickListener { 
                         showCheckAccountsDialog(shizuku)
                         bottomSheet.dismiss()
@@ -1348,7 +1382,7 @@ class P2PNetworkFragment : Fragment() {
                 }
 
                 val setDeviceOwnerBtn = MaterialButton(ctx).apply {
-                    text = "Set up Device Owner"
+                    text = getString(R.string.p2p_setup_action)
                     layoutParams = LinearLayout.LayoutParams(
                         LinearLayout.LayoutParams.WRAP_CONTENT,
                         LinearLayout.LayoutParams.WRAP_CONTENT
@@ -1373,8 +1407,8 @@ class P2PNetworkFragment : Fragment() {
 
     private fun showCheckAccountsDialog(shizuku: ShizukuManager) {
         val checkingDialog = AlertDialog.Builder(requireContext())
-            .setTitle("Checking Accounts…")
-            .setMessage("Running dumpsys account list via Shizuku…")
+            .setTitle(R.string.p2p_checking_accounts_title)
+            .setMessage(R.string.p2p_checking_accounts_message)
             .show()
 
         Thread {
@@ -1384,10 +1418,10 @@ class P2PNetworkFragment : Fragment() {
                 if (!isAdded) return@runOnUiThread
                 checkingDialog.dismiss()  // Dismiss the "Checking..." dialog
                 AlertDialog.Builder(requireContext())
-                    .setTitle("Account Check Result")
+                    .setTitle(R.string.ui_account_check_result_title)
                     .setMessage(result)
-                    .setPositiveButton("OK") { _, _ ->
-                        if (result.contains("✓ No accounts")) {
+                    .setPositiveButton(android.R.string.ok) { _, _ ->
+                        if (ShizukuManager.isNoAccountsResult(result)) {
                             jumpToMainTab()
                         }
                     }
@@ -1398,23 +1432,18 @@ class P2PNetworkFragment : Fragment() {
 
     private fun showDeviceOwnerConfirmDialog(shizuku: ShizukuManager) {
         AlertDialog.Builder(requireContext())
-            .setTitle("⚠️ Make Wasted Device Owner — This Is Final")
-            .setMessage(
-                "⚠️ THIS IS FINAL FOR THIS PHONE.\n\n" +
-                "While Wasted is Device Owner, Android blocks uninstalling it. You cannot remove Device Owner from Settings, and the app cannot be uninstalled. The only normal way to remove ownership or uninstall Wasted is a factory reset.\n\n" +
-                "✓ This enables FULL data destruction capability.\n" +
-                "✓ This phone will format on trigger.\n\n" +
-                "Wasted will execute:\n" +
-                "  dpm set-device-owner me.lucky.wasted/.admin.DeviceAdminReceiver"
-            )
-            .setPositiveButton("I understand — continue") { _, _ -> doBecomeDeviceOwner(shizuku) }
+            .setTitle(R.string.p2p_do_confirm_title)
+            .setMessage(R.string.p2p_do_confirm_message)
+            .setPositiveButton(R.string.main_understand_continue) { _, _ ->
+                doBecomeDeviceOwner(shizuku)
+            }
             .setNegativeButton(R.string.cancel, null)
             .show()
     }
 
     private fun doBecomeDeviceOwner(shizuku: ShizukuManager) {
         val appContext = requireContext().applicationContext
-        showMessage("Checking device configuration…")
+        showMessage(getString(R.string.p2p_checking_device_configuration))
         Thread {
             var checkError: String? = null
             var managedProfiles: List<Pair<Int, String>>? = null
@@ -1427,9 +1456,9 @@ class P2PNetworkFragment : Fragment() {
                 act.runOnUiThread {
                     if (!isAdded) return@runOnUiThread
                     AlertDialog.Builder(requireContext())
-                        .setTitle("Device Owner Recovery Failed")
+                        .setTitle(R.string.p2p_do_recovery_failed_title)
                         .setMessage(recoveryFailure.message)
-                        .setPositiveButton("OK", null)
+                        .setPositiveButton(android.R.string.ok, null)
                         .show()
                 }
                 return@Thread
@@ -1452,18 +1481,21 @@ class P2PNetworkFragment : Fragment() {
                 } catch (e: Throwable) {
                     ProvisioningResult.Failed(
                         ProvisioningResult.FailureReason.UNEXPECTED_ERROR,
-                        e.message ?: "Unknown error.",
+                        e.message ?: appContext.getString(R.string.main_unknown_error),
                     )
                 }
                 val success = result !is ProvisioningResult.Failed
-                val title = when (result) {
-                    ProvisioningResult.AlreadyDeviceOwner -> "✓ Device Owner Already Active"
-                    is ProvisioningResult.Provisioned -> "✓ Device Owner Set"
-                    is ProvisioningResult.Failed -> "Failed"
-                }
+                val title = appContext.getString(
+                    when (result) {
+                        ProvisioningResult.AlreadyDeviceOwner ->
+                            R.string.p2p_do_already_active_title
+                        is ProvisioningResult.Provisioned -> R.string.p2p_do_set_title
+                        is ProvisioningResult.Failed -> R.string.p2p_failed
+                    },
+                )
                 val message = when (result) {
                     ProvisioningResult.AlreadyDeviceOwner ->
-                        "Wasted is already the Device Owner on this phone. Full factory reset is armed."
+                        appContext.getString(R.string.main_do_already_active_message)
                     is ProvisioningResult.Provisioned -> result.message
                     is ProvisioningResult.Failed -> result.message
                 }
@@ -1476,7 +1508,7 @@ class P2PNetworkFragment : Fragment() {
                     val builder = AlertDialog.Builder(requireContext())
                         .setTitle(title)
                         .setMessage(message)
-                        .setPositiveButton("OK") { _, _ ->
+                        .setPositiveButton(android.R.string.ok) { _, _ ->
                             if (success) {
                                 refreshP2pSetupCard()
                             }
@@ -1484,7 +1516,7 @@ class P2PNetworkFragment : Fragment() {
 
                     // Show "Fix Accounts" button if account error
                     if (hasAccountError) {
-                        builder.setNegativeButton("Fix Accounts") { _, _ ->
+                        builder.setNegativeButton(R.string.p2p_fix_accounts) { _, _ ->
                             showAccountFixDialog(shizuku)
                         }
                     }
@@ -1498,20 +1530,19 @@ class P2PNetworkFragment : Fragment() {
                     if (!isAdded) return@runOnUiThread
                     
                     val profiles = managedProfiles ?: emptyList()
-                    val profileList = profiles.joinToString("\n") { (id, name) -> "• $name (User ID: $id)" }
+                    val profileList = profiles.joinToString("\n") { (id, name) ->
+                        getString(R.string.p2p_profile_user_id_format, name, id)
+                    }
                     
                     AlertDialog.Builder(requireContext())
-                        .setTitle("Work Profile Detected")
+                        .setTitle(R.string.p2p_work_profile_title)
                         .setMessage(
-                            "Wasted cannot be Device Owner because a Work Profile (managed profile) exists.\n\n" +
-                            "Profiles found:\n$profileList\n\n" +
-                            "Optional setup-only Shizuku helper: tap \"Remove Profile\" to delete the managed profile and all its apps/data. This is never automatic and is not required — you can cancel and do it manually.\n\n" +
-                            "Manual alternative: Settings → Passwords & accounts / Accounts → remove the work profile or its account (wording varies by OEM), then reboot and retry \"Set up Device Owner\"."
+                            getString(R.string.p2p_work_profile_message, profileList),
                         )
-                        .setPositiveButton("Remove Profile (optional)") { _, _ ->
+                        .setPositiveButton(R.string.p2p_remove_profile_optional) { _, _ ->
                             showRemoveProfileConfirmDialog(shizuku, profiles)
                         }
-                        .setNegativeButton("Cancel (remove manually)", null)
+                        .setNegativeButton(R.string.p2p_cancel_remove_manually, null)
                         .show()
                 }
             }
@@ -1521,22 +1552,20 @@ class P2PNetworkFragment : Fragment() {
     private fun showRemoveProfileConfirmDialog(shizuku: ShizukuManager, profiles: List<Pair<Int, String>>) {
         val profileNames = profiles.map { it.second }.joinToString(", ")
         AlertDialog.Builder(requireContext())
-            .setTitle("Remove Profile?")
+            .setTitle(R.string.p2p_remove_profile_title)
             .setMessage(
-                "Optional setup-only Shizuku helper.\n\n" +
-                "This will remove the managed profile:\n$profileNames\n\n" +
-                "WARNING: all apps and data in that profile will be deleted permanently.\n\n" +
-                "Prefer not to use the helper? Cancel and remove the work/managed profile manually in Android Settings (Settings → Passwords & accounts / Accounts → work profile/account; wording varies by OEM), reboot, then retry \"Set up Device Owner\"."
+                getString(R.string.p2p_remove_profile_message, profileNames),
             )
-            .setPositiveButton("Remove (delete profile data)") { _, _ ->
+            .setPositiveButton(R.string.p2p_remove_profile_confirm) { _, _ ->
                 removeProfileAndRetry(shizuku, profiles)
             }
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton(R.string.cancel, null)
             .show()
     }
 
     private fun removeProfileAndRetry(shizuku: ShizukuManager, profiles: List<Pair<Int, String>>) {
-        showMessage("Removing managed profile…")
+        val appContext = requireContext().applicationContext
+        showMessage(getString(R.string.p2p_removing_managed_profile))
         Thread {
             var success = false
             var errorMsg: String? = null
@@ -1548,10 +1577,14 @@ class P2PNetworkFragment : Fragment() {
                         Log.i("P2PNetworkFragment", "Profile removed successfully")
                         break
                     } else {
-                        errorMsg = "Failed to remove profile $userId"
+                        errorMsg = appContext.getString(
+                            R.string.p2p_remove_profile_failed,
+                            userId,
+                        )
                     }
                 } catch (e: Exception) {
-                    errorMsg = e.message ?: "Unknown error"
+                    errorMsg = e.message
+                        ?: appContext.getString(R.string.p2p_unknown_error_plain)
                     Log.e("P2PNetworkFragment", "Remove profile failed: ${e.javaClass.simpleName}")
                 }
             }
@@ -1562,17 +1595,20 @@ class P2PNetworkFragment : Fragment() {
 
                 if (success) {
                     AlertDialog.Builder(requireContext())
-                        .setTitle("✓ Profile Removed")
-                        .setMessage("Managed profile has been removed.\n\nNow you can tap 'Set up Device Owner' to proceed.")
-                        .setPositiveButton("OK") { _, _ ->
+                        .setTitle(R.string.p2p_profile_removed_title)
+                        .setMessage(R.string.p2p_profile_removed_message)
+                        .setPositiveButton(android.R.string.ok) { _, _ ->
                             // Don't auto-retry; let user do it manually
                         }
                         .show()
                 } else {
                     AlertDialog.Builder(requireContext())
-                        .setTitle("Removal Failed")
-                        .setMessage(errorMsg ?: "Could not remove managed profile.")
-                        .setPositiveButton("OK", null)
+                        .setTitle(R.string.p2p_removal_failed_title)
+                        .setMessage(
+                            errorMsg
+                                ?: getString(R.string.p2p_remove_profile_failed_message),
+                        )
+                        .setPositiveButton(android.R.string.ok, null)
                         .show()
                 }
             }
@@ -1580,7 +1616,7 @@ class P2PNetworkFragment : Fragment() {
     }
 
     private fun showAccountFixDialog(shizuku: ShizukuManager) {
-        showMessage("Discovering system accounts…")
+        showMessage(getString(R.string.p2p_discovering_accounts))
         Thread {
             val (packages, error) = try {
                 val pkgs = shizuku.getAccountProviderPackages()
@@ -1595,16 +1631,18 @@ class P2PNetworkFragment : Fragment() {
 
                 if (error != null) {
                     AlertDialog.Builder(requireContext())
-                        .setTitle("Discovery Failed")
-                        .setMessage("Could not discover account packages: $error\n\nEnter package name manually below.")
-                        .setPositiveButton("OK", null)
+                        .setTitle(R.string.p2p_discovery_failed_title)
+                        .setMessage(
+                            getString(R.string.p2p_discovery_failed_message, error),
+                        )
+                        .setPositiveButton(android.R.string.ok, null)
                         .show()
                     showManualPackageDisableDialog(shizuku)
                 } else if (packages.isEmpty()) {
                     AlertDialog.Builder(requireContext())
-                        .setTitle("No Accounts Found")
-                        .setMessage("No account provider packages detected.\n\nTry running 'Set up Device Owner' again.")
-                        .setPositiveButton("OK", null)
+                        .setTitle(R.string.p2p_no_accounts_found_title)
+                        .setMessage(R.string.p2p_no_accounts_found_message)
+                        .setPositiveButton(android.R.string.ok, null)
                         .show()
                 } else {
                     showPackageSelectionDialog(shizuku, packages)
@@ -1616,41 +1654,34 @@ class P2PNetworkFragment : Fragment() {
     private fun showPackageSelectionDialog(shizuku: ShizukuManager, packages: List<String>) {
         val ctx = requireContext()
         val dialog = AlertDialog.Builder(ctx)
-            .setTitle("Disable Account Packages (optional helper)")
-            .setMessage(
-                "Optional setup-only Shizuku helper. Select packages to disable, then reboot and retry Device Owner setup.\n\n" +
-                    "WARNING: disabling a package can remove its accounts, break its apps/data, and requires a reboot.\n\n" +
-                    "Manual alternative (recommended): Settings → Passwords & accounts / Accounts → remove each account, reboot, then retry.\n\n" +
-                    "If none listed, enter manually:"
-            )
+            .setTitle(R.string.p2p_disable_packages_title)
+            .setMessage(R.string.p2p_disable_packages_message)
             .setItems(packages.toTypedArray()) { _, which ->
                 showPackageDisableConfirmDialog(shizuku, packages[which])
             }
-            .setNegativeButton("Manual Entry") { _, _ ->
+            .setNegativeButton(R.string.p2p_manual_entry) { _, _ ->
                 showManualPackageDisableDialog(shizuku)
             }
-            .setPositiveButton("Cancel", null)
+            .setPositiveButton(R.string.cancel, null)
             .show()
     }
 
     private fun showPackageDisableConfirmDialog(shizuku: ShizukuManager, packageName: String) {
         val ctx = requireContext()
         AlertDialog.Builder(ctx)
-            .setTitle("Disable Package? (optional helper)")
+            .setTitle(R.string.p2p_disable_package_title)
             .setMessage(
-                "Optional setup-only Shizuku helper.\n\nPackage: $packageName\n\n" +
-                    "WARNING: this will disable the package, can remove its accounts, and can break that package's apps/data. You must REBOOT your device after disabling.\n\n" +
-                    "Prefer not to disable a package? Cancel and remove accounts manually in Android Settings (Settings → Passwords & accounts / Accounts), reboot, then retry 'Set up Device Owner'."
+                getString(R.string.p2p_disable_package_message, packageName),
             )
-            .setPositiveButton("Disable & Reboot Instructions") { _, _ ->
+            .setPositiveButton(R.string.p2p_disable_and_reboot) { _, _ ->
                 disablePackageAndShowInstructions(shizuku, packageName)
             }
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton(R.string.cancel, null)
             .show()
     }
 
     private fun disablePackageAndShowInstructions(shizuku: ShizukuManager, packageName: String) {
-        showMessage("Disabling $packageName…")
+        showMessage(getString(R.string.p2p_disabling_package, packageName))
         Thread {
             val success = try {
                 shizuku.disablePackage(packageName)
@@ -1663,19 +1694,21 @@ class P2PNetworkFragment : Fragment() {
             act.runOnUiThread {
                 if (!isAdded) return@runOnUiThread
                 AlertDialog.Builder(requireContext())
-                    .setTitle(if (success) "✓ Package Disabled" else "Failed")
-                    .setMessage(
-                        if (success)
-                            "Package disabled successfully.\n\n" +
-                            "IMPORTANT: You must REBOOT your device now to clear the account from the system.\n\n" +
-                            "After rebooting:\n" +
-                            "1. Open Wasted\n" +
-                            "2. Go to p2p screen's setup\n" +
-                            "3. Tap 'Set up Device Owner' again"
-                        else
-                            "Failed to disable package. Try manual entry or check Shizuku."
+                    .setTitle(
+                        if (success) {
+                            R.string.p2p_package_disabled_title
+                        } else {
+                            R.string.p2p_failed
+                        },
                     )
-                    .setPositiveButton("OK", null)
+                    .setMessage(
+                        if (success) {
+                            getString(R.string.p2p_package_disabled_message)
+                        } else {
+                            getString(R.string.p2p_package_disable_failed_message)
+                        },
+                    )
+                    .setPositiveButton(android.R.string.ok, null)
                     .show()
             }
         }.start()
@@ -1690,26 +1723,22 @@ class P2PNetworkFragment : Fragment() {
         }
 
         AlertDialog.Builder(ctx)
-            .setTitle("Enter Package Name (optional helper)")
-            .setMessage(
-                "Enter the full package name to disable with the optional setup-only helper.\n\n" +
-                    "Manual alternative (recommended): remove the account in Android Settings → Passwords & accounts / Accounts.\n\n" +
-                    "WARNING: disabling a package can break its apps/data and requires a reboot."
-            )
+            .setTitle(R.string.p2p_enter_package_title)
+            .setMessage(R.string.p2p_enter_package_message)
             .setView(input)
-            .setPositiveButton("Disable") { _, _ ->
+            .setPositiveButton(R.string.p2p_disable) { _, _ ->
                 val pkg = input.text.toString().trim()
                 if (pkg.isNotEmpty() && pkg.contains(".")) {
                     showPackageDisableConfirmDialog(shizuku, pkg)
                 } else {
                     AlertDialog.Builder(ctx)
-                        .setTitle("Invalid Package")
-                        .setMessage("Package name must contain at least one dot (e.g., com.example.package)")
-                        .setPositiveButton("OK", null)
+                        .setTitle(R.string.p2p_invalid_package_title)
+                        .setMessage(R.string.p2p_invalid_package_message)
+                        .setPositiveButton(android.R.string.ok, null)
                         .show()
                 }
             }
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton(R.string.cancel, null)
             .show()
     }
 
@@ -1727,14 +1756,14 @@ class P2PNetworkFragment : Fragment() {
         MaterialAlertDialogBuilder(requireContext())
             .setTitle(title)
             .setView(scrollView)
-            .setPositiveButton("Close", null)
+            .setPositiveButton(R.string.ui_close, null)
             .show()
     }
 
     private fun launchQrScanner() {
         val options = ScanOptions()
             .setDesiredBarcodeFormats(ScanOptions.QR_CODE)
-            .setPrompt("Scan the other phone's pairing QR")
+            .setPrompt(getString(R.string.p2p_scan_prompt))
             .setBeepEnabled(true)
             .setOrientationLocked(true)
             .setCaptureActivity(PortraitCaptureActivity::class.java)
@@ -1858,55 +1887,116 @@ class P2PNetworkFragment : Fragment() {
         val snapshot = peerSettingsSnapshots[peer.deviceId]
         if (snapshot == null) {
             return if (peer.isConnected) {
-                "Current settings: waiting for ${peer.deviceName} to report back"
+                getString(R.string.p2p_current_settings_waiting, peer.deviceName)
             } else {
-                "Current settings: unavailable while ${peer.deviceName} is offline"
+                getString(R.string.p2p_current_settings_offline, peer.deviceName)
             }
         }
 
         val updatedAt = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(snapshot.updatedAt))
-        val adminState = if (snapshot.deviceAdminActive) "Admin on" else "Admin off"
-        val resetState = if (snapshot.resetSupported) "Reset ready" else "Reset unavailable"
+        val adminState = getString(
+            if (snapshot.deviceAdminActive) R.string.p2p_admin_on else R.string.p2p_admin_off,
+        )
+        val resetState = getString(
+            if (snapshot.resetSupported) {
+                R.string.p2p_reset_ready
+            } else {
+                R.string.p2p_reset_unavailable
+            },
+        )
         val supportLine = if (snapshot.resetSupported) {
             null
         } else {
             snapshot.resetSupportMessage
         }
-        val baseText = "Current settings: ${buildSettingsSummary(snapshot)}\n$adminState • $resetState • Last reported: $updatedAt"
+        val baseText = getString(
+            R.string.p2p_current_settings_line,
+            buildSettingsSummary(snapshot),
+            adminState,
+            resetState,
+            updatedAt,
+        )
         return if (supportLine.isNullOrBlank()) baseText else "$baseText\n$supportLine"
     }
 
     private fun buildSettingsSummary(snapshot: DeviceSettingsSnapshot): String {
         val triggerNames = buildList {
-            if (hasFlag(snapshot.triggerMask, Trigger.PANIC_KIT.value)) add("PanicKit")
-            if (hasFlag(snapshot.triggerMask, Trigger.TILE.value)) add("Tile")
-            if (hasFlag(snapshot.triggerMask, Trigger.SHORTCUT.value)) add("Shortcut")
-            if (hasFlag(snapshot.triggerMask, Trigger.BROADCAST.value)) add("Broadcast")
-            if (hasFlag(snapshot.triggerMask, Trigger.NOTIFICATION.value)) add("Notification")
-            if (hasFlag(snapshot.triggerMask, Trigger.LOCK.value)) add("Inactivity")
-            if (hasFlag(snapshot.triggerMask, Trigger.USB.value)) add("USB")
-            if (hasFlag(snapshot.triggerMask, Trigger.APPLICATION.value)) add("Application")
-        }.ifEmpty { listOf("None") }
+            if (hasFlag(snapshot.triggerMask, Trigger.PANIC_KIT.value)) {
+                add(getString(R.string.trigger_panic_kit))
+            }
+            if (hasFlag(snapshot.triggerMask, Trigger.TILE.value)) {
+                add(getString(R.string.trigger_tile))
+            }
+            if (hasFlag(snapshot.triggerMask, Trigger.SHORTCUT.value)) {
+                add(getString(R.string.trigger_shortcut))
+            }
+            if (hasFlag(snapshot.triggerMask, Trigger.BROADCAST.value)) {
+                add(getString(R.string.trigger_broadcast))
+            }
+            if (hasFlag(snapshot.triggerMask, Trigger.NOTIFICATION.value)) {
+                add(getString(R.string.trigger_notification))
+            }
+            if (hasFlag(snapshot.triggerMask, Trigger.LOCK.value)) {
+                add(getString(R.string.p2p_trigger_inactivity_short))
+            }
+            if (hasFlag(snapshot.triggerMask, Trigger.USB.value)) {
+                add(getString(R.string.trigger_usb))
+            }
+            if (hasFlag(snapshot.triggerMask, Trigger.APPLICATION.value)) {
+                add(getString(R.string.trigger_application))
+            }
+        }.ifEmpty { listOf(getString(R.string.p2p_trigger_none)) }
 
         val timeoutMinutes = (snapshot.inactivityTimeout / 60_000L).toInt().coerceAtLeast(1)
         val wipeLabel = if (snapshot.wipeDataEnabled) {
-            if (snapshot.wipeEmbeddedSimEnabled) "Wipe+eSIM" else "Wipe on"
+            getString(
+                if (snapshot.wipeEmbeddedSimEnabled) {
+                    R.string.p2p_wipe_plus_esim
+                } else {
+                    R.string.p2p_wipe_on
+                },
+            )
         } else {
-            "Wipe off"
+            getString(R.string.p2p_wipe_off)
         }
         val tileLabel = formatTileDelaySummary(snapshot.tileDelayMs)
-        val recastLabel = if (snapshot.recastEnabled) "Recast on" else "Recast off"
-        val enabledLabel = if (snapshot.appEnabled) "Enabled" else "Disabled"
-        val resetLabel = if (snapshot.resetSupported) "Reset ready" else "Reset blocked"
-        return "$enabledLabel • ${formatTimeoutSummary(timeoutMinutes)} • $wipeLabel\nTriggers: ${triggerNames.joinToString(", ")}\nTile $tileLabel • $recastLabel • $resetLabel"
+        val recastLabel = getString(
+            if (snapshot.recastEnabled) R.string.p2p_recast_on else R.string.p2p_recast_off,
+        )
+        val enabledLabel = getString(
+            if (snapshot.appEnabled) R.string.p2p_enabled else R.string.p2p_disabled,
+        )
+        val resetLabel = getString(
+            if (snapshot.resetSupported) {
+                R.string.p2p_reset_ready
+            } else {
+                R.string.p2p_reset_blocked
+            },
+        )
+        return getString(
+            R.string.p2p_settings_summary_format,
+            enabledLabel,
+            formatTimeoutSummary(timeoutMinutes),
+            wipeLabel,
+            triggerNames.joinToString(", "),
+            tileLabel,
+            recastLabel,
+            resetLabel,
+        )
     }
 
     private fun formatTileDelayLabel(delayMs: Long): String {
-        return "Tile safe delay: ${formatTileDelaySummary(delayMs)}"
+        return getString(
+            R.string.p2p_tile_delay_label_format,
+            formatTileDelaySummary(delayMs),
+        )
     }
 
     private fun formatTileDelaySummary(delayMs: Long): String {
-        return "${String.format("%.1f", delayMs / 1000f)}s"
+        return getString(
+            R.string.p2p_seconds_format,
+            String.format("%.1f", delayMs / 1000f),
+        )
     }
 
     private fun hasFlag(mask: Int, flag: Int): Boolean = mask.and(flag) != 0
@@ -1954,11 +2044,35 @@ class P2PNetworkFragment : Fragment() {
         val hours = (minutes % (24 * 60)) / 60
         val mins = minutes % 60
         val parts = buildList {
-            if (days > 0) add("$days day${if (days == 1) "" else "s"}")
-            if (hours > 0) add("$hours hour${if (hours == 1) "" else "s"}")
-            if (mins > 0 || isEmpty()) add("$mins minute${if (mins == 1) "" else "s"}")
+            if (days > 0) {
+                add(
+                    if (days == 1) {
+                        getString(R.string.p2p_days_one)
+                    } else {
+                        getString(R.string.p2p_days_many, days)
+                    },
+                )
+            }
+            if (hours > 0) {
+                add(
+                    if (hours == 1) {
+                        getString(R.string.p2p_hours_one)
+                    } else {
+                        getString(R.string.p2p_hours_many, hours)
+                    },
+                )
+            }
+            if (mins > 0 || isEmpty()) {
+                add(
+                    if (mins == 1) {
+                        getString(R.string.p2p_minutes_one)
+                    } else {
+                        getString(R.string.p2p_minutes_many, mins)
+                    },
+                )
+            }
         }
-        return "Inactivity timeout: ${parts.joinToString(" ")}"
+        return getString(R.string.p2p_timeout_label_format, parts.joinToString(" "))
     }
 
     private fun EditText.setTextIfChanged(value: String) {

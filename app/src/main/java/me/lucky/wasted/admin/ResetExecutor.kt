@@ -10,6 +10,7 @@ import me.lucky.wasted.admin.wipe.WipeBackend
 import me.lucky.wasted.admin.wipe.WipeBackends
 import me.lucky.wasted.admin.wipe.WipeOrchestrator
 import me.lucky.wasted.admin.wipe.WipeReport
+import me.lucky.wasted.i18n.AppText
 
 sealed class ResetResult {
     data class Initiated(
@@ -67,7 +68,8 @@ class ResetExecutor(
 
     companion object {
         private const val TAG = "ResetExecutor"
-        private const val IN_PROGRESS_MESSAGE = "A device reset is already in progress"
+        private val IN_PROGRESS_MESSAGE: String
+            get() = AppText.text("reset_in_progress")
         private val executionLock = ReentrantLock()
 
         fun create(ctx: Context): ResetExecutor =

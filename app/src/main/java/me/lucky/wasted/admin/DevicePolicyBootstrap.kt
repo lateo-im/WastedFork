@@ -6,6 +6,8 @@ import android.content.Context
 import android.os.Build
 import android.util.Log
 
+import me.lucky.wasted.R
+
 object DevicePolicyBootstrap {
     private const val TAG = "DeviceAdminBootstrap"
 
@@ -32,7 +34,7 @@ object DevicePolicyBootstrap {
         runCatching {
             manager.setShortSupportMessage(
                 admin,
-                "Wasted controls lock and reset behavior for this managed phone.",
+                context.getString(R.string.admin_support_short),
             )
         }.onFailure {
             Log.w(TAG, "Unable to set short support message", it)
@@ -41,7 +43,7 @@ object DevicePolicyBootstrap {
         runCatching {
             manager.setLongSupportMessage(
                 admin,
-                "Wasted is configured as the device management app for this phone. Remote lock and remote reset depend on this management role remaining active.",
+                context.getString(R.string.admin_support_long),
             )
         }.onFailure {
             Log.w(TAG, "Unable to set long support message", it)

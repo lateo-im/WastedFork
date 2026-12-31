@@ -45,11 +45,13 @@ privilege path.
   veto; D10–D16 unchanged; no version bump/tag/release. Independent review-6 (2026-12-31) returned
   **NO-GO** on `7872d61` (AOSP hex managed-profile flags, clean AOSP owner detection, P2P refresh
   cancellation, legacy owner component parsing, docs alignment); fix batch **F21** addresses
-  R6-H1/M1/M2/L1/L2 plus Info-1..4 (local 584 JVM tests / 60 suites, 94 web tests, builds green;
-  independent re-verification pending). The parallel wipe scheduler remains deferred until E1 + E2
-  + F21 independent re-verification is complete; the owner's next-release direction (external-file
-  cleanup alongside a slow full-reset attempt, own data/cache still last) is recorded in
-  `ROADMAP.md` and is not implemented.
+  R6-H1/M1/M2/L1/L2 plus Info-1..4. Italian localization (owner request 2026-12-31) is implemented
+  via complete `values-it` resources and keyed `AppText`/`AppTextDefaults` UI text for pure
+  components (local 589 JVM tests / 61 suites, 94 web tests, builds green; independent review
+  pending). The parallel wipe scheduler remains deferred until E1 + E2 + F21 + localization review
+  is complete; the owner's next-release direction (external-file cleanup alongside a slow
+  full-reset attempt, own data/cache still last) is recorded in `ROADMAP.md` and is not
+  implemented.
 
 ## Threat model and priority
 
@@ -205,11 +207,12 @@ Rules (details and contracts in `ARCHITECTURE.md`):
 - CI (`.github/workflows/android.yml`) runs web tests, JVM unit tests, `assembleDebug`, and unsigned
   `assembleRelease` on push/PR to `mod`; use a green CI run as evidence when local SDK is
   unavailable. Signing/tag/publication are release-owner steps, not CI actions.
-- Current post-v4.0.1 unreleased local verification (2026-12-31): E1 + E2 + review-6 fixes (F21) pass
-  584 JVM tests / 60 suites (0 failures/errors/skipped), 94 web tests, `assembleDebug`, and unsigned
-  `assembleRelease`; generated assets inspected and restored. `v4.0.1` remains the published
-  pre-release (507 JVM tests / 54 suites at publication) and was not modified. Independent
-  re-verification of F21 is pending; no version bump/tag/release.
+- Current post-v4.0.1 unreleased local verification (2026-12-31): E1 + E2 + review-6 fixes (F21) +
+  Italian localization pass 589 JVM tests / 61 suites (0 failures/errors/skipped), 94 web tests,
+  `assembleDebug`, and unsigned `assembleRelease`; generated assets inspected and restored.
+  `v4.0.1` remains the published pre-release (507 JVM tests / 54 suites at publication) and was not
+  modified. Independent re-verification of F21 + localization is pending; no version
+  bump/tag/release.
 - Current environment prerequisites, test matrices, and on-device gates: `VERIFICATION.md`.
 
 ## Documentation map

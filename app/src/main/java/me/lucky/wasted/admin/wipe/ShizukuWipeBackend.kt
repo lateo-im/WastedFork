@@ -8,6 +8,7 @@ import me.lucky.wasted.admin.privilege.PrivilegedShell
 import me.lucky.wasted.admin.privilege.ShellReadiness
 import me.lucky.wasted.admin.privilege.ShellResult
 import me.lucky.wasted.admin.privilege.WipeShellCommands
+import me.lucky.wasted.i18n.AppText
 import me.lucky.wasted.shizuku.ShizukuManager
 
 /**
@@ -46,7 +47,7 @@ class ShizukuWipeBackend(
         if (!available) {
             return result(
                 WipeOutcome.NOT_APPLICABLE,
-                "Shizuku is not running, permitted, or connected",
+                AppText.text("wipe_shizuku_unavailable"),
             )
         }
 
@@ -62,18 +63,18 @@ class ShizukuWipeBackend(
             result(
                 WipeOutcome.COMPLETED,
                 if (errorSummary.isEmpty()) {
-                    "Shizuku best-effort wipe completed"
+                    AppText.text("wipe_shizuku_completed")
                 } else {
-                    "Shizuku best-effort wipe completed with errors: $errorSummary"
+                    AppText.text("wipe_shizuku_completed_errors", errorSummary)
                 },
             )
         } else {
             result(
                 WipeOutcome.FAILED,
                 if (errorSummary.isEmpty()) {
-                    "Shizuku best-effort wipe failed"
+                    AppText.text("wipe_shizuku_failed")
                 } else {
-                    "Shizuku best-effort wipe failed: $errorSummary"
+                    AppText.text("wipe_shizuku_failed_errors", errorSummary)
                 },
             )
         }
@@ -109,5 +110,5 @@ private object UnavailableShell : PrivilegedShell {
     override fun readiness(): ShellReadiness = ShellReadiness.UNAVAILABLE
 
     override fun execute(argv: List<String>, timeoutMs: Long): ShellResult =
-        ShellResult(exitCode = null, processError = "Shizuku shell is unavailable")
+        ShellResult(exitCode = null, processError = AppText.text("shizuku_shell_unavailable"))
 }

@@ -2,6 +2,7 @@ package me.lucky.wasted.admin.wipe
 
 import me.lucky.wasted.admin.privilege.ShellResult
 import me.lucky.wasted.admin.privilege.WipeShellCommands
+import me.lucky.wasted.i18n.AppText
 
 internal data class ShellWipeSummary(
     val succeeded: Int,
@@ -38,12 +39,14 @@ internal class ShellWipeOperationRunner(
             if (result.isSuccess) {
                 if (countsAsWork) succeeded++
             } else {
-                val diagnostic = result.diagnostic.ifBlank { "command failed" }
-                errors += "$label failed: $diagnostic"
+                val diagnostic = result.diagnostic.ifBlank {
+                    AppText.text("shell_op_command_failed")
+                }
+                errors += AppText.text("shell_op_failed", label, diagnostic)
             }
             result
         } catch (e: Throwable) {
-            errors += "$label failed: ${e.describe()}"
+            errors += AppText.text("shell_op_failed", label, e.describe())
             null
         }
 
@@ -56,7 +59,7 @@ internal class ShellWipeOperationRunner(
 
         val usersResult = runCommand(
             argv = WipeShellCommands.listUsers(),
-            label = "list users",
+            label = AppText.text("shell_op_list_users"),
             timeoutMs = WipeShellCommands.LIST_TIMEOUT_MS,
             countsAsWork = false,
         )
@@ -69,7 +72,7 @@ internal class ShellWipeOperationRunner(
         for (userId in users) {
             val packagesResult = runCommand(
                 argv = WipeShellCommands.listPackages(userId),
-                label = "list packages (user $userId)",
+                label = AppText.text("shell_op_list_packages", userId),
                 timeoutMs = WipeShellCommands.LIST_TIMEOUT_MS,
                 countsAsWork = false,
             )
@@ -81,7 +84,7 @@ internal class ShellWipeOperationRunner(
             for (packageName in packages) {
                 runCommand(
                     argv = WipeShellCommands.clearPackage(userId, packageName),
-                    label = "clear $packageName (user $userId)",
+                    label = AppText.text("shell_op_clear_package", packageName, userId),
                     timeoutMs = WipeShellCommands.CLEAR_TIMEOUT_MS,
                     countsAsWork = true,
                 )
@@ -89,7 +92,7 @@ internal class ShellWipeOperationRunner(
             if (includeExternalStorage) {
                 runCommand(
                     argv = WipeShellCommands.deleteExternalStorage(userId, sdkInt),
-                    label = "external storage (user $userId)",
+                    label = AppText.text("shell_op_external_storage", userId),
                     timeoutMs = WipeShellCommands.EXTERNAL_STORAGE_TIMEOUT_MS,
                     countsAsWork = true,
                 )

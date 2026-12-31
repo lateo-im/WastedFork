@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import com.google.gson.Gson
 import kotlinx.coroutines.*
+import me.lucky.wasted.R
 import me.lucky.wasted.admin.DeviceAdminManager
 import me.lucky.wasted.admin.ResetExecutor
 import me.lucky.wasted.p2p.database.WastedP2PDatabase
@@ -99,7 +100,8 @@ class RemoteControlManager(
             val payload = gson.fromJson(message.payload, Map::class.java)
             Log.d(TAG, "P2P command received")
 
-            val peerName = payload["deviceName"] as? String ?: "Remote Device"
+            val peerName = payload["deviceName"] as? String
+                ?: context.getString(R.string.device_name_remote_title_fallback)
             val handler = P2PResetCommandHandler(
                 execute = { ResetExecutor.create(context).execute() },
                 ack = { result ->
@@ -150,7 +152,8 @@ class RemoteControlManager(
      * Get device name.
      */
     private fun getDeviceName(): String {
-        return android.os.Build.MODEL ?: "Unknown Device"
+        return android.os.Build.MODEL
+            ?: context.getString(R.string.device_name_unknown)
     }
 
     private fun sendResetAckBestEffort(

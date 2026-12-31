@@ -6,6 +6,8 @@ import android.content.Intent
 import android.os.PersistableBundle
 import android.util.Log
 
+import me.lucky.wasted.R
+
 class DeviceAdminReceiver : DeviceAdminReceiver() {
 	companion object {
 		private const val TAG = "DeviceAdminReceiver"
@@ -30,6 +32,6 @@ class DeviceAdminReceiver : DeviceAdminReceiver() {
 	}
 
 	override fun onDisableRequested(context: Context, intent: Intent): CharSequence {
-		return "Disabling Wasted removes the lock and reset privileges that protect this phone."
+		return context.getString(R.string.admin_disable_warning)
 	}
 }

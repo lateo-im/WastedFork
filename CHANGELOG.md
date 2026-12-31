@@ -51,6 +51,19 @@
   JVM 584 tests / 60 suites (0 failures/errors/skips), web 94/94, `assembleDebug` and unsigned
   `assembleRelease` pass; no new permission/dependency/version bump/tag/release; independent
   re-verification pending. `v4.0.1` remains the published pre-release.
+- **Italian localization (2026-12-31):** completed `app/src/main/res/values-it/strings.xml`
+  (1024 keys, placeholder parity with default resources) and extracted remaining hardcoded
+  user-visible UI strings into default/Italian string resources across setup guide, provisioning,
+  wipe/status, P2P, remote management, triggers and settings. Pure domain components use the new
+  keyed `AppText`/`AppTextDefaults` seam: Android runs resolve localized resources via the
+  Application-installed resolver, while JVM/non-Android fallbacks keep English defaults and all
+  existing tests green. Localized wipe/P2P/remote outcome wording retains timeout/partial honesty
+  with English+Italian safety-keyword handling; protocol status values and canonical internal
+  reasons are unchanged. Added `LocalizationParityTest` (5 tests: key/placeholder completeness,
+  English defaults parity, resolver/localization fallback, Italian misleading-reason filtering and
+  clean debug-blocked wording). Local gates: JVM 589 tests / 61 suites (0 failures/errors/skips),
+  web 94/94, `assembleDebug` and unsigned `assembleRelease` pass; no new permission/dependency/
+  version bump/tag/release; independent review pending. `v4.0.1` remains the published pre-release.
 
 ## WastedFork v4.0.1 - December 29, 2026
 

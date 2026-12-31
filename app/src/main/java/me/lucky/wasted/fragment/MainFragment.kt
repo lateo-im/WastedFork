@@ -454,17 +454,21 @@ class MainFragment : Fragment() {
                 if (!isAdded || view == null) return@runOnUiThread
                 refreshProtectionUI()
                 AlertDialog.Builder(ctx)
-                    .setTitle(if (granted) "Root access ready" else "Root access not granted")
-                    .setMessage(
+                    .setTitle(
                         if (granted) {
-                            "The root backend is armed for best-effort app data clears, " +
-                                "external storage cleanup and TRIM. It never prompts during a wipe."
+                            getString(R.string.main_root_access_ready_title)
                         } else {
-                            "Root was not granted. Optional root fallback stays unavailable; " +
-                                "other wipe backends are unaffected."
+                            getString(R.string.main_root_access_not_granted_title)
                         },
                     )
-                    .setPositiveButton("OK", null)
+                    .setMessage(
+                        if (granted) {
+                            getString(R.string.main_root_granted_message)
+                        } else {
+                            getString(R.string.main_root_not_granted_message)
+                        },
+                    )
+                    .setPositiveButton(android.R.string.ok, null)
                     .show()
             }
         }.start()
@@ -486,19 +490,20 @@ class MainFragment : Fragment() {
                                 refreshProtectionUI()
                                 AlertDialog.Builder(ctx)
                                     .setTitle(
-                                        if (granted) "Dhizuku permission granted"
-                                        else "Dhizuku permission not granted",
+                                        if (granted) {
+                                            getString(R.string.main_dhizuku_granted_title)
+                                        } else {
+                                            getString(R.string.main_dhizuku_not_granted_title)
+                                        },
                                     )
                                     .setMessage(
                                         if (granted) {
-                                            "The Dhizuku full-reset backend is armed as a " +
-                                                "fallback after Device Owner and legacy admin."
+                                            getString(R.string.main_dhizuku_granted_message)
                                         } else {
-                                            "Dhizuku permission was not granted. Other wipe " +
-                                                "backends are unaffected."
+                                            getString(R.string.main_dhizuku_not_granted_message)
                                         },
                                     )
-                                    .setPositiveButton("OK", null)
+                                    .setPositiveButton(android.R.string.ok, null)
                                     .show()
                             }
                         }
@@ -506,26 +511,17 @@ class MainFragment : Fragment() {
                     DhizukuSetup.Status.READY -> {
                         refreshProtectionUI()
                         AlertDialog.Builder(ctx)
-                            .setTitle("Dhizuku ready")
-                            .setMessage(
-                                "Dhizuku is initialized and permitted. Its full factory reset " +
-                                    "backend is available without prompting during a wipe.",
-                            )
-                            .setPositiveButton("OK", null)
+                            .setTitle(R.string.main_dhizuku_ready_title)
+                            .setMessage(R.string.main_dhizuku_ready_message)
+                            .setPositiveButton(android.R.string.ok, null)
                             .show()
                     }
                     else -> {
                         refreshProtectionUI()
                         AlertDialog.Builder(ctx)
-                            .setTitle("Dhizuku unavailable")
-                            .setMessage(
-                                "Install and activate Dhizuku as Device Owner through its own " +
-                                    "external setup, then grant Wasted permission from this " +
-                                    "screen. Installing Dhizuku alone does not make Wasted " +
-                                    "Device Owner or grant privileges. Dhizuku requires Android " +
-                                    "8.0 or newer.",
-                            )
-                            .setPositiveButton("OK", null)
+                            .setTitle(R.string.main_dhizuku_unavailable_title)
+                            .setMessage(R.string.main_dhizuku_unavailable_message)
+                            .setPositiveButton(android.R.string.ok, null)
                             .show()
                     }
                 }
@@ -538,23 +534,14 @@ class MainFragment : Fragment() {
     private fun showDeviceOwnerConfirmDialog() {
         if (provisioningInProgress) return
         AlertDialog.Builder(ctx)
-            .setTitle("Make Wasted Device Owner — This Is Final")
-            .setMessage(
-                "THIS IS FINAL FOR THIS PHONE.\n\n" +
-                    "While Wasted is Device Owner, Android blocks uninstalling it. You cannot remove Device Owner from Settings, and the app cannot be uninstalled. The only normal way to remove ownership or uninstall Wasted is a factory reset.\n\n" +
-                    "This enables FULL factory reset capability. Once Wasted is Device Owner, a trigger uses Android's DevicePolicyManager directly and works on Android 14+ without Shizuku, Dhizuku, or root.\n\n" +
-                    "Shizuku is used only during this setup as a setup bridge. Do not continue unless Shizuku is running, permitted, and connected.\n\n" +
-                    "Prerequisites (MUST be done first):\n\n" +
-                    "• Settings → Accounts → remove every account\n" +
-                    "• Settings → Apps → open Gmail, Samsung Account, Google\n" +
-                    "  → Account & sync → remove all accounts\n" +
-                    "• Reboot the phone\n\n" +
-                    "Not sure if accounts are hidden? Use 'Check Accounts' to verify.\n\n" +
-                    "Then Wasted will execute:\n" +
-                    "  dpm set-device-owner me.lucky.wasted/.admin.DeviceAdminReceiver"
-            )
-            .setNeutralButton("Check Accounts") { _, _ -> showCheckAccountsDialog() }
-            .setPositiveButton("I understand — continue") { _, _ -> doBecomeDeviceOwner() }
+            .setTitle(R.string.main_do_confirm_title)
+            .setMessage(R.string.main_do_confirm_message)
+            .setNeutralButton(R.string.main_check_accounts) { _, _ ->
+                showCheckAccountsDialog()
+            }
+            .setPositiveButton(R.string.main_understand_continue) { _, _ ->
+                doBecomeDeviceOwner()
+            }
             .setNegativeButton(R.string.cancel, null)
             .show()
     }
@@ -563,9 +550,9 @@ class MainFragment : Fragment() {
         if (!isAdded || view == null) return
         val s = shizuku() ?: run {
             AlertDialog.Builder(ctx)
-                .setTitle("Shizuku Not Ready")
-                .setMessage("Shizuku shell is not connected yet. Wait a moment and try again.")
-                .setPositiveButton("OK", null)
+                .setTitle(R.string.main_shizuku_not_ready_title)
+                .setMessage(R.string.main_shizuku_not_ready_message)
+                .setPositiveButton(android.R.string.ok, null)
                 .show()
             return
         }
@@ -580,10 +567,10 @@ class MainFragment : Fragment() {
                 binding.guideLoading.visibility = View.GONE
                 binding.guideLoading.setText(R.string.environment_guide_loading)
                 AlertDialog.Builder(ctx)
-                    .setTitle("Account Check Result")
+                    .setTitle(R.string.ui_account_check_result_title)
                     .setMessage(result)
-                    .setPositiveButton("OK") { _, _ ->
-                        if (result.contains("✓ No accounts")) {
+                    .setPositiveButton(android.R.string.ok) { _, _ ->
+                        if (ShizukuManager.isNoAccountsResult(result)) {
                             // If no accounts, show Device Owner dialog again
                             showDeviceOwnerConfirmDialog()
                         }
@@ -608,7 +595,7 @@ class MainFragment : Fragment() {
             } catch (e: Throwable) {
                 ProvisioningResult.Failed(
                     ProvisioningResult.FailureReason.UNEXPECTED_ERROR,
-                    e.message ?: "Unknown error.",
+                    e.message ?: ctx.getString(R.string.main_unknown_error),
                 )
             }
 
@@ -623,15 +610,18 @@ class MainFragment : Fragment() {
                 binding.guideLoading.visibility = View.GONE
                 binding.guideLoading.setText(R.string.environment_guide_loading)
                 val (title, message) = when (result) {
-                    ProvisioningResult.AlreadyDeviceOwner -> "Device Owner Already Active" to
-                        "Wasted is already the Device Owner on this phone. Full factory reset is armed."
-                    is ProvisioningResult.Provisioned -> "Device Owner Set" to result.message
-                    is ProvisioningResult.Failed -> "Device Owner Setup Failed" to result.message
+                    ProvisioningResult.AlreadyDeviceOwner ->
+                        getString(R.string.main_do_already_active_title) to
+                            getString(R.string.main_do_already_active_message)
+                    is ProvisioningResult.Provisioned ->
+                        getString(R.string.main_do_set_title) to result.message
+                    is ProvisioningResult.Failed ->
+                        getString(R.string.main_do_setup_failed_title) to result.message
                 }
                 AlertDialog.Builder(ctx)
                     .setTitle(title)
                     .setMessage(message)
-                    .setPositiveButton("OK", null)
+                    .setPositiveButton(android.R.string.ok, null)
                     .show()
                 refreshProtectionUI()
             }

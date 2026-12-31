@@ -26,6 +26,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+import me.lucky.wasted.R
 import me.lucky.wasted.databinding.ActivityRemoteSetupBinding
 import me.lucky.wasted.remote.data.RemoteConfigStore
 import me.lucky.wasted.remote.data.RemoteRuntime
@@ -79,7 +80,7 @@ class RemoteSetupActivity : AppCompatActivity() {
         setContentView(binding.root)
         configStore = RemoteConfigStore.new(this)
 
-        binding.toolbar.setNavigationContentDescription("Back")
+        binding.toolbar.setNavigationContentDescription(R.string.remote_setup_back)
         binding.toolbar.setNavigationOnClickListener { onBackPressedDispatcher.onBackPressed() }
         onBackPressedDispatcher.addCallback(this) { goBack() }
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { view, insets ->
@@ -112,15 +113,11 @@ class RemoteSetupActivity : AppCompatActivity() {
         binding.createProject.setOnClickListener { openUrl("https://supabase.com/dashboard/projects") }
         renderLinks(
             binding.createProjectIntro,
-            "Sign in at <a href=\"https://supabase.com/dashboard\">supabase.com/dashboard</a> " +
-                "and press <b>New project</b>. Fill in:",
+            getString(R.string.remote_setup_create_project_intro_html),
         )
         renderLinks(
             binding.copyKeysHint,
-            "Wait until the new project finishes provisioning. Then open " +
-                "<a href=\"https://supabase.com/dashboard/projects\">your project</a> → " +
-                "<b>Connect</b> (or <b>Settings → API Keys</b>) and copy the Project URL and " +
-                "publishable key. Never copy the secret/service-role key.",
+            getString(R.string.remote_setup_copy_keys_hint_html),
         )
         binding.copySetupSql.setOnClickListener { copySetupSql() }
         binding.saveSetupSql.setOnClickListener { saveSqlAsset("setup.sql", "wasted-setup.sql") }
@@ -168,15 +165,17 @@ class RemoteSetupActivity : AppCompatActivity() {
         binding.stepChrome.visibility = if (setupStep) View.VISIBLE else View.GONE
         binding.wizardFooter.visibility = if (setupStep) View.VISIBLE else View.GONE
         if (setupStep) {
-            binding.stepLabel.text = "Step $step of 5"
+            binding.stepLabel.text = getString(R.string.remote_setup_step_label, step)
             binding.stepProgress.progress = step
-            binding.wizardNext.text = when (step) {
-                STEP_PROJECT -> "Continue"
-                STEP_DATABASE -> "I ran the SQL — Continue"
-                STEP_AUTH -> "Auth settings done — Continue"
-                STEP_DASHBOARD -> "Continue"
-                else -> "Finish setup"
-            }
+            binding.wizardNext.text = getString(
+                when (step) {
+                    STEP_PROJECT -> R.string.ui_action_continue
+                    STEP_DATABASE -> R.string.remote_setup_sql_done_continue
+                    STEP_AUTH -> R.string.remote_setup_auth_done_continue
+                    STEP_DASHBOARD -> R.string.ui_action_continue
+                    else -> R.string.remote_setup_finish
+                },
+            )
             binding.wizardNext.isEnabled = true
             when (step) {
                 STEP_PROJECT -> binding.stepProject.scrollTo(0, 0)
@@ -213,12 +212,12 @@ class RemoteSetupActivity : AppCompatActivity() {
             }
         }
         if (errors.isNotEmpty()) {
-            snackbar("Fix the highlighted fields.")
+            snackbar(getString(R.string.remote_setup_fix_highlighted_fields))
             return false
         }
 
         if (!configStore.saveDraft(url, key)) {
-            snackbar("Could not save the project details.")
+            snackbar(getString(R.string.remote_setup_save_project_failed))
             return false
         }
         return true
@@ -228,7 +227,7 @@ class RemoteSetupActivity : AppCompatActivity() {
         val url = binding.dashboardUrl.editText?.text?.toString()?.trim().orEmpty()
         if (url.isNotEmpty()) {
             val draft = configStore.loadDraft() ?: run {
-                snackbar("Save the project details first.")
+                snackbar(getString(R.string.remote_setup_save_project_first))
                 return
             }
             binding.dashboardUrl.error = null
@@ -241,11 +240,11 @@ class RemoteSetupActivity : AppCompatActivity() {
                 binding.dashboardUrl.error = it.message
             }
             if (errors.isNotEmpty()) {
-                snackbar("Fix the highlighted dashboard URL.")
+                snackbar(getString(R.string.remote_setup_fix_dashboard_url))
                 return
             }
             if (!configStore.save(RemoteConfig(draft.projectUrl, draft.publishableKey, url))) {
-                snackbar("Could not save the dashboard URL.")
+                snackbar(getString(R.string.remote_setup_save_dashboard_url_failed))
                 return
             }
             RemoteRuntime.reset()
@@ -258,12 +257,14 @@ class RemoteSetupActivity : AppCompatActivity() {
             assets.open("setup.sql").bufferedReader().use { it.readText() }
         }.getOrNull()
         if (sql.isNullOrBlank()) {
-            snackbar("Setup SQL is unavailable in this build.")
+            snackbar(getString(R.string.remote_setup_setup_sql_unavailable))
             return
         }
         val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        clipboard.setPrimaryClip(ClipData.newPlainText("Wasted setup SQL", sql))
-        snackbar("Setup SQL copied. Paste it into the Supabase SQL Editor and press Run.")
+        clipboard.setPrimaryClip(
+            ClipData.newPlainText(getString(R.string.remote_setup_sql_clip_label), sql),
+        )
+        snackbar(getString(R.string.remote_setup_sql_copied))
     }
 
     private fun saveSqlAsset(assetPath: String, fileName: String) {
@@ -277,10 +278,11 @@ class RemoteSetupActivity : AppCompatActivity() {
             .orEmpty()
             .sorted()
         when {
-            files.isEmpty() -> snackbar("No database update is needed for this release.")
+            files.isEmpty() ->
+                snackbar(getString(R.string.remote_setup_no_db_update))
             files.size == 1 -> saveSqlAsset("updates/${files.first()}", files.first())
             else -> MaterialAlertDialogBuilder(this)
-                .setTitle("Choose update file")
+                .setTitle(R.string.remote_setup_choose_update_file)
                 .setItems(files.toTypedArray()) { _, index ->
                     saveSqlAsset("updates/${files[index]}", files[index])
                 }
@@ -299,11 +301,13 @@ class RemoteSetupActivity : AppCompatActivity() {
                 }.isSuccess
             }
             snackbar(
-                if (saved) {
-                    "SQL saved. Run it once in the Supabase SQL Editor (a computer is easier)."
-                } else {
-                    "Could not save the SQL file."
-                },
+                getString(
+                    if (saved) {
+                        R.string.remote_setup_sql_saved
+                    } else {
+                        R.string.remote_setup_sql_save_failed
+                    },
+                ),
             )
         }
     }
@@ -340,7 +344,7 @@ class RemoteSetupActivity : AppCompatActivity() {
 
     private fun openUrl(url: String) {
         runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
-            .onFailure { snackbar("No browser available.") }
+            .onFailure { snackbar(getString(R.string.ui_no_browser)) }
     }
 
     /** Renders inline HTML so anchors in the setup copy are tappable links, not plain text. */
@@ -351,12 +355,13 @@ class RemoteSetupActivity : AppCompatActivity() {
 
     private fun writeDashboardPackage(uri: Uri) {
         val draft = configStore.loadDraft() ?: run {
-            snackbar("Save valid project details first.")
+            snackbar(getString(R.string.remote_setup_save_valid_project_first))
             return
         }
         val version = appVersion()
 
-        binding.dashboardGeneratedStatus.text = "Saving dashboard ZIP…"
+        binding.dashboardGeneratedStatus.text =
+            getString(R.string.remote_setup_saving_dashboard_zip)
         scope.launch {
             val saved = withContext(Dispatchers.IO) {
                 runCatching {
@@ -395,17 +400,21 @@ class RemoteSetupActivity : AppCompatActivity() {
                     } ?: error("no output stream")
                 }.isSuccess
             }
-            binding.dashboardGeneratedStatus.text = if (saved) {
-                "Dashboard ZIP saved. Upload it to your Netlify project."
-            } else {
-                "Could not save the dashboard ZIP. Try again."
-            }
-            snackbar(
+            binding.dashboardGeneratedStatus.text = getString(
                 if (saved) {
-                    "ZIP saved with the dashboard, manifest, service worker, icons, and headers."
+                    R.string.remote_setup_dashboard_zip_saved
                 } else {
-                    "Could not save the dashboard ZIP."
+                    R.string.remote_setup_dashboard_zip_save_failed_retry
                 },
+            )
+            snackbar(
+                getString(
+                    if (saved) {
+                        R.string.remote_setup_dashboard_zip_saved_snackbar
+                    } else {
+                        R.string.remote_setup_dashboard_zip_save_failed
+                    },
+                ),
             )
         }
     }

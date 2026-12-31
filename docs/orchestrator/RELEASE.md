@@ -31,21 +31,23 @@
 > (D9/D14/OPEN-2). The signing keystore and `keystore.properties` remain gitignored and were not
 > committed or attached to the release.
 
-## Next feature release (E1 + E2 + F21) — not yet released
+## Next feature release (E1 + E2 + F21 + F22) — not yet released
 
 This runbook remains the published `v4.0.1` runbook. The `mod` branch after `v4.0.1` contains
-unreleased E1 environment capability verification, E2 in-app setup guide UI and review-6 fixes F21
-(D16); version metadata is still `4.0.1` / `46` and no tag/release has been created for them.
-Current source local gates after F21: **584 JVM tests / 60 suites**, 94 web tests, `assembleDebug`,
-unsigned `assembleRelease`; `Wasted-v4.0.1-debug.apk` does **not** contain E1/E2/F21, so E1/E2
-tester checks require an unpublished debug build from the current commit.
+unreleased E1 environment capability verification, E2 in-app setup guide UI, review-6 fixes F21
+(D16) and F22 Italian localization; version metadata is still `4.0.1` / `46` and no tag/release has
+been created for them. Current source local gates after F21 + F22: **589 JVM tests / 61 suites**,
+94 web tests, `assembleDebug`, unsigned `assembleRelease`; `Wasted-v4.0.1-debug.apk` does **not**
+contain E1/E2/F21/F22, so E1/E2/F22 tester checks require an unpublished debug build from the
+current commit.
 
 Before preparing the next feature release (version number/versionCode to be decided with the
 owner, e.g. `4.1.0` / `47`):
 
 1. Review-6 (`evidence/review-6.md`, local gitignored) returned **NO-GO** on `7872d61`; F21 fixes
-   R6-H1/M1/M2/L1/L2 + Info-1..4. Obtain an independent **re-verification GO** of E1 + E2 + F21 and
-   update `REVIEWS.md`/`ROADMAP.md`/`VERIFICATION.md` with commit/CI evidence.
+   R6-H1/M1/M2/L1/L2 + Info-1..4; F22 adds Italian localization. Obtain an independent **review/
+   re-verification GO** of E1 + E2 + F21 + F22 and update `REVIEWS.md`/`ROADMAP.md`/`VERIFICATION.md`
+   with commit/CI evidence.
 2. Bump `versionCode`/`versionName` in `app/build.gradle` and web metadata
    (`web/package.json`, `web/env-config.mjs`) only after that GO; update `CHANGELOG.md` (move
    Unreleased entries into the release section), `README.md`, `AGENTS.md`, `TESTER_GUIDE.md`,
@@ -55,7 +57,7 @@ owner, e.g. `4.1.0` / `47`):
    (D9/D14/OPEN-2). Do not reuse or overwrite `v4.0.1` artifacts.
 4. The owner's next-release parallel direction (ordered full-reset attempts with possible
    external-file cleanup overlap while own data/cache remains last) is recorded in `ROADMAP.md`
-   as a future enhancement; it is not part of the E1/E2/F21 release.
+   as a future enhancement; it is not part of the E1/E2/F21/F22 release.
 
 ## What ships
 
@@ -110,7 +112,7 @@ Expected:
 - JVM suite for **v4.0.1**: **507 tests**, 0 failures/errors/skipped (**54 suites**). Web suite:
   **94 tests**, 0 failures. (Review-5 statically counted 506/54 at `72c4c87`; the Info-3
   non-timeout `BestEffort` regression test raises the suite to 507/54.) The unreleased post-v4.0.1
-  source after E1/E2/F21 is **584 JVM tests / 60 suites**; it does not change these v4.0.1
+  source after E1/E2/F21/F22 is **589 JVM tests / 61 suites**; it does not change these v4.0.1
   artifacts. Use the next-feature-release section above before bumping/tagging.
 - Debug APK: `app/build/outputs/apk/debug/Wasted-v4.0.1-debug.apk`.
 - Unsigned release APK (no `keystore.properties`): `app/build/outputs/apk/release/Wasted-v4.0.1-unsigned.apk`.

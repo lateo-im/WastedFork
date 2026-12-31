@@ -111,6 +111,20 @@ The owner's next-release direction for parallelism — ordered full-reset attemp
 external-file cleanup overlap while app own data/cache remains strictly last — is recorded in
 `ROADMAP.md` and is not implemented.
 
+### Italian localization (unreleased, 2026-12-31)
+
+The app now ships a complete Italian translation in `values-it/strings.xml` (1024 keys with
+placeholder parity with the default English resources), including the Setup guide, Device Owner
+provisioning, wipe/status messages, P2P and Remote Management screens. Remaining hardcoded
+user-visible strings were moved to resources. Pure domain components use the keyed
+`AppText`/`AppTextDefaults` seam: Android resolves localized resources through the
+Application-installed resolver, while JVM/test fallbacks use English defaults. Safety wording keeps
+timeout/partial honesty (canonical protocol statuses/codes unchanged; localized outcome checks
+cover English and Italian keywords). `LocalizationParityTest` guards key/placeholder parity, English
+defaults, resolver fallback and localized misleading-reason filtering. Local gates: 589 JVM tests /
+61 suites, 94 web tests, builds green; independent review is pending before the next release.
+`v4.0.1` remains the published pre-release.
+
 **Version history:** 4.0.0 was a major bump because the wipe path, P2P reset behavior, remote Force Reset semantics, and Debug Mode defaults (especially release builds starting armed) are behavior changes that existing users and testers should review before upgrading. **4.0.1** is the post-review hardening patch on top of 4.0.0 (app-only; no SQL/schema change). The original Wasted feature set remains available.
 
 ### Upgrade notes at a glance
@@ -121,7 +135,7 @@ external-file cleanup overlap while app own data/cache remains strictly last —
 - **Remote Force Reset runs from the local journal** without waiting for server transitions; transitions are queued in a bounded best-effort outbox after the local terminal state and drained separately. Outbox retries only re-deliver server transition notifications and never retry the local wipe. In normal mode it is exactly-once; in direct boot the in-memory journal accepts rare repeated `force_reset` execution until the server marks it terminal/expired (D13).
 - **The same signing key is required** to update over an existing install; unsigned release artifacts are never for distribution.
 - **Database/SQL and dashboard:** unchanged (SQL release 3.0.0, schema 1); no database update bundle or dashboard redeploy is required.
-- **Not in v4.0.1:** parallel wipe scheduling/cancellation is a future enhancement only (owner direction 2026-12-31: ordered full-reset attempts with possible external-file cleanup overlap, own data/cache last; deferred until independent re-verification of E1 + E2 + F21, D16). The E1 environment-check core, E2 in-app setup guide UI and review-6/F21 fixes are post-v4.0.1 unreleased work (review-6 NO-GO on `7872d61`, F21 fixes pending re-verification); `v4.0.1` remains the published pre-release with no version bump/tag/release. Accepted limitations remain D10 (DPS mirror confidentiality/no protected-storage dependency) and D13 (direct-boot `force_reset` at-least-once); tester gates remain per [`docs/orchestrator/TESTER_GUIDE.md`](docs/orchestrator/TESTER_GUIDE.md).
+- **Not in v4.0.1:** parallel wipe scheduling/cancellation is a future enhancement only (owner direction 2026-12-31: ordered full-reset attempts with possible external-file cleanup overlap, own data/cache last; deferred until independent review of E1 + E2 + F21 + F22, D16). The E1 environment-check core, E2 in-app setup guide UI, review-6/F21 fixes and F22 Italian localization are post-v4.0.1 unreleased work (review-6 NO-GO on `7872d61`, F21 fixes + localization review pending); `v4.0.1` remains the published pre-release with no version bump/tag/release. Accepted limitations remain D10 (DPS mirror confidentiality/no protected-storage dependency) and D13 (direct-boot `force_reset` at-least-once); tester gates remain per [`docs/orchestrator/TESTER_GUIDE.md`](docs/orchestrator/TESTER_GUIDE.md).
 
 For the full design and verification details start with [`docs/orchestrator/README.md`](docs/orchestrator/README.md); milestone evidence is in [`ROADMAP.md`](ROADMAP.md), and release mechanics are in [`docs/orchestrator/RELEASE.md`](docs/orchestrator/RELEASE.md). Release notes: [`CHANGELOG.md`](CHANGELOG.md).
 

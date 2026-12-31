@@ -5,6 +5,7 @@ import android.os.Build
 import android.os.Environment
 
 import me.lucky.wasted.admin.DeviceAdminManager
+import me.lucky.wasted.i18n.AppText
 
 enum class ManualWipeItemStatus {
     /** Entries inside the item were deleted. */
@@ -57,29 +58,30 @@ class ManualWipeBackend(
 
     override fun attempt(): WipeAttemptResult {
         val items = mutableListOf<ManualWipeItemResult>()
+        val externalStorageItem = AppText.text("wipe_item_external_storage")
 
         val externalPermitted = try {
             port.hasExternalStoragePermission()
         } catch (e: Throwable) {
             items += ManualWipeItemResult(
-                item = "external storage files",
+                item = externalStorageItem,
                 status = ManualWipeItemStatus.FAILED,
-                detail = "storage permission check failed: ${describe(e)}",
+                detail = AppText.text("wipe_permission_check_failed", describe(e)),
             )
             false
         }
 
         if (externalPermitted) {
-            items += runStep("external storage files") { port.deleteExternalFiles() }
-        } else if (items.none { it.item == "external storage files" }) {
+            items += runStep(externalStorageItem) { port.deleteExternalFiles() }
+        } else if (items.none { it.item == externalStorageItem }) {
             items += ManualWipeItemResult(
-                item = "external storage files",
+                item = externalStorageItem,
                 status = ManualWipeItemStatus.SKIPPED,
-                detail = "storage permission not granted",
+                detail = AppText.text("wipe_storage_permission_not_granted"),
             )
         }
-        items += runStep("own app data") { port.deleteOwnAppData() }
-        items += runStep("own cache") { port.deleteOwnCache() }
+        items += runStep(AppText.text("wipe_item_own_app_data")) { port.deleteOwnAppData() }
+        items += runStep(AppText.text("wipe_item_own_cache")) { port.deleteOwnCache() }
 
         val failed = items.filter { it.status == ManualWipeItemStatus.FAILED }
         val succeeded = items.filter {
@@ -94,9 +96,12 @@ class ManualWipeBackend(
         }
         val summary = items.joinToString("; ") { summarize(it) }
         val message = when {
-            outcome == WipeOutcome.FAILED -> "Manual cleanup failed: $summary"
-            failed.isEmpty() -> "Manual cleanup completed: $summary"
-            else -> "Manual cleanup completed with errors: $summary"
+            outcome == WipeOutcome.FAILED ->
+                AppText.text("wipe_manual_cleanup_failed", summary)
+            failed.isEmpty() ->
+                AppText.text("wipe_manual_cleanup_completed", summary)
+            else ->
+                AppText.text("wipe_manual_cleanup_completed_errors", summary)
         }
         return WipeAttemptResult(
             backendId = id,
@@ -125,18 +130,28 @@ class ManualWipeBackend(
 
     private fun summarize(item: ManualWipeItemResult): String {
         val counts = buildString {
-            if (item.deletedEntries > 0) append("deleted=${item.deletedEntries}")
+            if (item.deletedEntries > 0) {
+                append(AppText.text("wipe_count_deleted", item.deletedEntries))
+            }
             if (item.failedEntries > 0) {
                 if (isNotEmpty()) append(", ")
-                append("failed=${item.failedEntries}")
+                append(AppText.text("wipe_count_failed", item.failedEntries))
             }
         }
         val detail = item.detail?.trim()?.takeIf { it.isNotEmpty() }
         return buildString {
-            append(item.item).append(": ").append(item.status.name.lowercase())
+            append(item.item).append(": ").append(statusLabel(item.status))
             if (counts.isNotEmpty()) append(" (").append(counts).append(")")
             if (detail != null) append(" - ").append(detail)
         }
+    }
+
+    private fun statusLabel(status: ManualWipeItemStatus): String = when (status) {
+        ManualWipeItemStatus.CLEARED -> AppText.text("wipe_status_cleared")
+        ManualWipeItemStatus.EMPTY -> AppText.text("wipe_status_empty")
+        ManualWipeItemStatus.MISSING -> AppText.text("wipe_status_missing")
+        ManualWipeItemStatus.SKIPPED -> AppText.text("wipe_status_skipped")
+        ManualWipeItemStatus.FAILED -> AppText.text("wipe_status_failed")
     }
 
     private fun describe(error: Throwable): String =

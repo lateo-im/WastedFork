@@ -1,10 +1,13 @@
 package me.lucky.wasted
 
 import android.app.Application
+import android.content.Context
 import android.os.UserManager
 import android.util.Log
 import com.google.android.material.color.DynamicColors
+import java.util.concurrent.ConcurrentHashMap
 
+import me.lucky.wasted.i18n.AppText
 import me.lucky.wasted.remote.data.RemoteBootPolicy
 import me.lucky.wasted.shizuku.ShizukuManager
 
@@ -26,6 +29,27 @@ class Application : Application() {
     @Volatile
     var lastUnlockReconciliation: UnlockReconciliationResult? = null
         private set
+
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(base)
+        val stringIds = ConcurrentHashMap<String, Int>()
+        AppText.installResolver { key, args ->
+            val id = stringIds.getOrPut(key) {
+                resources.getIdentifier(key, "string", packageName)
+            }
+            if (id == 0) {
+                null
+            } else if (args.isEmpty()) {
+                resources.getString(id)
+            } else {
+                try {
+                    resources.getString(id, *args)
+                } catch (_: RuntimeException) {
+                    null
+                }
+            }
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()

@@ -132,7 +132,7 @@ class P2PLocalResetRunnerTest {
             "app/src/main/java/me/lucky/wasted/p2p/protocol/RemoteControlManager.kt",
         ).readText()
 
-        assertTrue(fragment.contains("setPositiveButton(\"Reset\")"))
+        assertTrue(fragment.contains("setPositiveButton(R.string.ui_action_reset)"))
         assertTrue(fragment.contains("runLocalReset()"))
         assertTrue(fragment.contains("P2PLocalResetRunner.runOffMain("))
         assertTrue(fragment.contains("isActive = { isAdded && view != null }"))

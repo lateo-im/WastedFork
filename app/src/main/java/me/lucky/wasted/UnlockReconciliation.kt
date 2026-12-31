@@ -2,6 +2,7 @@ package me.lucky.wasted
 
 import android.util.Log
 
+import me.lucky.wasted.i18n.AppText
 import me.lucky.wasted.remote.data.RemoteBootPolicy
 
 data class UnlockReconciliationResult(
@@ -28,14 +29,11 @@ object UnlockReconciliationWarning {
         if (result.success) return null
         return when {
             !result.debugModeReconciled && result.debugMode ->
-                "Storage warning: settings were not fully reconciled. Debug Mode stays ON " +
-                    "(fail-closed)."
+                AppText.text("storage_warning_fail_closed")
             result.debugMode ->
-                "Storage warning: settings were not fully reconciled. Debug Mode is ON; " +
-                    "verify settings."
+                AppText.text("storage_warning_debug_on")
             else ->
-                "Storage warning: settings were not fully reconciled. Verify Debug Mode and " +
-                    "settings."
+                AppText.text("storage_warning_verify")
         }
     }
 }

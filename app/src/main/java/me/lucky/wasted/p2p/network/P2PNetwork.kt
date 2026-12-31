@@ -6,6 +6,7 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import me.lucky.wasted.R
 import me.lucky.wasted.p2p.database.PeerDao
 import me.lucky.wasted.p2p.messaging.MessageQueue
 import me.lucky.wasted.p2p.models.Message
@@ -404,7 +405,8 @@ class P2PNetwork(
      * Get device name.
      */
     private fun getDeviceName(): String {
-        return android.os.Build.MODEL ?: "Unknown Device"
+        return android.os.Build.MODEL
+            ?: context.getString(R.string.device_name_unknown)
     }
     
     /**

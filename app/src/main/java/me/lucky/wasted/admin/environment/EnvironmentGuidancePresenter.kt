@@ -1,5 +1,7 @@
 package me.lucky.wasted.admin.environment
 
+import me.lucky.wasted.i18n.AppText
+
 /**
  * Pure presentation logic for the in-app environment and setup guide (D16/E2).
  *
@@ -37,7 +39,12 @@ data class EnvironmentPathGuidance(
     val action: EnvironmentGuideAction,
 ) {
     val compactLine: String
-        get() = "$title — $stateLabel · $possibilityLabel"
+        get() = AppText.text(
+            "env_compact_line",
+            title,
+            stateLabel,
+            possibilityLabel,
+        )
 }
 
 data class EnvironmentGuidance(
@@ -50,51 +57,34 @@ data class EnvironmentGuidance(
 )
 
 object EnvironmentGuidancePresenter {
-    const val ADVISORY_NOTE: String =
-        "This check is read-only guidance and status only; it is not a wipe veto. When a trigger " +
-            "fires, every applicable backend still performs its own self-check and is attempted " +
-            "in order, so unavailable paths never stop the remaining ones."
+    private fun t(key: String, vararg args: Any?): String = AppText.text(key, *args)
 
-    const val DEVICE_OWNER_PREFERRED_NOTE: String =
-        "Device Owner is the preferred full-reset path. Once Wasted is Device Owner, a trigger " +
-            "uses Android's DevicePolicyManager directly and works on Android 14+ without Shizuku, " +
-            "Dhizuku, or root. Shizuku is only needed as a setup bridge during provisioning setup."
+    val ADVISORY_NOTE: String
+        get() = t("env_advisory_note")
 
-    const val DEVICE_OWNER_READY_NOTE: String =
-        "Device Owner is active. On a trigger, the wipe uses Android's DevicePolicyManager " +
-            "directly and works on Android 14+ without Shizuku, Dhizuku, or root. Shizuku is only " +
-            "a setup bridge for provisioning and is not needed for the wipe."
+    val DEVICE_OWNER_PREFERRED_NOTE: String
+        get() = t("env_do_preferred_note")
 
-    const val DEVICE_OWNER_ORG_READY_NOTE: String =
-        "Wasted is an organization-owned profile owner. On Android 14+, a trigger uses Android's " +
-            "DevicePolicyManager directly and works without Shizuku, Dhizuku, or root. Shizuku is " +
-            "not needed for the wipe."
+    val DEVICE_OWNER_READY_NOTE: String
+        get() = t("env_do_ready_note")
 
-    const val DEVICE_OWNER_SETUP_BRIDGE_NOTE: String =
-        "Device Owner is the preferred full-reset path. Automatic provisioning in Wasted uses " +
-            "Shizuku only as a setup bridge: Shizuku must be running, permitted, and connected " +
-            "during setup. Once Wasted is Device Owner, a trigger uses Android's " +
-            "DevicePolicyManager directly and works on Android 14+ without Shizuku, Dhizuku, or " +
-            "root."
+    val DEVICE_OWNER_ORG_READY_NOTE: String
+        get() = t("env_do_org_ready_note")
 
-    const val DEVICE_OWNER_SETUP_BRIDGE_SHIZUKU_NOT_READY_NOTE: String =
-        "$DEVICE_OWNER_SETUP_BRIDGE_NOTE Shizuku is not ready yet; complete the Shizuku setup " +
-            "before provisioning."
+    val DEVICE_OWNER_SETUP_BRIDGE_NOTE: String
+        get() = t("env_do_setup_bridge_note")
 
-    const val DEVICE_OWNER_OTHER_OWNER_BLOCKED_NOTE: String =
-        "Wasted cannot become Device Owner while another Device or Profile Owner is present. " +
-            "Replacing an existing owner typically requires a factory reset. Other available " +
-            "backends remain independent."
+    val DEVICE_OWNER_SETUP_BRIDGE_SHIZUKU_NOT_READY_NOTE: String
+        get() = t("env_do_setup_bridge_shizuku_not_ready_note")
 
-    const val DEVICE_OWNER_PROFILE_OWNER_BLOCKED_NOTE: String =
-        "Wasted is already a profile owner, not Device Owner, and cannot become Device Owner " +
-            "while this enrollment exists. Removing the profile or resetting the device is " +
-            "typically required."
+    val DEVICE_OWNER_OTHER_OWNER_BLOCKED_NOTE: String
+        get() = t("env_do_other_owner_blocked_note")
 
-    const val DEVICE_OWNER_ORG_UNSUPPORTED_NOTE: String =
-        "Wasted is an organization-owned profile owner; full reset through this path requires " +
-            "Android 14+ (API 34). On this Android version, use Device Owner or another available " +
-            "path."
+    val DEVICE_OWNER_PROFILE_OWNER_BLOCKED_NOTE: String
+        get() = t("env_do_profile_owner_blocked_note")
+
+    val DEVICE_OWNER_ORG_UNSUPPORTED_NOTE: String
+        get() = t("env_do_org_unsupported_note")
 
     private val PATH_ORDER = listOf(
         EnvironmentPathId.DEVICE_OWNER,
@@ -106,15 +96,15 @@ object EnvironmentGuidancePresenter {
         EnvironmentPathId.OWN_DATA,
     )
 
-    private val PATH_TITLES = mapOf(
-        EnvironmentPathId.DEVICE_OWNER to "Device Owner (preferred full reset)",
-        EnvironmentPathId.LEGACY_ADMIN to "Legacy Device Admin (full reset on Android 13 or earlier)",
-        EnvironmentPathId.DHIZUKU to "Dhizuku (full reset via external owner)",
-        EnvironmentPathId.ROOT to "Root (best-effort cleanup)",
-        EnvironmentPathId.SHIZUKU to "Shizuku / ADB (best-effort cleanup)",
-        EnvironmentPathId.MANUAL_FILES to "Manual file access (partial cleanup)",
-        EnvironmentPathId.OWN_DATA to "Wasted's own data (minimal cleanup)",
-    )
+    private fun pathTitle(path: EnvironmentPathId): String = when (path) {
+        EnvironmentPathId.DEVICE_OWNER -> t("env_path_title_do")
+        EnvironmentPathId.LEGACY_ADMIN -> t("env_path_title_legacy")
+        EnvironmentPathId.DHIZUKU -> t("env_path_title_dhizuku")
+        EnvironmentPathId.ROOT -> t("env_path_title_root")
+        EnvironmentPathId.SHIZUKU -> t("env_path_title_shizuku")
+        EnvironmentPathId.MANUAL_FILES -> t("env_path_title_manual")
+        EnvironmentPathId.OWN_DATA -> t("env_path_title_own")
+    }
 
     fun present(assessment: EnvironmentAssessment): EnvironmentGuidance {
         val order = PATH_ORDER.withIndex().associate { (index, id) -> id to index }
@@ -137,18 +127,18 @@ object EnvironmentGuidancePresenter {
     }
 
     fun stateLabel(state: EnvironmentCapabilityState): String = when (state) {
-        EnvironmentCapabilityState.READY -> "Ready"
-        EnvironmentCapabilityState.SETUP_NEEDED -> "Setup needed"
-        EnvironmentCapabilityState.UNAVAILABLE -> "Unavailable"
-        EnvironmentCapabilityState.UNSUPPORTED_API -> "Not supported on this Android version"
+        EnvironmentCapabilityState.READY -> t("env_state_ready")
+        EnvironmentCapabilityState.SETUP_NEEDED -> t("env_state_setup_needed")
+        EnvironmentCapabilityState.UNAVAILABLE -> t("env_state_unavailable")
+        EnvironmentCapabilityState.UNSUPPORTED_API -> t("env_state_unsupported")
     }
 
     fun possibilityLabel(possibility: NoWipePossibility): String = when (possibility) {
-        NoWipePossibility.READY -> "Available now"
-        NoWipePossibility.YES_WITH_SETUP -> "Can be set up without a wipe"
-        NoWipePossibility.CONDITIONAL -> "Conditional — verify prerequisites"
-        NoWipePossibility.NO_TYPICALLY_REQUIRES_WIPE -> "Typically requires a wipe"
-        NoWipePossibility.NO_UNSUPPORTED_API -> "Not supported on this Android version"
+        NoWipePossibility.READY -> t("env_possibility_ready")
+        NoWipePossibility.YES_WITH_SETUP -> t("env_possibility_yes_with_setup")
+        NoWipePossibility.CONDITIONAL -> t("env_possibility_conditional")
+        NoWipePossibility.NO_TYPICALLY_REQUIRES_WIPE -> t("env_possibility_requires_wipe")
+        NoWipePossibility.NO_UNSUPPORTED_API -> t("env_possibility_unsupported")
     }
 
     fun formatListSection(title: String, items: List<String>): String =
@@ -159,54 +149,45 @@ object EnvironmentGuidancePresenter {
         }
 
     fun formatDetails(guidance: EnvironmentPathGuidance): String = buildString {
-        appendLine("${guidance.stateLabel} — ${guidance.possibilityLabel}")
+        appendLine(t("env_details_state_line", guidance.stateLabel, guidance.possibilityLabel))
         appendLine()
         appendLine(guidance.summary)
         if (guidance.blockers.isNotEmpty()) {
             appendLine()
-            appendLine("Blockers / reasons:")
+            appendLine(t("env_details_blockers_header"))
             guidance.blockers.forEach { appendLine("• $it") }
         }
         if (guidance.steps.isNotEmpty()) {
             appendLine()
-            appendLine("Recommended steps:")
+            appendLine(t("env_details_steps_header"))
             guidance.steps.forEach { appendLine("• $it") }
         }
         if (guidance.warnings.isNotEmpty()) {
             appendLine()
-            appendLine("Warnings:")
+            appendLine(t("env_details_warnings_header"))
             guidance.warnings.forEach { appendLine("• $it") }
         }
         appendLine()
-        append("Recommended action: ${guidance.recommendedAction}")
+        append(t("env_details_recommended_action", guidance.recommendedAction))
     }
 
     fun deviceOwnerPreconditionMessage(guidance: EnvironmentGuidance): String {
         val path = guidance.deviceOwner
         return buildString {
-            appendLine(
-                "Device Owner is the preferred full-reset path, but automatic provisioning in " +
-                    "Wasted requires Shizuku to be running, permitted, and connected during setup.",
-            )
-            appendLine(
-                "Shizuku is only a setup bridge: once Wasted is Device Owner, a trigger uses " +
-                    "Android's DevicePolicyManager directly and works on Android 14+ without " +
-                    "Shizuku, Dhizuku, or root.",
-            )
+            appendLine(t("env_precondition_intro"))
+            appendLine(t("env_precondition_bridge"))
             if (path.blockers.isNotEmpty()) {
                 appendLine()
-                appendLine("Current blockers:")
+                appendLine(t("env_precondition_current_blockers"))
                 path.blockers.forEach { appendLine("• $it") }
             }
             if (path.steps.isNotEmpty()) {
                 appendLine()
-                appendLine("Steps:")
+                appendLine(t("env_precondition_steps"))
                 path.steps.forEach { appendLine("• $it") }
             }
             appendLine()
-            append(
-                "Complete Shizuku setup, then return to this guide and tap Set up Device Owner.",
-            )
+            append(t("env_precondition_finish"))
         }
     }
 
@@ -217,11 +198,11 @@ object EnvironmentGuidancePresenter {
         val action = actionFor(path, snapshot)
         return EnvironmentPathGuidance(
             path = path.path,
-            title = PATH_TITLES[path.path] ?: path.path.key,
+            title = pathTitle(path.path),
             state = path.state,
             stateLabel = stateLabel(path.state),
             possibilityLabel = possibilityLabel(path.noWipePossibility),
-            summary = path.summary.ifBlank { "No summary is available for this path." },
+            summary = path.summary.ifBlank { t("env_no_summary") },
             blockers = path.blockers,
             steps = path.steps,
             warnings = path.warnings,
@@ -239,28 +220,28 @@ object EnvironmentGuidancePresenter {
         EnvironmentPathId.LEGACY_ADMIN -> EnvironmentGuideAction.NONE to null
         EnvironmentPathId.DHIZUKU -> when (path.state) {
             EnvironmentCapabilityState.SETUP_NEEDED ->
-                EnvironmentGuideAction.DHIZUKU_GRANT_PERMISSION to "Grant Dhizuku Permission"
-            else -> EnvironmentGuideAction.DHIZUKU_CHECK to "Check Dhizuku"
+                EnvironmentGuideAction.DHIZUKU_GRANT_PERMISSION to t("env_action_grant_dhizuku")
+            else -> EnvironmentGuideAction.DHIZUKU_CHECK to t("env_action_check_dhizuku")
         }
         EnvironmentPathId.ROOT -> EnvironmentGuideAction.ROOT_ACTION to when {
-            snapshot.root.granted -> "Recheck Root"
-            snapshot.root.managerInstalled -> "Grant Root"
-            else -> "Grant Root (if already rooted)"
+            snapshot.root.granted -> t("env_action_recheck_root")
+            snapshot.root.managerInstalled -> t("env_action_grant_root")
+            else -> t("env_action_grant_root_if_rooted")
         }
         EnvironmentPathId.SHIZUKU -> when {
             path.state == EnvironmentCapabilityState.READY -> EnvironmentGuideAction.NONE to null
             !snapshot.shizuku.installed && !snapshot.shizuku.running ->
-                EnvironmentGuideAction.SHIZUKU_DOWNLOAD to "Download Shizuku"
+                EnvironmentGuideAction.SHIZUKU_DOWNLOAD to t("env_action_download_shizuku")
             !snapshot.shizuku.running ->
-                EnvironmentGuideAction.SHIZUKU_OPEN to "Open Shizuku"
+                EnvironmentGuideAction.SHIZUKU_OPEN to t("env_action_open_shizuku")
             !snapshot.shizuku.permissionGranted ->
-                EnvironmentGuideAction.SHIZUKU_GRANT_PERMISSION to "Grant Permission"
-            else -> EnvironmentGuideAction.SHIZUKU_RECHECK to "Recheck"
+                EnvironmentGuideAction.SHIZUKU_GRANT_PERMISSION to t("env_action_grant_permission")
+            else -> EnvironmentGuideAction.SHIZUKU_RECHECK to t("env_action_recheck")
         }
         EnvironmentPathId.MANUAL_FILES -> if (path.state == EnvironmentCapabilityState.READY) {
             EnvironmentGuideAction.NONE to null
         } else {
-            EnvironmentGuideAction.FILES_ACCESS_REQUEST to "Grant Files Access"
+            EnvironmentGuideAction.FILES_ACCESS_REQUEST to t("env_action_grant_files_access")
         }
         EnvironmentPathId.OWN_DATA -> EnvironmentGuideAction.NONE to null
     }
@@ -280,9 +261,10 @@ object EnvironmentGuidancePresenter {
                 path.state == EnvironmentCapabilityState.UNAVAILABLE ||
                 blockedByOwnership -> EnvironmentGuideAction.NONE to null
             snapshot.shizuku.isReady ->
-                EnvironmentGuideAction.DEVICE_OWNER_PROVISION to "Set up Device Owner"
+                EnvironmentGuideAction.DEVICE_OWNER_PROVISION to t("env_action_set_up_device_owner")
             else ->
-                EnvironmentGuideAction.DEVICE_OWNER_SHIZUKU_PREREQ to "Set up Shizuku first"
+                EnvironmentGuideAction.DEVICE_OWNER_SHIZUKU_PREREQ to
+                    t("env_action_set_up_shizuku_first")
         }
     }
 
@@ -294,60 +276,47 @@ object EnvironmentGuidancePresenter {
             EnvironmentPathId.DEVICE_OWNER -> when {
                 path.state == EnvironmentCapabilityState.READY &&
                     snapshot.admin.isOrgOwnedProfileOwner &&
-                    !snapshot.admin.isDeviceOwner ->
-                    "No setup needed — organization-owned profile owner is active."
-                path.state == EnvironmentCapabilityState.READY ->
-                    "No setup needed — Device Owner is active."
+                    !snapshot.admin.isDeviceOwner -> t("env_recommended_do_org_active")
+                path.state == EnvironmentCapabilityState.READY -> t("env_recommended_do_active")
                 path.state == EnvironmentCapabilityState.UNSUPPORTED_API ->
-                    "Not supported on this Android version; use another available full-reset path."
+                    t("env_recommended_do_unsupported")
                 path.state == EnvironmentCapabilityState.UNAVAILABLE ->
-                    "Not available while another owner or profile-owner enrollment exists; other " +
-                        "available paths remain usable."
-                snapshot.shizuku.isReady ->
-                    "Set up Device Owner; Shizuku is used only during setup."
-                else ->
-                    "Complete Shizuku setup first; Device Owner provisioning requires it during " +
-                        "setup."
+                    t("env_recommended_do_unavailable")
+                snapshot.shizuku.isReady -> t("env_recommended_do_setup")
+                else -> t("env_recommended_do_complete_shizuku")
             }
             EnvironmentPathId.LEGACY_ADMIN -> when (path.state) {
-                EnvironmentCapabilityState.READY -> "No setup needed — Device Admin is active."
-                EnvironmentCapabilityState.SETUP_NEEDED ->
-                    "Turn Wasted ON to enable Device Admin; full reset works only on Android 13 " +
-                        "or earlier."
-                else -> "Do not rely on legacy Device Admin for full reset on Android 14+; use " +
-                    "Device Owner or Dhizuku."
+                EnvironmentCapabilityState.READY -> t("env_recommended_legacy_active")
+                EnvironmentCapabilityState.SETUP_NEEDED -> t("env_recommended_legacy_turn_on")
+                else -> t("env_recommended_legacy_unsupported")
             }
             EnvironmentPathId.DHIZUKU -> when {
-                path.state == EnvironmentCapabilityState.READY ->
-                    "No setup needed — Dhizuku is active and permitted."
+                path.state == EnvironmentCapabilityState.READY -> t("env_recommended_dhizuku_active")
                 path.state == EnvironmentCapabilityState.SETUP_NEEDED ->
-                    "Grant Dhizuku permission explicitly."
+                    t("env_recommended_dhizuku_grant")
                 path.state == EnvironmentCapabilityState.UNSUPPORTED_API ->
-                    "Not supported on this Android version."
-                else ->
-                    "Installing Dhizuku alone does not make Wasted Device Owner; check Dhizuku " +
-                        "guidance."
+                    t("env_recommended_dhizuku_unsupported")
+                else -> t("env_recommended_dhizuku_unavailable")
             }
             EnvironmentPathId.ROOT -> when {
-                snapshot.root.granted -> "No setup needed — root access is granted (best effort)."
-                snapshot.root.managerInstalled -> "Grant Root explicitly; best effort only."
-                else -> "Grant Root only if already rooted; obtaining root typically wipes data."
+                snapshot.root.granted -> t("env_recommended_root_granted")
+                snapshot.root.managerInstalled -> t("env_recommended_root_grant")
+                else -> t("env_recommended_root_absent")
             }
             EnvironmentPathId.SHIZUKU -> when {
-                path.state == EnvironmentCapabilityState.READY ->
-                    "No setup needed — Shizuku shell is ready (best effort)."
+                path.state == EnvironmentCapabilityState.READY -> t("env_recommended_shizuku_ready")
                 !snapshot.shizuku.installed && !snapshot.shizuku.running ->
-                    "Download and start Shizuku."
-                !snapshot.shizuku.running -> "Open Shizuku and start it."
-                !snapshot.shizuku.permissionGranted -> "Grant Shizuku permission."
-                else -> "Wait for the Shizuku shell connection and recheck."
+                    t("env_recommended_shizuku_download")
+                !snapshot.shizuku.running -> t("env_recommended_shizuku_open")
+                !snapshot.shizuku.permissionGranted -> t("env_recommended_shizuku_grant")
+                else -> t("env_recommended_shizuku_wait")
             }
             EnvironmentPathId.MANUAL_FILES -> if (path.state == EnvironmentCapabilityState.READY) {
-                "No setup needed — external storage access is granted."
+                t("env_recommended_files_ready")
             } else {
-                "Grant Files Access; no wipe is required."
+                t("env_recommended_files_grant")
             }
-            EnvironmentPathId.OWN_DATA -> "No setup needed — own-data cleanup is always available."
+            EnvironmentPathId.OWN_DATA -> t("env_recommended_own_ready")
         }
     }
 
@@ -383,10 +352,10 @@ object EnvironmentGuidancePresenter {
         path = EnvironmentPathId.DEVICE_OWNER,
         state = EnvironmentCapabilityState.UNAVAILABLE,
         noWipePossibility = NoWipePossibility.CONDITIONAL,
-        summary = "Device Owner status is unavailable in this check.",
-        blockers = listOf("Device Owner status could not be read."),
-        steps = listOf("Retry the environment check."),
-        warnings = listOf("Device Owner is final: normal removal requires a factory reset."),
+        summary = t("env_missing_do_summary"),
+        blockers = listOf(t("env_missing_do_blocker")),
+        steps = listOf(t("env_missing_do_step")),
+        warnings = listOf(t("env_missing_do_warning")),
     )
 
     private const val ANDROID_14 = 34

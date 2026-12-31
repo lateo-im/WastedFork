@@ -1,5 +1,7 @@
 package me.lucky.wasted.admin.wipe
 
+import me.lucky.wasted.i18n.AppText
+
 enum class WipeCapability {
     FULL_RESET,
     BEST_EFFORT,
@@ -54,8 +56,7 @@ interface WipeBackend {
 internal fun wipeFailureMessage(error: Throwable, fallback: String): String {
     val raw = error.message?.trim().orEmpty()
     if (raw.contains("system user", ignoreCase = true)) {
-        return "This Android user does not allow factory reset through Device Admin. " +
-            "Emulator system users commonly reject wipe requests."
+        return AppText.text("wipe_system_user_rejected")
     }
     return raw.ifBlank { fallback }
 }
