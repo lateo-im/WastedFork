@@ -346,7 +346,8 @@ repository root (web tests from `web/`). This post-v4.0.1 work does not bump the
 | `.\gradlew.bat assembleDebug --no-daemon --console=plain` | **PASS** | Debug APK assembled; incidental generated assets (`dashboard-template.html`, `setup.sql`, `supabase/releases/*`) inspected and restored. |
 | `.\gradlew.bat assembleRelease --no-daemon --console=plain` | **PASS** | Unsigned release APK assembled for verification only (not published). |
 | `node --test tests/*.test.js` (`web/`) | **PASS** | 94 tests, 94 passed, 0 failed, 0 skipped. |
-| GitHub Actions CI on localization commit | **PENDING** | Recorded in the follow-up evidence commit/REVIEWS.md once pushed. |
+| GitHub Actions Android CI on commit `4144bb1` ([run `52925093964`](https://github.com/lateo-im/WastedFork/actions/runs/52925093964)) | **PASS** | Web tests, JVM unit tests (589), `assembleDebug`, and unsigned `assembleRelease` succeeded. |
+| GitHub Actions wrapper validation on commit `4144bb1` ([run `52925093981`](https://github.com/lateo-im/WastedFork/actions/runs/52925093981)) | **PASS** | Gradle wrapper validation succeeded. |
 | On-device checks | **NOT RUN** | Prohibited during implementation; Italian-locale smoke checks added to `TESTER_GUIDE.md`; E1/E2 checks require an unpublished debug build from the current commit, not `Wasted-v4.0.1-debug.apk`. |
 
 ## 4. Required test coverage by milestone

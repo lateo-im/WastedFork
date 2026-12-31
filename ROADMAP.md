@@ -1375,9 +1375,11 @@ release (`v4.0.1` remains the published pre-release).
   `P2PLocalResetRunnerTest`) without weakening coverage.
 - **Local evidence (2026-12-31):** `testDebugUnitTest` — PASS 589 tests / 61 suites, 0
   failures/errors/skipped; `assembleDebug` and unsigned `assembleRelease` — PASS; web tests 94/94 —
-  PASS; generated assets inspected and restored. No device/emulator/ADB/wipe was used. No new
-  permission/dependency/build-stack change; commit/CI evidence recorded after push; independent
-  review pending; `v4.0.1` unchanged.
+  PASS; generated assets inspected and restored. No device/emulator/ADB/wipe was used. Commit
+  `4144bb1`; [Android CI run 52925093964](https://github.com/lateo-im/WastedFork/actions/runs/52925093964)
+  and [wrapper validation run 52925093981](https://github.com/lateo-im/WastedFork/actions/runs/52925093981)
+  succeeded. No new permission/dependency/build-stack change; independent review pending;
+  `v4.0.1` unchanged.
 
 **Sequencing:** independent review/re-verification of E1 + E2 + F21 + F22 (Italian localization)
 must return **GO** before preparing the next feature release. The parallel wipe/cancellation

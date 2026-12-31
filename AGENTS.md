@@ -210,9 +210,9 @@ Rules (details and contracts in `ARCHITECTURE.md`):
 - Current post-v4.0.1 unreleased local verification (2026-12-31): E1 + E2 + review-6 fixes (F21) +
   Italian localization pass 589 JVM tests / 61 suites (0 failures/errors/skipped), 94 web tests,
   `assembleDebug`, and unsigned `assembleRelease`; generated assets inspected and restored.
-  `v4.0.1` remains the published pre-release (507 JVM tests / 54 suites at publication) and was not
-  modified. Independent re-verification of F21 + localization is pending; no version
-  bump/tag/release.
+  F22 commit `4144bb1` passed Android CI `52925093964` and wrapper `52925093981`. `v4.0.1` remains
+  the published pre-release (507 JVM tests / 54 suites at publication) and was not modified.
+  Independent review of F21 + localization is pending; no version bump/tag/release.
 - Current environment prerequisites, test matrices, and on-device gates: `VERIFICATION.md`.
 
 ## Documentation map
