@@ -329,8 +329,8 @@ create a tag/release, or change the published `v4.0.1` pre-release; D10–D16 un
 | `.\gradlew.bat assembleDebug --no-daemon --console=plain` | **PASS** | Debug APK assembled; incidental generated assets (`dashboard-template.html`, `setup.sql`, `supabase/releases/*`) inspected and restored. |
 | `.\gradlew.bat assembleRelease --no-daemon --console=plain` | **PASS** | Unsigned release APK assembled for verification only (not published). |
 | `node --test tests/*.test.js` (`web/`) | **PASS** | 94 tests, 94 passed, 0 failed, 0 skipped. |
-| GitHub Actions Android CI on F21 fix commit | **PENDING** | Recorded in the follow-up evidence commit/REVIEWS.md once pushed. |
-| GitHub Actions wrapper validation on F21 fix commit | **PENDING** | Recorded in the follow-up evidence commit/REVIEWS.md once pushed. |
+| GitHub Actions Android CI on commit `51d17cd` ([run `52917922902`](https://github.com/lateo-im/WastedFork/actions/runs/52917922902)) | **PASS** | Web tests, JVM unit tests (584), `assembleDebug`, and unsigned `assembleRelease` succeeded. |
+| GitHub Actions wrapper validation on commit `51d17cd` ([run `52917922909`](https://github.com/lateo-im/WastedFork/actions/runs/52917922909)) | **PASS** | Gradle wrapper validation succeeded. |
 | On-device checks | **NOT RUN** | Prohibited during implementation; E1/E2 tester checks require an unpublished debug build from the current commit, not the published `v4.0.1-debug.apk`; DO provisioning remains sacrificial-hardware-only (D9/D14/OPEN-2, D16). |
 
 ## 4. Required test coverage by milestone

@@ -1348,8 +1348,10 @@ bump, tag, or release (`v4.0.1` remains the published pre-release). Review-6
 - **F21 local evidence (2026-12-31):** `testDebugUnitTest` — PASS 584 tests / 60 suites, 0
       failures/errors/skipped (+6 parser tests; existing tests still green); `assembleDebug` and
       unsigned `assembleRelease` — PASS; web tests 94/94 — PASS; generated assets inspected and
-      restored. No device/emulator/ADB/wipe was used. Commit/CI evidence is recorded in
-      `REVIEWS.md`/`VERIFICATION.md` after push.
+      restored. No device/emulator/ADB/wipe was used. Commit
+      `51d17cd201b3795a77d146be83b03afd1bdc1c19`; [Android CI run 52917922902](https://github.com/lateo-im/WastedFork/actions/runs/52917922902)
+      and [wrapper validation run 52917922909](https://github.com/lateo-im/WastedFork/actions/runs/52917922909)
+      succeeded. Independent re-verification pending; no version bump/tag/release.
 
 **Sequencing:** independent re-verification of E1 + E2 + F21 must return **GO** before preparing
 the next feature release. The parallel wipe/cancellation scheduler remains a later future

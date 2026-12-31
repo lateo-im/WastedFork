@@ -770,8 +770,9 @@ release asset changed.
   `ROADMAP.md`, `ARCHITECTURE.md`, `DECISIONS.md`, `README.md`, `CHANGELOG.md`, `VERIFICATION.md`,
   `AGENTS.md`, and docs index aligned; P2P Shizuku-not-ready callout no longer says "steps below",
   "Setup card" -> "Setup guide", root-absent action label "Grant Root (if already rooted)".
-- **Local gates:** `testDebugUnitTest` 584/584 (60 suites, 0 failures/errors/skips), `assembleDebug`,
-  unsigned `assembleRelease`, web tests 94/94; generated assets inspected and restored.
-  Non-destructive only (no device/emulator/ADB/wipe). Commit/CI evidence is recorded in
-  `VERIFICATION.md`/`ROADMAP.md` after push; independent re-verification pending; no version bump,
-  tag, or release (`v4.0.1` remains the published pre-release).
+- **Gates:** local `testDebugUnitTest` 584/584 (60 suites, 0 failures/errors/skips),
+  `assembleDebug`, unsigned `assembleRelease`, web tests 94/94; generated assets inspected and
+  restored. Commit `51d17cd`; [Android CI run 52917922902](https://github.com/lateo-im/WastedFork/actions/runs/52917922902)
+  and [wrapper validation run 52917922909](https://github.com/lateo-im/WastedFork/actions/runs/52917922909)
+  succeeded. Non-destructive only (no device/emulator/ADB/wipe); independent re-verification
+  pending; no version bump, tag, or release (`v4.0.1` remains the published pre-release).
