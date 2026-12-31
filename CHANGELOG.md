@@ -12,9 +12,9 @@
   when Shizuku is already ready and log only redacted summaries. This is advisory UI/guide/status
   only, never an aggregate wipe veto; orchestration, triggers, and backend self-checks are
   unchanged. No new permission/dependency (package-visibility `<queries>` entries only); no version
-  bump, tag, or release. E2 UI is complete (below); parallel wipe scheduling remains deferred until
-  independent review of E1 + E2 (D16). `v4.0.1` remains the published pre-release; D10–D15
-  unchanged.
+  bump, tag, or release. E2 UI and review-6 fixes F21 are below; parallel wipe scheduling remains
+  deferred until independent re-verification of E1 + E2 + F21 (D16). `v4.0.1` remains the published
+  pre-release; D10–D15 unchanged.
 - **In-app environment & setup guide UI (E2; D16, 2026-12-31):** Home now shows a read-only Setup
   guide card backed by the pure `EnvironmentGuidancePresenter` and lifecycle-safe
   `EnvironmentGuideRefresh` (off-main `AndroidEnvironmentProbe.load()`, job cancellation in
@@ -34,7 +34,23 @@
   only, states it is not a wipe veto, and never disables toggles/wipe/backend attempts or changes
   orchestration/triggers/backends. No new permission/dependency/version bump/tag/release;
   `v4.0.1` remains the published pre-release; parallel wipe scheduling remains deferred until
-  independent review of E1 + E2.
+  independent re-verification of E1 + E2 + F21.
+- **Review-6 fixes (F21; 2026-12-31):** independent review-6 returned NO-GO on `7872d61`; F21
+  addresses R6-H1/M1/M2/L1/L2 plus Info-1..4. Managed-profile parsing now matches real AOSP
+  hexadecimal `UserInfo{id:name:flags}` output (colon-safe, optional `0x`, malformed lines ->
+  `UNKNOWN`; legacy `ShizukuManager` helper aligned). Other-owner detection now combines read-only
+  `dpm list-owners` (`no owners`/owner lines) with a conservative `dumpsys device_policy` parser
+  that recognizes complete clean AOSP dumps while keeping truncated/OEM output `UNKNOWN`, handles
+  real AOSP owner blocks, and strips component class suffixes before package comparison. P2P guide
+  refresh now uses `EnvironmentGuideRefresh` (cancellation-safe delivery; no swallowed
+  `CancellationException`/stale error card) and checks `isAdded`/view/`_binding`. Copy fixes:
+  "Setup guide" wording, no misleading "steps below" in the shared Shizuku-not-ready callout,
+  root-absent action labelled "Grant Root (if already rooted)". Tester docs now state E1/E2 checks
+  need an unpublished debug build from the current commit, not `Wasted-v4.0.1-debug.apk`;
+  RELEASE/REVIEWS/ROADMAP/ARCHITECTURE/DECISIONS/README/VERIFICATION/AGENTS aligned. Local gates:
+  JVM 584 tests / 60 suites (0 failures/errors/skips), web 94/94, `assembleDebug` and unsigned
+  `assembleRelease` pass; no new permission/dependency/version bump/tag/release; independent
+  re-verification pending. `v4.0.1` remains the published pre-release.
 
 ## WastedFork v4.0.1 - December 29, 2026
 

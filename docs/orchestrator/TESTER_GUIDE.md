@@ -14,7 +14,10 @@ Use [`TESTER_REPORT_TEMPLATE.md`](TESTER_REPORT_TEMPLATE.md) for every report.
 > non-blocking Info-1–Info-3, received in preparation). Fix batches F1–F16, F17–F19/F18-corr,
 > F20-fix, and F20-fix2 are complete. The **v4.0.0 pre-release is historical/OUTDATED — do not use
 > its APKs for testing** (those binaries predate F1–F16). The tester instructions below apply to the
-> published `v4.0.1` pre-release. Stable promotion remains gated by owner approval and tester
+> published `v4.0.1` pre-release, **except** the E1/E2 Environment capability check / setup guide
+> section: that section requires a debug build from the current unreleased commit (E1 + E2 +
+> review-6/F21 fixes), because `Wasted-v4.0.1-debug.apk` predates E1/E2 and does not contain the
+> Setup guide card. Stable promotion remains gated by owner approval and tester
 > coverage/sign-off (D9/D14/OPEN-2).
 
 ## Safety rules (mandatory)
@@ -87,7 +90,8 @@ Run only checks that cannot destroy user data. Helpful coverage:
 - **UI/status/readiness:** protection card, tier/support text, Quick Settings tile availability,
   root/Shizuku/Dhizuku status displays without prompting; Debug Mode ON/OFF confirmation dialog can
   be opened and cancelled without toggling OFF.
-- **Environment capability check / setup guide (E1 + E2, D16):** with the debug APK and Debug Mode
+- **Environment capability check / setup guide (E1 + E2, D16; requires an unpublished debug build
+  from the current commit, not `Wasted-v4.0.1-debug.apk`):** with that debug APK and Debug Mode
   **ON**, open Home and verify the **Setup guide** card is visible at startup and that **Device
   Owner is the first, first-class item even when Shizuku is not ready** (no hiding behind Shizuku
   readiness). Verify the guide never starts Shizuku, binds a user service, prompts for
@@ -114,9 +118,18 @@ Run only checks that cannot destroy user data. Helpful coverage:
     legacy Device Admin is `UNSUPPORTED_API` for full factory reset (never instructed to activate
     for full reset); Device Owner provisioning with unknown accounts/profiles/other owner is
     conditional and asks to verify rather than claiming no blockers; root absent shows the
-    bootloader/unlock/flash wipe warning; All Files Access/legacy storage permission is shown as
-    grantable without wipe for partial cleanup; own-data cleanup is always ready; each path has a
-    **Details** dialog with blockers/steps/warnings and non-empty truthful copy.
+    bootloader/unlock/flash wipe warning and its action is labelled "Grant Root (if already
+    rooted)"; All Files Access/legacy storage permission is shown as grantable without wipe for
+    partial cleanup; own-data cleanup is always ready; each path has a **Details** dialog with
+    blockers/steps/warnings and non-empty truthful copy.
+  - With Shizuku already ready, verify managed-profile detection on a device with a work profile
+    and clean/no-owner detection on a device without owners (review-6/F21: AOSP `UserInfo` flags
+    are hexadecimal; `dpm list-owners` and complete `dumpsys device_policy` output are read-only
+    diagnostics). A clean device with no accounts, no managed profiles and no other owner should
+    report "Can be set up without a wipe" rather than a generic "could not rule out another owner"
+    when `dpm list-owners` reports `no owners`; truncated/OEM output should remain "conditional /
+    unknown" conservatively. Verify P2P refresh on rapid resume/cancel does not replace a valid
+    card with the error card after leaving/recreating the view.
   - Existing explicit actions still work/are reachable: Device Owner confirm dialog (finality
     warning + Check Accounts; cancel leaves state unchanged), Shizuku download/open/grant, root
     grant/recheck, Dhizuku grant/check, Files Access. Do not complete Device Owner provisioning on
@@ -239,4 +252,7 @@ The call for testers is active; stable promotion is not automatic. The owner dec
 coverage/sign-off is sufficient, or explicitly records risk acceptance. Until then `v4.0.1` remains
 a pre-release (D9/D14/OPEN-2). Accepted limitations remain D10 (DPS mirror confidentiality / no
 protected-storage dependency) and D13 (direct-boot `force_reset` at-least-once; normal mode
-exactly-once); no parallel wipe scheduling is included in v4.0.1.
+exactly-once); no parallel wipe scheduling is included in v4.0.1. Post-v4.0.1 E1/E2/review-6/F21
+work is unreleased; review-6 returned NO-GO on `7872d61`, F21 fixes its findings, and independent
+re-verification plus the next feature release gate are pending; the E1/E2 tester checks above
+require an unpublished debug build from the current commit.

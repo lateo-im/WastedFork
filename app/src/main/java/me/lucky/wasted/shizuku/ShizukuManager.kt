@@ -340,25 +340,30 @@ class ShizukuManager(private val ctx: Context) : PrivilegedShell {
         val profiles = mutableListOf<Pair<Int, String>>()
         
         // Parse output looking for managed profiles
-        // Format: UserInfo{id:name:flags}
+        // AOSP format: UserInfo{id:name:flags} with flags as hexadecimal (Integer.toHexString).
         val lines = output.split("\n")
         for (line in lines) {
             val trimmed = line.trim()
-            // Look for UserInfo lines with MANAGED flag (0x20)
             if (trimmed.contains("UserInfo{") && trimmed.contains("}")) {
-                // Example: UserInfo{10:Work Profile:48}
-                // Flag 48 = 0x30 = TYPE_PROFILE (0x10) | FLAG_MANAGED (0x20)
                 try {
                     val start = trimmed.indexOf("{") + 1
                     val end = trimmed.indexOf("}")
                     if (start > 0 && end > start) {
                         val content = trimmed.substring(start, end)
-                        val parts = content.split(":")
-                        if (parts.size >= 3) {
-                            val userId = parts[0].toIntOrNull() ?: continue
-                            val userName = parts[1]
-                            val flags = parts[2].toIntOrNull() ?: 0
-                            
+                        val firstColon = content.indexOf(':')
+                        val lastColon = content.lastIndexOf(':')
+                        if (firstColon > 0 && lastColon > firstColon) {
+                            val userId = content.substring(0, firstColon).trim().toIntOrNull()
+                                ?: continue
+                            val userName = content.substring(firstColon + 1, lastColon)
+                            val rawFlags = content.substring(lastColon + 1).trim()
+                            val hexFlags = rawFlags.removePrefix("0x").removePrefix("0X")
+                            if (hexFlags.isEmpty() || hexFlags.length > 8 ||
+                                hexFlags.any { it.digitToIntOrNull(16) == null }
+                            ) {
+                                continue
+                            }
+                            val flags = hexFlags.toLong(16).toInt()
                             // Flag 0x20 = MANAGED_PROFILE, 0x30 = managed profile type
                             if ((flags and 0x20) != 0 || (flags and 0x30) == 0x30) {
                                 Log.w(

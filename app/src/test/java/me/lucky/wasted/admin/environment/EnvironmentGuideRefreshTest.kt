@@ -212,10 +212,28 @@ class EnvironmentGuideRefreshTest {
         assertTrue(p2pFragment.contains("AndroidEnvironmentProbe"))
         assertTrue(p2pFragment.contains("EnvironmentEvaluator.evaluate"))
         assertTrue(p2pFragment.contains("EnvironmentGuidancePresenter.present"))
+        assertTrue(p2pFragment.contains("EnvironmentGuideRefresh"))
+        assertTrue(p2pFragment.contains("environmentRefresh.launchInto"))
         assertTrue(p2pFragment.contains("p2pSetupRefreshJob?.cancel()"))
         assertTrue(p2pFragment.contains("EnvironmentGuidancePresenter.DEVICE_OWNER_SETUP_BRIDGE_NOTE"))
         assertTrue(p2pFragment.contains("openHomeScreen()"))
         assertTrue(p2pFragment.contains("EnvironmentGuideAction.NONE"))
+
+        val refreshStart = p2pFragment.indexOf("fun refreshP2pSetupCard()")
+        val refreshEnd = p2pFragment.indexOf("/** Show Device Owner setup in a bottom sheet dialog. */", refreshStart)
+        assertTrue("Could not locate P2P setup refresh block", refreshStart >= 0 && refreshEnd > refreshStart)
+        val refreshBlock = p2pFragment.substring(refreshStart, refreshEnd)
+        assertTrue(refreshBlock.contains("environmentRefresh.launchInto"))
+        assertTrue(refreshBlock.contains("p2pSetupRefreshJob?.cancel()"))
+        assertTrue(refreshBlock.contains("if (!isAdded || view == null || _binding == null) return@launchInto"))
+        assertFalse(
+            "P2P refresh must not swallow cancellation/exceptions around the probe",
+            refreshBlock.contains("catch (_: Throwable)") &&
+                refreshBlock.substringBefore("EnvironmentGuidancePresenter.present")
+                    .contains("catch (_: Throwable)"),
+        )
+        assertFalse(refreshBlock.contains("AndroidEnvironmentProbe(appCtx).load()"))
+        assertFalse(refreshBlock.contains("viewLifecycleOwner.lifecycleScope.launch"))
 
         val environmentDir = File(
             repoRoot,

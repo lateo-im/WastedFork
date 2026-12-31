@@ -4,22 +4,25 @@ Public-safe tracking register for code review findings. It records confirmed tri
 severity, area, owner dispositions, and the fix batch owned by [`ROADMAP.md`](../../ROADMAP.md).
 Owner decisions are canonical in [`DECISIONS.md`](DECISIONS.md) (D10–D15, 2026-12-29).
 
-**Pre-stable gate (2026-12-29, updated after v4.0.1 publication):** **F20 closed with GO;
-v4.0.1 pre-release published.** The fifth independent verification review (review-5,
-`evidence/review-5.md`, local and gitignored) of `72c4c87` returned **GO**: N-1, N-2 and N-3 are
-verified/closed, R-1–R-5 remain closed, NEW-01–NEW-08 and D15 remain closed, and no
-Critical/High/Medium/Low finding remains (only three non-blocking Info notes, Info-1–Info-3,
-received in the v4.0.1 preparation). Batches F1–F16 from review-1 are complete and verified;
-F17–F19/F18-corr from review-2, F20-fix from review-3 and F20-fix2 from review-4 are complete.
-Release `v4.0.1` (`versionCode 46`, `versionName 4.0.1`, tag `v4.0.1` at `57f8e11`) is **published
-as a pre-release** with signed release `Wasted-v4.0.1.apk` (SHA-256
+**Pre-stable gate (2026-12-29, updated after v4.0.1 publication; post-v4.0.1 E1/E2 review added
+2026-12-31):** **F20 closed with GO; v4.0.1 pre-release published.** The fifth independent
+verification review (review-5, `evidence/review-5.md`, local and gitignored) of `72c4c87` returned
+**GO**: N-1, N-2 and N-3 are verified/closed, R-1–R-5 remain closed, NEW-01–NEW-08 and D15 remain
+closed, and no Critical/High/Medium/Low finding remains (only three non-blocking Info notes,
+Info-1–Info-3, received in the v4.0.1 preparation). Batches F1–F16 from review-1 are complete and
+verified; F17–F19/F18-corr from review-2, F20-fix from review-3 and F20-fix2 from review-4 are
+complete. Release `v4.0.1` (`versionCode 46`, `versionName 4.0.1`, tag `v4.0.1` at `57f8e11`) is
+**published as a pre-release** with signed release `Wasted-v4.0.1.apk` (SHA-256
 `205ca6c07594957a98c83ab2a19e21ca6b59cea86058104b35d1ae3bd32bdf3a`, signer certificate SHA-256
 `ed9953edf912c616b4acdc4d12ee873522cc0aa202b6c6da250aa50d2e3caca5`), debug tester
 `Wasted-v4.0.1-debug.apk` (SHA-256 `7734a7d84f2c91765417068665b586172e90ef2a9dff430b24a4c90657f6fed7`),
 and `.sha256` files: <https://github.com/lateo-im/WastedFork/releases/tag/v4.0.1>. The GitHub
 `v4.0.0` pre-release is historical/**OUTDATED/SUPERSEDED** (its binaries predate F1–F16). Stable
 promotion remains gated by project-owner approval and tester coverage/sign-off (D9/D14/OPEN-2);
-device/tester gates remain per `TESTER_GUIDE.md`.
+device/tester gates remain per `TESTER_GUIDE.md`. **Post-v4.0.1:** independent review-6
+(`evidence/review-6.md`, local gitignored) of E1+E2 (`7872d61`) returned **NO-GO**; fix batch
+**F21** addresses all review-6 findings and awaits independent re-verification before preparing the
+next feature release.
 
 ## Scope and method
 
@@ -54,7 +57,8 @@ device/tester gates remain per `TESTER_GUIDE.md`.
 | Review-3 residual findings | 5 (`R-1`–`R-5`); all Closed/Verified (F20, review-5 GO) |
 | Review-4 residual findings | 3 (`N-1`–`N-3`), fixed in F20-fix2 (N-3 docs-only); all Closed/Verified (F20, review-5 GO) |
 | Review-5 findings | 0 Critical/High/Medium/Low; 3 non-blocking Info notes (Info-1–Info-3) received in the v4.0.1 preparation |
-| Pre-stable gate | Automated batches complete through F20-fix2; F20 closed by review-5 GO; v4.0.1 pre-release published (tag `v4.0.1`, signed release + debug APKs/checksums); project-owner approval and tester coverage/sign-off pending (D9/D14/OPEN-2) |
+| Review-6 findings (E1+E2) | 1 High (`R6-H1`), 2 Medium (`R6-M1`, `R6-M2`), 2 Low (`R6-L1`, `R6-L2`), 4 Info notes; **NO-GO** on `7872d61`; all fixed in F21, independent re-verification pending |
+| Pre-stable gate | Automated batches complete through F20-fix2; F20 closed by review-5 GO; v4.0.1 pre-release published (tag `v4.0.1`, signed release + debug APKs/checksums); project-owner approval and tester coverage/sign-off pending (D9/D14/OPEN-2). Post-v4.0.1 E1/E2 review-6 NO-GO fixed in F21; re-verification and next release preparation pending |
 | Rejected as false positive | 0 |
 | Unresolved security-sensitive findings with details withheld | 0 |
 
@@ -176,6 +180,36 @@ D15). The gate is closed; `v4.0.1` is published as a pre-release (see `ROADMAP.m
 - **Release state:** `v4.0.1` is published as a pre-release (tag `v4.0.1` at `57f8e11`; signed
   release + debug APKs/checksums attached); `v4.0.0` remains historical/OUTDATED/SUPERSEDED. Stable
   promotion is not approved (D9/D14/OPEN-2).
+
+## Sixth independent review (review-6, 2026-12-31 — E1 + E2 / D16)
+
+- **Evidence:** `evidence/review-6.md` (gitignored, local only); reviewed delta `f7f098b..7872d61`
+  (E1 `29b662a` + docs `9ecf39a`; E2 `16247ef` + docs `7872d61`); static read-only inspection with
+  local non-destructive JVM/web verification (578/60 and 94/94) and public CI/tag/release API
+  checks; no source changes, device/emulator/ADB/DPM/wipe.
+- **Verdict:** **NO-GO** to freeze `7872d61` and prepare the next feature release. The E1/E2
+  architecture and the owner invariant "environment check is advisory only, never an orchestrator
+  veto" were respected; the findings were concentrated in AOSP blocker parsing, P2P refresh
+  cancellation, legacy owner component parsing, and docs/release alignment.
+- **Public-safe policy:** summaries below omit reproduction details; full details remain in the
+  local evidence report.
+
+| ID | Severity | Area | Status | Public-safe summary | Batch |
+| --- | --- | --- | --- | --- | --- |
+| R6-H1 | High | E1 blocker parser / managed profiles | Fixed in F21; re-verification pending | `UserInfo{id:name:flags}` flags are hexadecimal in AOSP, but parser read decimal and ignored malformed lines; a real managed profile (`UserInfo{10:Work profile:30}`) was misclassified `ABSENT`. F21 parses hex (optional `0x`), takes flags after the last colon (colon-safe names), returns `UNKNOWN` for any malformed `UserInfo` line, aligns the legacy `ShizukuManager` helper, and adds real-AOSP fixtures (15 parser tests total). | F21 |
+| R6-M1 | Medium | E1 blocker parser / other owner | Fixed in F21; re-verification pending | Clean AOSP `dumpsys device_policy` omits owner headers when no owner exists, so `otherOwner` stayed `UNKNOWN` and Device Owner showed `CONDITIONAL`; the parser also required both markers even for real owner blocks. F21 adds read-only `dpm list-owners` (`no owners`/owner lines) merged with a conservative `device_policy` parser that recognizes complete clean AOSP dumps as `ABSENT`, keeps truncated/OEM output `UNKNOWN`, and handles real AOSP owner blocks; guard allowlists only the three read-only `dumpsys` diagnostics + `dpm list-owners`. | F21 |
+| R6-M2 | Medium | E2 P2P refresh / cancellation | Fixed in F21; re-verification pending | P2P setup-card refresh caught `Throwable` around the suspend probe, swallowing `CancellationException`/stale results and potentially overwriting the card with the error state after a newer refresh. F21 uses `EnvironmentGuideRefresh`/`launchInto` (same as Home), checks `isAdded`/view/`_binding`, and hardens the static guard against swallowed probe exceptions/stale callbacks. | F21 |
+| R6-L1 | Low | E1 legacy owner collection | Fixed in F21; re-verification pending | `classifyOwnersCollection` extracted both package and qualified class suffix from legacy `mProfileOwners` `ComponentInfo`, reporting Wasted's own owner as `OTHER`/`PRESENT`. F21 strips `/class` via a component-reference regex before comparing packages; own/other legacy collection tests added. | F21 |
+| R6-L2 | Low | Docs / tester guide / release readiness | Fixed in F21; re-verification pending | Tester guide presented E1/E2 checks as applying to published `v4.0.1-debug.apk` (which predates E1/E2); `RELEASE.md` lacked next-feature-release prerequisites/count clarification; `REVIEWS.md`/ROADMAP/ARCHITECTURE/CHANGELOG lacked review-6/F21 state and some copy said "complete". F21 aligns docs, states E1/E2 checks require an unpublished debug build from the current commit, records review-6/F21, and adds next-release prerequisites. | F21 |
+| Info-1 | Info | P2P callout wording | Fixed in F21 | Shared Shizuku-not-ready callout said "complete the Shizuku steps below" while the P2P card does not render steps; wording now says "complete the Shizuku setup before provisioning". | F21 |
+| Info-2 | Info | Setup wording | Fixed in F21 | Residual "Setup card" copy updated to "Setup guide" (evaluator/tests). | F21 |
+| Info-3 | Info | P2P API visibility | Documented | P2P setup card remains Android 14+ only while Home shows Device Owner on all APIs; existing documented limitation, not a defect. | — |
+| Info-4 | Info | Root absent action label | Fixed in F21 | Root-absent path now labels the explicit action "Grant Root (if already rooted)" to avoid implying a no-wipe root install; warning remains. | F21 |
+
+**Review-6 fix gate:** F21 fixes R6-H1/M1/M2/L1/L2 and Info-1/2/4 (local 584 JVM tests / 60
+suites, 94 web tests, builds green; see `ROADMAP.md`/`VERIFICATION.md`). Independent re-verification
+is required before freezing E1+E2+F21 and preparing the next feature release; `v4.0.1` remains the
+published pre-release and is unchanged.
 
 ## Findings
 
@@ -707,3 +741,37 @@ release asset changed.
   <https://github.com/lateo-im/WastedFork/releases/tag/v4.0.1> published with both APKs and `.sha256`
   files; downloaded assets matched their SHA-256 values; `v4.0.0` marked
   SUPERSEDED/OUTDATED. No stable promotion occurred (D9/D14/OPEN-2).
+
+### F21 — Review-6 fixes (2026-12-31)
+
+- **R6-H1 (AOSP hex managed profiles):** `EnvironmentBlockerParser.classifyManagedProfiles` parses
+  `UserInfo{id:name:flags}` with the flags after the last colon as hexadecimal (optional `0x`
+  prefix), handling colons in names; any malformed `UserInfo` line yields `UNKNOWN` unless a
+  managed profile is positively found. Legacy `ShizukuManager.getManagedProfiles` aligned to the
+  same format. `EnvironmentBlockerParserTest` raised from 9 to 15 tests with real AOSP hex fixtures
+  (`13`, `30`, `1030`, `3a30`, `4c13`, `1f`), colon names, malformed/mixed lines.
+- **R6-M1 (other-owner absence):** `AndroidEnvironmentProbePort` also invokes read-only
+  `dpm list-owners` and merges its state with `classifyOtherOwner`; `EnvironmentBlockerParser`
+  adds `classifyListedOwners` (`no owners`, owner lines with count mismatch/malformed -> `UNKNOWN`,
+  non-own -> `PRESENT`) and recognizes complete AOSP `Current Device Policy Manager state:` dumps
+  without owner sections as `ABSENT`; real AOSP owner block and legacy own/other component tests
+  added. `EnvironmentProbeGuardTest` allowlists only the three read-only `dumpsys` diagnostics plus
+  `dpm list-owners` and rejects provisioning `dpm` subcommands/raw diagnostics logging.
+- **R6-M2 (P2P refresh):** `P2PNetworkFragment` uses lazy `AndroidEnvironmentProbe` +
+  `EnvironmentGuideRefresh` and `environmentRefresh.launchInto`; checks `isAdded`/view/`_binding`
+  before applying; `EnvironmentGuideRefreshTest` static guard now requires `EnvironmentGuideRefresh`/
+  `launchInto` and `_binding` guard in P2P and rejects swallowed probe exceptions.
+- **R6-L1 (legacy owner collection):** `classifyOwnersCollection` extracts package before `/` from
+  `ComponentInfo`/`ComponentName` references via `COMPONENT_REFERENCE_REGEX`, with own-only and
+  other legacy collection tests.
+- **R6-L2 + Info-1/2/4 (docs/copy):** `TESTER_GUIDE.md` states E1/E2 checks require an unpublished
+  debug build from the current commit (not `Wasted-v4.0.1-debug.apk`); `RELEASE.md` adds next
+  feature release prerequisites and clarifies v4.0.1 vs post-v4.0.1 test counts; `REVIEWS.md`,
+  `ROADMAP.md`, `ARCHITECTURE.md`, `DECISIONS.md`, `README.md`, `CHANGELOG.md`, `VERIFICATION.md`,
+  `AGENTS.md`, and docs index aligned; P2P Shizuku-not-ready callout no longer says "steps below",
+  "Setup card" -> "Setup guide", root-absent action label "Grant Root (if already rooted)".
+- **Local gates:** `testDebugUnitTest` 584/584 (60 suites, 0 failures/errors/skips), `assembleDebug`,
+  unsigned `assembleRelease`, web tests 94/94; generated assets inspected and restored.
+  Non-destructive only (no device/emulator/ADB/wipe). Commit/CI evidence is recorded in
+  `VERIFICATION.md`/`ROADMAP.md` after push; independent re-verification pending; no version bump,
+  tag, or release (`v4.0.1` remains the published pre-release).

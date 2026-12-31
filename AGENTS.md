@@ -42,8 +42,14 @@ privilege path.
   card first and visible at startup even before Shizuku is ready; Shizuku is a setup-only bridge
   for automatic provisioning, and once Wasted is Device Owner the wipe uses DPM directly on Android
   14+ without Shizuku/Dhizuku/root). It is read-only UI/guide/status only, never an aggregate wipe
-  veto; D10–D16 unchanged; no version bump/tag/release; parallel wipe scheduler is deferred until
-  independent review of E1 + E2 is complete.
+  veto; D10–D16 unchanged; no version bump/tag/release. Independent review-6 (2026-12-31) returned
+  **NO-GO** on `7872d61` (AOSP hex managed-profile flags, clean AOSP owner detection, P2P refresh
+  cancellation, legacy owner component parsing, docs alignment); fix batch **F21** addresses
+  R6-H1/M1/M2/L1/L2 plus Info-1..4 (local 584 JVM tests / 60 suites, 94 web tests, builds green;
+  independent re-verification pending). The parallel wipe scheduler remains deferred until E1 + E2
+  + F21 independent re-verification is complete; the owner's next-release direction (external-file
+  cleanup alongside a slow full-reset attempt, own data/cache still last) is recorded in
+  `ROADMAP.md` and is not implemented.
 
 ## Threat model and priority
 
@@ -199,6 +205,11 @@ Rules (details and contracts in `ARCHITECTURE.md`):
 - CI (`.github/workflows/android.yml`) runs web tests, JVM unit tests, `assembleDebug`, and unsigned
   `assembleRelease` on push/PR to `mod`; use a green CI run as evidence when local SDK is
   unavailable. Signing/tag/publication are release-owner steps, not CI actions.
+- Current post-v4.0.1 unreleased local verification (2026-12-31): E1 + E2 + review-6 fixes (F21) pass
+  584 JVM tests / 60 suites (0 failures/errors/skipped), 94 web tests, `assembleDebug`, and unsigned
+  `assembleRelease`; generated assets inspected and restored. `v4.0.1` remains the published
+  pre-release (507 JVM tests / 54 suites at publication) and was not modified. Independent
+  re-verification of F21 is pending; no version bump/tag/release.
 - Current environment prerequisites, test matrices, and on-device gates: `VERIFICATION.md`.
 
 ## Documentation map
@@ -215,7 +226,7 @@ Rules (details and contracts in `ARCHITECTURE.md`):
 | `docs/orchestrator/TESTER_GUIDE.md` | Staged tester program: safe debug-build checks and sacrificial destructive matrix. |
 | `docs/orchestrator/TESTER_REPORT_TEMPLATE.md` | Required fields and redaction checklist for tester reports. |
 | `docs/orchestrator/VERIFICATION.md` | Commands, environment, test matrix, definition of done. |
-| `docs/orchestrator/RELEASE.md` | Release 4.0.1 runbook (pre-release published): signing, artifact naming, publication checklist, tester builds. |
+| `docs/orchestrator/RELEASE.md` | Release 4.0.1 runbook (pre-release published) plus next feature release prerequisites: signing, artifact naming, publication checklist, tester builds. |
 | `README.md` | User-facing upstream Wasted guide plus fork-status banner. |
 
 Legacy files (`plan.md`, `HANDOFF.md`, `docs/README.md`, `docs/architecture.md`, `docs/backend/*`,

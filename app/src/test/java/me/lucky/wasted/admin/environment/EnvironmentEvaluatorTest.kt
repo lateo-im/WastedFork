@@ -410,7 +410,7 @@ class EnvironmentEvaluatorTest {
         assertEquals(EnvironmentCapabilityState.SETUP_NEEDED, result.state)
         assertEquals(NoWipePossibility.YES_WITH_SETUP, result.noWipePossibility)
         assertTrue(result.blockers.joinToString(" ").contains("not Device Owner"))
-        assertTrue(result.steps.joinToString(" ").contains("Device Owner setup card"))
+        assertTrue(result.steps.joinToString(" ").contains("Device Owner setup guide"))
         val warnings = result.warnings.joinToString(" ")
         assertTrue(warnings.contains("final"))
         assertTrue(warnings.contains("factory reset"))

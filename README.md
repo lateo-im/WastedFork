@@ -66,7 +66,7 @@ commands. Be aware: **Remove Profile deletes that profile and its data**; **Disa
 break that package's accounts/apps and requires a reboot. Use the manual Settings path instead if
 you do not want Wasted to perform those actions.
 
-### Environment capability verification and setup guide (E1 + E2, D16)
+### Environment capability verification and setup guide (E1 + E2 + F21, D16)
 
 The Home screen now has a read-only **Setup guide** card (E1 core: pure model/evaluator +
 non-prompting Android probe; E2 UI: pure presenter, lifecycle-safe refresh, Device Owner-first
@@ -98,8 +98,18 @@ card is aligned to the same assessment/presenter, while the optional legacy D12 
 stay in the P2P wizard. The check is read-only guidance/status only: it never prompts, never binds
 services, never performs a wipe, and is **not an aggregate wipe veto** — toggles, wipe options, and
 backend attempts are unchanged and every backend keeps its own self-check (`readiness()`/`attempt()`).
-Parallel wipe scheduling is deferred until an independent review of E1 + E2 is complete (D16).
-This post-v4.0.1 work is unreleased and does not change the published `v4.0.1` pre-release.
+
+Independent review-6 (2026-12-31) returned **NO-GO** on `7872d61`; fix batch **F21** addresses its
+findings: AOSP hexadecimal managed-profile flags and malformed-line `UNKNOWN`, clean AOSP other-owner
+detection via read-only `dpm list-owners` plus complete DPM-dump fallback, P2P refresh using the
+same `EnvironmentGuideRefresh` lifecycle seam (no swallowed cancellation/stale error card), legacy
+owner component parsing, and docs/tester/release alignment. Local gates after F21: 584 JVM tests /
+60 suites, 94 web tests, `assembleDebug`, unsigned `assembleRelease`. Independent re-verification
+of F21 is pending; parallel wipe scheduling is deferred until that re-verification is complete
+(D16). This post-v4.0.1 work is unreleased and does not change the published `v4.0.1` pre-release.
+The owner's next-release direction for parallelism — ordered full-reset attempts with possible
+external-file cleanup overlap while app own data/cache remains strictly last — is recorded in
+`ROADMAP.md` and is not implemented.
 
 **Version history:** 4.0.0 was a major bump because the wipe path, P2P reset behavior, remote Force Reset semantics, and Debug Mode defaults (especially release builds starting armed) are behavior changes that existing users and testers should review before upgrading. **4.0.1** is the post-review hardening patch on top of 4.0.0 (app-only; no SQL/schema change). The original Wasted feature set remains available.
 
@@ -111,7 +121,7 @@ This post-v4.0.1 work is unreleased and does not change the published `v4.0.1` p
 - **Remote Force Reset runs from the local journal** without waiting for server transitions; transitions are queued in a bounded best-effort outbox after the local terminal state and drained separately. Outbox retries only re-deliver server transition notifications and never retry the local wipe. In normal mode it is exactly-once; in direct boot the in-memory journal accepts rare repeated `force_reset` execution until the server marks it terminal/expired (D13).
 - **The same signing key is required** to update over an existing install; unsigned release artifacts are never for distribution.
 - **Database/SQL and dashboard:** unchanged (SQL release 3.0.0, schema 1); no database update bundle or dashboard redeploy is required.
-- **Not in v4.0.1:** parallel wipe scheduling/cancellation is a future enhancement only (design pending; also deferred after E1 + E2 + independent review, D16). The E1 environment-check core and E2 in-app setup guide UI are post-v4.0.1 unreleased work; `v4.0.1` remains the published pre-release with no version bump/tag/release. Accepted limitations remain D10 (DPS mirror confidentiality/no protected-storage dependency) and D13 (direct-boot `force_reset` at-least-once); tester gates remain per [`docs/orchestrator/TESTER_GUIDE.md`](docs/orchestrator/TESTER_GUIDE.md).
+- **Not in v4.0.1:** parallel wipe scheduling/cancellation is a future enhancement only (owner direction 2026-12-31: ordered full-reset attempts with possible external-file cleanup overlap, own data/cache last; deferred until independent re-verification of E1 + E2 + F21, D16). The E1 environment-check core, E2 in-app setup guide UI and review-6/F21 fixes are post-v4.0.1 unreleased work (review-6 NO-GO on `7872d61`, F21 fixes pending re-verification); `v4.0.1` remains the published pre-release with no version bump/tag/release. Accepted limitations remain D10 (DPS mirror confidentiality/no protected-storage dependency) and D13 (direct-boot `force_reset` at-least-once); tester gates remain per [`docs/orchestrator/TESTER_GUIDE.md`](docs/orchestrator/TESTER_GUIDE.md).
 
 For the full design and verification details start with [`docs/orchestrator/README.md`](docs/orchestrator/README.md); milestone evidence is in [`ROADMAP.md`](ROADMAP.md), and release mechanics are in [`docs/orchestrator/RELEASE.md`](docs/orchestrator/RELEASE.md). Release notes: [`CHANGELOG.md`](CHANGELOG.md).
 

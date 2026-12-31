@@ -194,7 +194,7 @@ object EnvironmentEvaluator {
                         "Wasted never removes them automatically (D12).",
                 )
             }
-            add("Open the in-app Device Owner setup card and run the explicit provisioning flow.")
+            add("Open the in-app Device Owner setup guide and run the explicit provisioning flow.")
             add("Remember that Device Owner is final: normal removal requires a factory reset.")
         }
         val possibility = when {
@@ -268,7 +268,7 @@ object EnvironmentEvaluator {
                     "factory reset on Android 13 or earlier.",
                 blockers = listOf("Wasted legacy Device Admin is not active."),
                 steps = listOf(
-                    "Enable Wasted as a Device Admin from the app setup card/switch.",
+                    "Enable Wasted as a Device Admin from the app Setup guide/switch.",
                     "On Android 13 or earlier an active legacy Device Admin can request a full " +
                         "factory reset.",
                 ),
@@ -321,7 +321,7 @@ object EnvironmentEvaluator {
                     "reset (no wipe needed).",
                 blockers = listOf("Wasted does not have Dhizuku permission."),
                 steps = listOf(
-                    "Open the app Setup card and tap Grant Dhizuku Permission.",
+                    "Open the app Setup guide and tap Grant Dhizuku Permission.",
                     "Allow the Dhizuku permission dialog; no wipe or reinstallation is required.",
                 ),
                 warnings = listOf(
@@ -373,7 +373,7 @@ object EnvironmentEvaluator {
                         )
                     }
                     add(
-                        "After Dhizuku is active as owner, open the Wasted Setup card and grant " +
+                        "After Dhizuku is active as owner, open the Wasted Setup guide and grant " +
                             "Dhizuku permission explicitly.",
                     )
                 }
@@ -421,7 +421,7 @@ object EnvironmentEvaluator {
                         "granted; grant it explicitly without a wipe.",
                     blockers = listOf("Root access is not granted for Wasted ($manager detected)."),
                     steps = listOf(
-                        "Open the app Setup card and tap Grant Root to request access from $manager.",
+                        "Open the app Setup guide and tap Grant Root to request access from $manager.",
                         "Allow root access for Wasted in the root manager prompt; no wipe is required.",
                     ),
                     warnings = listOf(
@@ -440,7 +440,7 @@ object EnvironmentEvaluator {
                         "APatch) was detected.",
                 ),
                 steps = listOf(
-                    "If this device is already rooted with another manager, open the app Setup card " +
+                    "If this device is already rooted with another manager, open the app Setup guide " +
                         "and grant root explicitly.",
                     "Otherwise obtaining root typically requires unlocking the bootloader and " +
                         "flashing a custom boot image, which usually wipes user data.",
@@ -520,12 +520,12 @@ object EnvironmentEvaluator {
             }
             if (shizuku.running && !shizuku.permissionGranted) {
                 add(
-                    "Open the Wasted Setup card and tap Grant Permission, then allow the Shizuku " +
+                    "Open the Wasted Setup guide and tap Grant Permission, then allow the Shizuku " +
                         "permission dialog.",
                 )
             } else if (!shizuku.running && !shizuku.permissionGranted) {
                 add(
-                    "After Shizuku is running, open the Wasted Setup card and grant Wasted " +
+                    "After Shizuku is running, open the Wasted Setup guide and grant Wasted " +
                         "permission in the Shizuku dialog.",
                 )
             }
@@ -534,10 +534,10 @@ object EnvironmentEvaluator {
                     "Wait a moment for the Shizuku shell to connect; if it does not, open Shizuku " +
                         "and restart its service.",
                 )
-                add("Return to the Wasted Setup card and re-check Shizuku status.")
+                add("Return to the Wasted Setup guide and re-check Shizuku status.")
             }
             if (isEmpty()) {
-                add("Open the Wasted Setup card and check Shizuku status again.")
+                add("Open the Wasted Setup guide and check Shizuku status again.")
             }
         }
 
@@ -558,12 +558,12 @@ object EnvironmentEvaluator {
         }
         val steps = if (snapshot.sdkInt >= ANDROID_11) {
             listOf(
-                "Open the app Setup card and tap Grant Files Access.",
+                "Open the app Setup guide and tap Grant Files Access.",
                 "Allow All Files Access in Android Settings for Wasted; no wipe is required.",
             )
         } else {
             listOf(
-                "Open the app Setup card and allow the storage permission request.",
+                "Open the app Setup guide and allow the storage permission request.",
                 "Grant the legacy storage permission (WRITE_EXTERNAL_STORAGE); no wipe is required.",
             )
         }

@@ -78,8 +78,8 @@ object EnvironmentGuidancePresenter {
             "root."
 
     const val DEVICE_OWNER_SETUP_BRIDGE_SHIZUKU_NOT_READY_NOTE: String =
-        "$DEVICE_OWNER_SETUP_BRIDGE_NOTE Shizuku is not ready yet; complete the Shizuku steps " +
-            "below before provisioning."
+        "$DEVICE_OWNER_SETUP_BRIDGE_NOTE Shizuku is not ready yet; complete the Shizuku setup " +
+            "before provisioning."
 
     const val DEVICE_OWNER_OTHER_OWNER_BLOCKED_NOTE: String =
         "Wasted cannot become Device Owner while another Device or Profile Owner is present. " +
@@ -242,8 +242,11 @@ object EnvironmentGuidancePresenter {
                 EnvironmentGuideAction.DHIZUKU_GRANT_PERMISSION to "Grant Dhizuku Permission"
             else -> EnvironmentGuideAction.DHIZUKU_CHECK to "Check Dhizuku"
         }
-        EnvironmentPathId.ROOT -> EnvironmentGuideAction.ROOT_ACTION to
-            if (snapshot.root.granted) "Recheck Root" else "Grant Root"
+        EnvironmentPathId.ROOT -> EnvironmentGuideAction.ROOT_ACTION to when {
+            snapshot.root.granted -> "Recheck Root"
+            snapshot.root.managerInstalled -> "Grant Root"
+            else -> "Grant Root (if already rooted)"
+        }
         EnvironmentPathId.SHIZUKU -> when {
             path.state == EnvironmentCapabilityState.READY -> EnvironmentGuideAction.NONE to null
             !snapshot.shizuku.installed && !snapshot.shizuku.running ->

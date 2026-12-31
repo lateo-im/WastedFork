@@ -642,7 +642,7 @@ initiated"/"not executed"/"no destructive work"; other command tests remain unch
 ordered chains, deferred later transitions, and F19 chain cancellation/blocking after fatal `Drop`
 or exhausted `maxAttempts` (no out-of-order sends); no server schema/migration changes are required.
 
-## 6. Environment capability verification and setup guidance (D16/E1)
+## 6. Environment capability verification and setup guidance (D16/E1/E2/F21)
 
 Owner request 2026-12-30 (D16): before a parallel wipe scheduler is considered, WastedFork provides a
 read-only environment capability verification and an in-app setup guide. E1 implements the core and
@@ -713,14 +713,19 @@ self-checks (`readiness()`/`attempt()`) remain authoritative.
   `isProfileOwnerApp` checks for known extra packages. Manifest `<queries>` package visibility
   entries cover these packages (not permissions).
 - Account/managed-profile/other-owner inspection runs only when Shizuku is already ready, through
-  the existing structured shell with read-only `dumpsys account list`, `dumpsys user`, and
-  `dumpsys device_policy` commands. Parsing is conservative (`EnvironmentBlockerParser` returns
-  `ABSENT` only on clear proof, else `UNKNOWN`); only redacted account summaries/state names are
-  logged (F14), never raw dumpsys output.
+  the existing structured shell with read-only `dumpsys account list`, `dumpsys user`,
+  `dumpsys device_policy`, and `dpm list-owners` commands. `EnvironmentBlockerParser` parses
+  AOSP `UserInfo{id:name:flags}` flags as hexadecimal (`Integer.toHexString`), handles colons in
+  names, and treats any malformed `UserInfo` line as `UNKNOWN` rather than `ABSENT`. Other-owner
+  detection combines explicit `dpm list-owners` (`no owners` / owner lines) with the conservative
+  `dumpsys device_policy` parser, which recognizes an explicitly complete DPM dump without owner
+  sections as `ABSENT` while truncated/OEM output stays `UNKNOWN`, parses real AOSP owner blocks,
+  and strips component class suffixes before package comparison. Only redacted account summaries/
+  state names are logged (F14), never raw `dumpsys`/`dpm` output.
 - Static guards (`EnvironmentProbeGuardTest`) ensure environment sources contain no prompt/bind/
-  provisioning/wipe calls, the Android probe uses only the three read-only diagnostics commands and
-  redacted logging, and orchestration/executor/triggers/backends never reference the environment
-  evaluator.
+  provisioning/wipe calls, the Android probe uses only the three read-only `dumpsys` diagnostics
+  plus `dpm list-owners` (no provisioning `dpm` subcommands) and redacted logging, and
+  orchestration/executor/triggers/backends never reference the environment evaluator.
 
 ### 6.3 E1 test matrix
 
@@ -730,9 +735,14 @@ self-checks (`readiness()`/`attempt()`) remain authoritative.
   permission-missing/not-connected and API-appropriate steps; root granted/manager/absent; manual
   files/own data; Device Owner provisioning ready prerequisites/account/profile blockers/unknown/
   other owner/Shizuku-needed/profile-owner; non-empty truthful guidance across APIs.
-- `EnvironmentBlockerParserTest` (9), `EnvironmentProbeTest` (9: mapping, blockers only with ready
+- `EnvironmentBlockerParserTest` (15 after review-6/F21): conservative tri-state parsing of
+  accounts, real AOSP hex managed-profile flags (including colon names, hex letters, malformed-line
+  `UNKNOWN`), clean/full/truncated AOSP `device_policy` dumps, owner blocks, `dpm list-owners`
+  output (no owners/own/other/count mismatch/unknown), and legacy owner collections with full
+  `ComponentInfo` class suffixes. `EnvironmentProbeTest` (9: mapping, blockers only with ready
   Shizuku, conservative merging, Dhizuku API gate, exception isolation, off-main `load()`),
-  `EnvironmentProbeGuardTest` (5 originally; +1 E2 guard = 6).
+  `EnvironmentProbeGuardTest` (6; includes the three-read-only-`dumpsys` + `dpm list-owners`
+  allowlist and no raw diagnostics logging).
 
 ### 6.4 E2 in-app setup guide UI, presenter, and refresh flow
 
@@ -780,15 +790,24 @@ self-checks (`readiness()`/`attempt()`) remain authoritative.
 - **P2P alignment:** the P2P Device Owner setup card (API 34+) consumes the same
   probe/evaluator/presenter and shows consistent copy/state; it offers no provisioning action when
   DO is unavailable/blocked, and opens the Home guide for unavailable states. The legacy optional
-  D12 helpers stay confined to the explicit P2P setup wizard.
-- **E2 test matrix:** `EnvironmentGuidancePresenterTest` (14: DO ready/org-owned/unsupported/
+  D12 helpers stay confined to the explicit P2P setup wizard. Review-6/F21 aligned P2P refresh to
+  the same `EnvironmentGuideRefresh` seam as Home (no swallowed `CancellationException` or stale
+  error-card overwrite; checks `isAdded`/view/`_binding` before applying), removed the misleading
+  "steps below" wording from the shared Shizuku-not-ready callout, and clarified the root-absent
+  action label to "Grant Root (if already rooted)".
+- **E2/F21 test matrix:** `EnvironmentGuidancePresenterTest` (14: DO ready/org-owned/unsupported/
   setup-needed/Shizuku prerequisite/account-profile blockers/other owner/profile owner; legacy
   admin API cutoff; Dhizuku ready/permission/unsupported/inactive caveats; Shizuku states; root
   states; manual/own data; ordering DO first for shuffled input; non-empty truthful texts with no
   destructive call references; details/prerequisite messages); `EnvironmentGuideRefreshTest` (6:
   one-shot load, off-main loader + lifecycle-scope delivery, cancellation suppression, failure
-  containment, static MainFragment/P2P wiring lifecycle-and-no-probe-prompts guard, environment
-  source non-prompting/destructive guard); `EnvironmentProbeGuardTest` (+1: all trigger and backend
-  files never reference the environment guide; orchestrator/executor/triggers/backends stay free
-  of any aggregate veto). Parallel wipe scheduling remains deferred until independent review of
-  E1 + E2 (D16).
+  containment, static MainFragment/P2P wiring guard requiring `EnvironmentGuideRefresh`/
+  `launchInto` and no swallowed probe exceptions, environment source non-prompting/destructive
+  guard); `EnvironmentBlockerParserTest` (15 after F21); `EnvironmentProbeGuardTest` (6: all
+  trigger and backend files never reference the environment guide; orchestrator/executor/
+  triggers/backends stay free of any aggregate veto; read-only diagnostics allowlist). Full suite
+  after F21: 584 tests / 60 suites. Review-6 (`evidence/review-6.md`, local gitignored) returned
+  NO-GO on `7872d61`; F21 fixes its findings and awaits independent re-verification. Parallel wipe
+  scheduling remains deferred until that re-verification (D16); the owner's next-release direction
+  (ordered full-reset attempts with possible external-file cleanup overlap, own data/cache last)
+  is recorded in `ROADMAP.md` and not implemented.

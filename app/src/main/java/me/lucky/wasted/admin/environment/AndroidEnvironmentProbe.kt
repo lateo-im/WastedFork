@@ -137,22 +137,31 @@ class AndroidEnvironmentProbePort(
             Log.d(TAG, "Managed profile blocker state: ${state.name}")
             state
         }
-        val policyOutput = readDiagnostics(manager, DEVICE_POLICY_COMMAND)
-        val otherOwner = if (policyOutput == null) {
+        val ownersOutput = readDiagnostics(manager, OWNERS_LIST_COMMAND)
+        val listedOwnerState = if (ownersOutput == null) {
             BlockerState.UNKNOWN
         } else {
-            val state = EnvironmentBlockerParser.classifyOtherOwner(
-                policyOutput,
-                appContext.packageName,
-            )
-            Log.d(TAG, "Other Device/Profile Owner blocker state: ${state.name}")
-            state
+            EnvironmentBlockerParser.classifyListedOwners(ownersOutput, appContext.packageName)
         }
+        val policyOutput = readDiagnostics(manager, DEVICE_POLICY_COMMAND)
+        val dumpedOwnerState = if (policyOutput == null) {
+            BlockerState.UNKNOWN
+        } else {
+            EnvironmentBlockerParser.classifyOtherOwner(policyOutput, appContext.packageName)
+        }
+        val otherOwner = mergeOwnerStates(listedOwnerState, dumpedOwnerState)
+        Log.d(TAG, "Other Device/Profile Owner blocker state: ${otherOwner.name}")
         return BlockerProbeData(
             accounts = accounts,
             managedProfiles = managedProfiles,
             otherOwner = otherOwner,
         )
+    }
+
+    private fun mergeOwnerStates(first: BlockerState, second: BlockerState): BlockerState = when {
+        first == BlockerState.PRESENT || second == BlockerState.PRESENT -> BlockerState.PRESENT
+        first == BlockerState.ABSENT || second == BlockerState.ABSENT -> BlockerState.ABSENT
+        else -> BlockerState.UNKNOWN
     }
 
     private fun readDiagnostics(shell: PrivilegedShell, argv: List<String>): String? = try {
@@ -194,6 +203,7 @@ class AndroidEnvironmentProbePort(
         private val ACCOUNT_COMMAND = listOf("dumpsys", "account", "list")
         private val USER_COMMAND = listOf("dumpsys", "user")
         private val DEVICE_POLICY_COMMAND = listOf("dumpsys", "device_policy")
+        private val OWNERS_LIST_COMMAND = listOf("dpm", "list-owners")
     }
 }
 

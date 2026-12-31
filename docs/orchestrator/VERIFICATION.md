@@ -315,6 +315,24 @@ unchanged.
 | GitHub Actions wrapper validation on commit `16247ef` ([run `52913341427`](https://github.com/lateo-im/WastedFork/actions/runs/52913341427)) | **PASS** | Gradle wrapper validation succeeded. |
 | On-device checks | **NOT RUN** | Prohibited during implementation; Home setup-guide/P2P-card/P2P-wizard checks added to `TESTER_GUIDE.md` (D9/D14/OPEN-2, D16); DO provisioning remains sacrificial-hardware-only. |
 
+## 3.16 Review-6/F21 fix verification (2026-12-31)
+
+Equipped local environment: portable JDK 17.0.21.1, Android SDK platform 36, Node 24.24.0, pnpm
+12.18.0; no device, emulator, ADB, or destructive operation used. Commands were run from the
+repository root (web tests from `web/`). Review-6 returned NO-GO on `7872d61`; F21 fixes
+R6-H1/M1/M2/L1/L2 + Info-1..4. This post-v4.0.1 work does not bump the version (still 4.0.1/46),
+create a tag/release, or change the published `v4.0.1` pre-release; D10–D16 unchanged.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| `.\gradlew.bat testDebugUnitTest --no-daemon --console=plain` | **PASS** | 584 tests, 0 failures/errors/skips (60 suites), including `EnvironmentBlockerParserTest` raised from 9 to 15 tests (AOSP hex flags, colon names, malformed-line UNKNOWN, clean/full/truncated AOSP owner dumps, `dpm list-owners`, legacy component collections) and strengthened P2P/read-only diagnostics guards; existing tests remain green. |
+| `.\gradlew.bat assembleDebug --no-daemon --console=plain` | **PASS** | Debug APK assembled; incidental generated assets (`dashboard-template.html`, `setup.sql`, `supabase/releases/*`) inspected and restored. |
+| `.\gradlew.bat assembleRelease --no-daemon --console=plain` | **PASS** | Unsigned release APK assembled for verification only (not published). |
+| `node --test tests/*.test.js` (`web/`) | **PASS** | 94 tests, 94 passed, 0 failed, 0 skipped. |
+| GitHub Actions Android CI on F21 fix commit | **PENDING** | Recorded in the follow-up evidence commit/REVIEWS.md once pushed. |
+| GitHub Actions wrapper validation on F21 fix commit | **PENDING** | Recorded in the follow-up evidence commit/REVIEWS.md once pushed. |
+| On-device checks | **NOT RUN** | Prohibited during implementation; E1/E2 tester checks require an unpublished debug build from the current commit, not the published `v4.0.1-debug.apk`; DO provisioning remains sacrificial-hardware-only (D9/D14/OPEN-2, D16). |
+
 ## 4. Required test coverage by milestone
 
 Use pure JVM JUnit tests with fakes; existing helpers (`InMemorySharedPreferences`,
@@ -528,21 +546,23 @@ for contracts. Required non-destructive JVM coverage (all new tests in
   automatic cleanup), blockers unknown (`CONDITIONAL`), other owner present
   (`NO_TYPICALLY_REQUIRES_WIPE`), Shizuku not ready, Wasted non-org profile owner; stable path
   order and non-empty truthful summary/steps/warnings/blockers across APIs.
-- `EnvironmentBlockerParserTest` (9): conservative tri-state parsing of `dumpsys account list`
-  (present/absent zero/no-accounts/unknown), `dumpsys user` managed-profile flags
-  (present/absent/unknown), and `dumpsys device_policy` / legacy owner fields (null/own-only =
-  absent, non-own or Dhizuku = present, missing/incomplete = unknown).
+- `EnvironmentBlockerParserTest` (9 originally; 15 after review-6/F21): conservative tri-state
+  parsing of `dumpsys account list` (present/absent zero/no-accounts/unknown), `dumpsys user`
+  managed-profile flags in real AOSP hexadecimal format (including colon names, hex letters,
+  malformed-line `UNKNOWN`), clean/full/truncated AOSP `dumpsys device_policy` dumps, owner blocks,
+  explicit `dpm list-owners` output (no owners/own/other/count mismatch/unknown), and legacy
+  owner collections with full `ComponentInfo` class suffixes (own vs other).
 - `EnvironmentProbeTest` (9): injectable fake port snapshot mapping across APIs 24/28/29/33/34/36;
   privileged blockers called only when Shizuku is ready; conservative blocker merging; Dhizuku
   status mapping and API < 26 skip; exception isolation to unavailable/UNKNOWN defaults; `load()`
   runs off the caller thread on the injected IO dispatcher; slow source completion.
-- `EnvironmentProbeGuardTest` (5 originally; 6 with E2): static guards that environment sources
-  contain no prompt/bind/provision/wipe calls, the Android probe uses only the three read-only
-  `dumpsys` diagnostics commands with redacted account logging and no `pm`/`sm`/`settings`/`am`/
-  `cmd` execution, orchestrator/executor/triggers/backends never reference the environment evaluator
-  (no aggregate veto; E2 extends this to every file under `admin/wipe/` and `trigger/`), and
-  manifest `<queries>` declares package visibility for Shizuku, Dhizuku, and known root managers
-  without new permissions.
+- `EnvironmentProbeGuardTest` (5 originally; 6 with E2; hardened in F21): static guards that
+  environment sources contain no prompt/bind/provision/wipe calls, the Android probe uses only the
+  three read-only `dumpsys` diagnostics plus read-only `dpm list-owners` (no provisioning `dpm`
+  subcommands) with redacted account/owner logging and no `pm`/`sm`/`settings`/`am`/`cmd` execution,
+  orchestrator/executor/triggers/backends never reference the environment evaluator (no aggregate
+  veto; E2 extends this to every file under `admin/wipe/` and `trigger/`), and manifest `<queries>`
+  declares package visibility for Shizuku, Dhizuku, and known root managers without new permissions.
 - Existing 557 tests (507 pre-E1 + 50 E1, including `WipeOrchestratorTest`, `ResetExecutorTest`,
   backend tests, `SetupHelperPolicyGuardTest`, `AccountDiagnosticsFormatterTest`) remain unchanged
   and green.
@@ -565,18 +585,21 @@ Use [`ROADMAP.md`](../../ROADMAP.md) for batch details and [`ARCHITECTURE.md`](A
   manager/absent (bootloader/wipe caveat), manual files/own data, ordering with DO first for
   shuffled input, non-empty truthful texts across APIs with no destructive call references, and
   details/prerequisite message sections.
-- `EnvironmentGuideRefreshTest` (6): one-shot loader delegation; loader runs off-main with delivery
-  on the lifecycle scope; cancellation suppresses late result delivery; loader failure contained as
-  failed result; static wiring guard that `MainFragment` uses `AndroidEnvironmentProbe.load()` +
-  `EnvironmentEvaluator.evaluate` + `EnvironmentGuidancePresenter.present` + `EnvironmentGuideRefresh`,
-  cancels `environmentRefreshJob` in `onDestroyView`, guards `isAdded`/view, and never calls
+- `EnvironmentGuideRefreshTest` (6; P2P guard hardened in F21): one-shot loader delegation; loader
+  runs off-main with delivery on the lifecycle scope; cancellation suppresses late result delivery;
+  loader failure contained as failed result; static wiring guard that `MainFragment` uses
+  `AndroidEnvironmentProbe.load()` + `EnvironmentEvaluator.evaluate` +
+  `EnvironmentGuidancePresenter.present` + `EnvironmentGuideRefresh`, cancels
+  `environmentRefreshJob` in `onDestroyView`, guards `isAdded`/view, and never calls
   prompts/provisioning from the probe/refresh blocks or disables toggles/wipe from the assessment;
-  static guard that P2P wires the same assessment/presenter and environment sources contain no
-  prompt/bind/provision/wipe calls.
+  static guard that P2P uses `EnvironmentGuideRefresh`/`launchInto` for its refresh (no swallowed
+  probe exception/stale error card; checks `isAdded`/view/`_binding`) and environment sources
+  contain no prompt/bind/provision/wipe calls.
 - `EnvironmentProbeGuardTest` (+1 = 6): all `admin/wipe/` and `trigger/` sources (plus
   `ResetExecutor`/`Utils`) never reference `EnvironmentAssessment`/`EnvironmentEvaluator`/
   `EnvironmentGuidance`/`EnvironmentProbe`/`admin.environment` (no aggregate wipe veto).
-- Full suite: 578 tests / 60 suites, 0 failures/errors/skips; existing 557 tests unchanged and green.
+- Full suite: 578 tests / 60 suites at E2 completion (2026-12-31); 584 tests / 60 suites after F21
+  review-6 fixes (2026-12-31), 0 failures/errors/skips; existing tests remain green.
 
 ## 5. Milestone completion checklist
 
@@ -615,7 +638,10 @@ program is defined in [`TESTER_GUIDE.md`](TESTER_GUIDE.md) and
   verification gate is closed by review-5 **GO** (2026-12-29). `v4.0.1` is published as a
   pre-release (tag `v4.0.1` at `57f8e11`; signed release + debug APKs/checksums attached, verified);
   `v4.0.0` remains historical/OUTDATED/SUPERSEDED. Post-v4.0.1 E1 environment capability
-  verification core and E2 in-app setup guide UI (D16) are unreleased; parallel wipe scheduling
-  stays deferred until independent review of E1 + E2. Stable promotion remains gated by the project
-  owner's approval and owner-approved tester coverage/sign-off (D9/D14/OPEN-2); no stable promotion
-  was performed.
+  verification core, E2 in-app setup guide UI and review-6 fixes F21 (D16) are unreleased
+  (local 584 tests / 60 suites, 94 web tests, builds green); review-6 returned NO-GO on `7872d61`
+  and independent re-verification of F21 is pending. Parallel wipe scheduling stays deferred until
+  that re-verification; the owner's next-release direction (external-file cleanup alongside a slow
+  full-reset attempt, own data/cache last) is recorded in `ROADMAP.md`. Stable promotion remains
+  gated by the project owner's approval and owner-approved tester coverage/sign-off
+  (D9/D14/OPEN-2); no stable promotion was performed.

@@ -84,9 +84,21 @@ class EnvironmentProbeGuardTest {
         assertTrue(text.contains("\"dumpsys\", \"account\", \"list\""))
         assertTrue(text.contains("\"dumpsys\", \"user\""))
         assertTrue(text.contains("\"dumpsys\", \"device_policy\""))
+        assertTrue(text.contains("\"dpm\", \"list-owners\""))
         val dumpsysCalls = Regex("""listOf\("dumpsys"""").findAll(text).count()
         assertTrue("Only the three read-only dumpsys diagnostics are expected, found $dumpsysCalls", dumpsysCalls == 3)
-        for (token in listOf("\"pm\"", "\"sm\"", "\"settings\"", "\"am\"", "\"cmd\"")) {
+        val dpmCalls = Regex("""listOf\("dpm"""").findAll(text).count()
+        assertTrue("Only the read-only dpm list-owners diagnostic is expected, found $dpmCalls", dpmCalls == 1)
+        for (token in listOf(
+            "\"pm\"",
+            "\"sm\"",
+            "\"settings\"",
+            "\"am\"",
+            "\"cmd\"",
+            "set-device-owner",
+            "remove-active-admin",
+            "set-profile-owner",
+        )) {
             assertFalse("AndroidEnvironmentProbe must not execute '$token'", text.contains(token))
         }
     }
@@ -162,7 +174,13 @@ class EnvironmentProbeGuardTest {
         val logLines = text.lines().filter { it.contains("Log.") }
         assertTrue(logLines.isNotEmpty())
         for (line in logLines) {
-            for (rawToken in listOf("accountOutput", "userOutput", "policyOutput", "stdout")) {
+            for (rawToken in listOf(
+                "accountOutput",
+                "userOutput",
+                "policyOutput",
+                "ownersOutput",
+                "stdout",
+            )) {
                 if (line.contains(rawToken)) {
                     assertTrue(
                         "Raw diagnostics logged without redaction: $line",

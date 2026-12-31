@@ -59,6 +59,7 @@ import me.lucky.wasted.admin.ProvisioningResult
 import me.lucky.wasted.admin.environment.AndroidEnvironmentProbe
 import me.lucky.wasted.admin.environment.EnvironmentEvaluator
 import me.lucky.wasted.admin.environment.EnvironmentGuideAction
+import me.lucky.wasted.admin.environment.EnvironmentGuideRefresh
 import me.lucky.wasted.admin.environment.EnvironmentGuidancePresenter
 import me.lucky.wasted.databinding.FragmentP2pNetworkBinding
 import me.lucky.wasted.p2p.database.WastedP2PDatabase
@@ -86,6 +87,14 @@ class P2PNetworkFragment : Fragment() {
     private lateinit var controller: P2PController
     private lateinit var adminManager: DeviceAdminManager
     private var p2pSetupRefreshJob: Job? = null
+    private val environmentProbe by lazy {
+        AndroidEnvironmentProbe(requireContext().applicationContext)
+    }
+    private val environmentRefresh by lazy {
+        EnvironmentGuideRefresh {
+            EnvironmentEvaluator.evaluate(environmentProbe.load())
+        }
+    }
     private var renderedPeers: List<Peer> = emptyList()
     private var peerSettingsSnapshots: Map<String, DeviceSettingsSnapshot> = emptyMap()
     private val lockCountPattern by lazy {
@@ -1115,15 +1124,14 @@ class P2PNetworkFragment : Fragment() {
         }
         if (!isAdded || view == null) return
         p2pSetupRefreshJob?.cancel()
-        val appCtx = requireContext().applicationContext
-        p2pSetupRefreshJob = viewLifecycleOwner.lifecycleScope.launch {
-            val assessment = try {
-                EnvironmentEvaluator.evaluate(AndroidEnvironmentProbe(appCtx).load())
+        p2pSetupRefreshJob = environmentRefresh.launchInto(viewLifecycleOwner.lifecycleScope) { result ->
+            if (!isAdded || view == null || _binding == null) return@launchInto
+            val assessment = result.getOrNull()
+            val guidance = try {
+                assessment?.let { EnvironmentGuidancePresenter.present(it) }
             } catch (_: Throwable) {
                 null
             }
-            if (_binding == null) return@launch
-            val guidance = assessment?.let { EnvironmentGuidancePresenter.present(it) }
             val deviceOwner = guidance?.deviceOwner
             if (guidance == null || deviceOwner == null) {
                 binding.p2pSetupCard.visibility = View.VISIBLE
@@ -1136,7 +1144,7 @@ class P2PNetworkFragment : Fragment() {
                     text = "Open Home setup guide"
                     setOnClickListener { (activity as? MainActivity)?.openHomeScreen() }
                 }
-                return@launch
+                return@launchInto
             }
             binding.p2pSetupCard.visibility = View.VISIBLE
             val finalityWarning = deviceOwner.warnings.firstOrNull().orEmpty()

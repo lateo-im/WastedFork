@@ -50,3 +50,12 @@ needed to continue the work without prior chat context is in this repository.
   Stable promotion remains gated by project-owner approval and tester coverage/sign-off
   (D9/D14/OPEN-2); see [`TESTER_GUIDE.md`](TESTER_GUIDE.md). No parallel wipe scheduling is
   implemented in v4.0.1 (future enhancement only).
+- Post-v4.0.1 work (D16): E1 environment capability verification core (2026-12-30), E2 in-app setup
+  guide UI (2026-12-31), and review-6 fixes F21 (2026-12-31) are implemented but **unreleased**.
+  Review-6 returned NO-GO on `7872d61`; F21 addresses R6-H1/M1/M2/L1/L2 + Info-1..4 (local 584 JVM
+  tests / 60 suites, 94 web tests, builds green). Independent re-verification of E1 + E2 + F21 is
+  pending; no version bump/tag/release. The parallel wipe scheduler remains deferred until that
+  re-verification; the owner's next-release direction (ordered full-reset attempts with possible
+  external-file cleanup overlap, own data/cache last) is recorded in `ROADMAP.md` and is not
+  implemented. See [`REVIEWS.md`](REVIEWS.md), [`RELEASE.md`](RELEASE.md), and
+  [`VERIFICATION.md`](VERIFICATION.md).
