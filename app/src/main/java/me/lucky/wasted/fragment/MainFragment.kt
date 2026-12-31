@@ -11,9 +11,9 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.LayoutInflater
-import android.widget.Toast
 import android.view.View
 import android.view.ViewGroup
+import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.Fragment
@@ -33,13 +33,21 @@ import me.lucky.wasted.UnlockReconciliationWarning
 import me.lucky.wasted.admin.DeviceAdminManager
 import me.lucky.wasted.admin.DeviceOwnerProvisioner
 import me.lucky.wasted.admin.ProvisioningResult
+import me.lucky.wasted.admin.environment.AndroidEnvironmentProbe
+import me.lucky.wasted.admin.environment.EnvironmentEvaluator
+import me.lucky.wasted.admin.environment.EnvironmentGuideAction
+import me.lucky.wasted.admin.environment.EnvironmentGuideRefresh
+import me.lucky.wasted.admin.environment.EnvironmentGuidance
+import me.lucky.wasted.admin.environment.EnvironmentGuidancePresenter
+import me.lucky.wasted.admin.environment.EnvironmentPathGuidance
 import me.lucky.wasted.admin.privilege.RootAccess
 import me.lucky.wasted.admin.wipe.DhizukuSetup
 import me.lucky.wasted.admin.wipe.WipeStatusPresentation
 import me.lucky.wasted.admin.wipe.WipeStatusRefresh
 import me.lucky.wasted.admin.wipe.WipeSupportStatus
-import me.lucky.wasted.settings.LocalSettingsApplier
 import me.lucky.wasted.databinding.FragmentMainBinding
+import me.lucky.wasted.databinding.ItemEnvironmentPathBinding
+import me.lucky.wasted.settings.LocalSettingsApplier
 import me.lucky.wasted.shizuku.ShizukuManager
 
 class MainFragment : Fragment() {
@@ -51,8 +59,17 @@ class MainFragment : Fragment() {
     private val wipeStatusRefresh by lazy {
         WipeStatusRefresh(Dispatchers.IO) { admin.getWipeStatusSnapshot() }
     }
+    private val environmentProbe by lazy { AndroidEnvironmentProbe(ctx) }
+    private val environmentRefresh by lazy {
+        EnvironmentGuideRefresh {
+            EnvironmentEvaluator.evaluate(environmentProbe.load())
+        }
+    }
     private var protectionRefreshJob: Job? = null
+    private var environmentRefreshJob: Job? = null
+    private var lastEnvironmentGuidance: EnvironmentGuidance? = null
     private var shownUnlockWarning: String? = null
+    private var provisioningInProgress = false
 
     private val prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == "triggers") {
@@ -119,6 +136,10 @@ class MainFragment : Fragment() {
     override fun onDestroyView() {
         protectionRefreshJob?.cancel()
         protectionRefreshJob = null
+        environmentRefreshJob?.cancel()
+        environmentRefreshJob = null
+        lastEnvironmentGuidance = null
+        provisioningInProgress = false
         super.onDestroyView()
     }
 
@@ -133,11 +154,24 @@ class MainFragment : Fragment() {
             wipeEmbeddedSim.isChecked = prefs.isWipeEmbeddedSim
             wipeEmbeddedSim.isEnabled = wipeData.isChecked
             toggle.isChecked = prefs.isEnabled
+            guideAdvisory.text = EnvironmentGuidancePresenter.ADVISORY_NOTE
+            guideDeviceOwnerCallout.text =
+                EnvironmentGuidancePresenter.DEVICE_OWNER_PREFERRED_NOTE
+            guideError.visibility = View.GONE
+            guideDeviceOwnerAction.visibility = View.GONE
+            guideDeviceOwnerDetails.visibility = View.GONE
         }
     }
 
     private fun setup() = binding.apply {
         homeHelp.setOnClickListener { showHomeHelp() }
+        guideRefreshAction.setOnClickListener { refreshProtectionUI() }
+        guideDeviceOwnerAction.setOnClickListener {
+            lastEnvironmentGuidance?.deviceOwner?.let { handleGuideAction(it.action) }
+        }
+        guideDeviceOwnerDetails.setOnClickListener {
+            lastEnvironmentGuidance?.let { showPathDetailsDialog(it.deviceOwner) }
+        }
         wipeData.setOnCheckedChangeListener { _, isChecked ->
             applier.setWipeData(isChecked)
             wipeEmbeddedSim.isEnabled = isChecked
@@ -206,6 +240,7 @@ class MainFragment : Fragment() {
         }
 
     private fun requestFilesAccess() {
+        if (!isAdded || view == null) return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             val intent = Intent(
                 Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
@@ -228,25 +263,16 @@ class MainFragment : Fragment() {
         }
     }
 
-    // ─── Protection level + Setup cards ──────────────────────────────────────
+    // ─── Protection level + setup guide ──────────────────────────────────────
 
-    /**
-     * Refresh both cards.
-     *
-     * The protection card only matters while wiping is armed, but the setup card does not: it is
-     * how the user gets Shizuku and Device Owner ready in the first place, and the Remote
-     * Management screen sends them here. Hiding it until wipe is enabled would hide the very steps
-     * the user was told to follow.
-     */
     private fun refreshProtectionUI() {
-        updateSetupCard()
-        updatePrivilegeCard()
         if (!isAdded || view == null) return
         protectionRefreshJob?.cancel()
         protectionRefreshJob = wipeStatusRefresh.launchInto(viewLifecycleOwner.lifecycleScope) { result ->
             if (!isAdded || view == null) return@launchInto
             applyProtectionSnapshot(result.getOrNull())
         }
+        refreshEnvironmentGuide()
     }
 
     private fun applyProtectionSnapshot(status: WipeSupportStatus?) {
@@ -262,57 +288,170 @@ class MainFragment : Fragment() {
         }
     }
 
-    // ─── Optional privilege backends (root / Dhizuku) ────────────────────────
-
-    private fun updatePrivilegeCard() {
-        val appContext = ctx.applicationContext
-        Thread {
-            val rootGranted = RootAccess.isGranted()
-            val dhizukuStatus = DhizukuSetup.status(appContext)
-            val act = activity ?: return@Thread
-            act.runOnUiThread {
-                if (!isAdded || view == null) return@runOnUiThread
-                binding.rootStatus.text = getString(
-                    if (rootGranted) R.string.root_status_granted
-                    else R.string.root_status_not_granted,
-                )
-                binding.rootAction.text = getString(
-                    if (rootGranted) R.string.root_action_recheck
-                    else R.string.root_action_grant,
-                )
-                binding.rootAction.isEnabled = true
-                binding.rootAction.setOnClickListener { requestRootAccess() }
-
-                binding.dhizukuStatus.text = when (dhizukuStatus) {
-                    DhizukuSetup.Status.READY ->
-                        getString(R.string.dhizuku_status_ready)
-                    DhizukuSetup.Status.PERMISSION_MISSING ->
-                        getString(R.string.dhizuku_status_permission)
-                    else -> getString(R.string.dhizuku_status_unavailable)
-                }
-                binding.dhizukuAction.text = getString(
-                    if (dhizukuStatus == DhizukuSetup.Status.PERMISSION_MISSING) {
-                        R.string.dhizuku_action_grant
-                    } else {
-                        R.string.dhizuku_action_check
-                    },
-                )
-                binding.dhizukuAction.isEnabled = true
-                binding.dhizukuAction.setOnClickListener { handleDhizukuAction() }
+    private fun refreshEnvironmentGuide() {
+        if (!isAdded || view == null) return
+        environmentRefreshJob?.cancel()
+        binding.guideError.visibility = View.GONE
+        binding.guideLoading.setText(R.string.environment_guide_loading)
+        binding.guideLoading.visibility =
+            if (lastEnvironmentGuidance == null) View.VISIBLE else View.GONE
+        environmentRefreshJob = environmentRefresh.launchInto(viewLifecycleOwner.lifecycleScope) { result ->
+            if (!isAdded || view == null) return@launchInto
+            binding.guideLoading.visibility = View.GONE
+            val assessment = result.getOrNull()
+            if (assessment == null) {
+                binding.guideError.visibility = View.VISIBLE
+                return@launchInto
             }
-        }.start()
+            val guidance = try {
+                EnvironmentGuidancePresenter.present(assessment)
+            } catch (_: Throwable) {
+                binding.guideError.visibility = View.VISIBLE
+                return@launchInto
+            }
+            lastEnvironmentGuidance = guidance
+            applyEnvironmentGuidance(guidance)
+        }
     }
 
+    private fun applyEnvironmentGuidance(guidance: EnvironmentGuidance) {
+        val deviceOwner = guidance.deviceOwner
+        binding.guideDeviceOwnerTitle.text = deviceOwner.title
+        binding.guideDeviceOwnerStatus.text = formatStatus(deviceOwner)
+        binding.guideDeviceOwnerCallout.text = guidance.deviceOwnerCallout
+        binding.guideDeviceOwnerSummary.text = deviceOwner.summary
+        binding.guideDeviceOwnerRecommendation.text = getString(
+            R.string.environment_guide_recommendation,
+            deviceOwner.recommendedAction,
+        )
+        bindOptionalSection(
+            binding.guideDeviceOwnerBlockers,
+            getString(R.string.environment_section_blockers),
+            deviceOwner.blockers,
+        )
+        bindOptionalSection(
+            binding.guideDeviceOwnerSteps,
+            getString(R.string.environment_section_steps),
+            deviceOwner.steps,
+        )
+        bindOptionalSection(
+            binding.guideDeviceOwnerWarnings,
+            getString(R.string.environment_section_warnings),
+            deviceOwner.warnings,
+        )
+        if (deviceOwner.action != EnvironmentGuideAction.NONE &&
+            !deviceOwner.actionLabel.isNullOrBlank()
+        ) {
+            binding.guideDeviceOwnerAction.visibility = View.VISIBLE
+            binding.guideDeviceOwnerAction.isEnabled = !provisioningInProgress
+            binding.guideDeviceOwnerAction.text = deviceOwner.actionLabel
+        } else {
+            binding.guideDeviceOwnerAction.visibility = View.GONE
+            binding.guideDeviceOwnerAction.text = ""
+        }
+        binding.guideDeviceOwnerDetails.visibility = View.VISIBLE
+        renderOtherPaths(guidance.otherPaths)
+    }
+
+    private fun renderOtherPaths(paths: List<EnvironmentPathGuidance>) {
+        binding.guidePathsContainer.removeAllViews()
+        val inflater = LayoutInflater.from(ctx)
+        for (path in paths) {
+            val item = ItemEnvironmentPathBinding.inflate(
+                inflater,
+                binding.guidePathsContainer,
+                false,
+            )
+            item.pathTitle.text = path.title
+            item.pathStatus.text = formatStatus(path)
+            item.pathSummary.text = path.summary
+            item.pathRecommendation.text = getString(
+                R.string.environment_guide_recommendation,
+                path.recommendedAction,
+            )
+            if (path.action != EnvironmentGuideAction.NONE && !path.actionLabel.isNullOrBlank()) {
+                item.pathAction.visibility = View.VISIBLE
+                item.pathAction.text = path.actionLabel
+                item.pathAction.setOnClickListener { handleGuideAction(path.action) }
+            } else {
+                item.pathAction.visibility = View.GONE
+            }
+            item.pathDetails.setOnClickListener { showPathDetailsDialog(path) }
+            binding.guidePathsContainer.addView(item.root)
+        }
+    }
+
+    private fun formatStatus(path: EnvironmentPathGuidance): String = getString(
+        R.string.environment_guide_status_format,
+        path.stateLabel,
+        path.possibilityLabel,
+    )
+
+    private fun bindOptionalSection(
+        view: android.widget.TextView,
+        title: String,
+        items: List<String>,
+    ) {
+        val text = EnvironmentGuidancePresenter.formatListSection(title, items)
+        if (text.isBlank()) {
+            view.visibility = View.GONE
+            view.text = ""
+        } else {
+            view.visibility = View.VISIBLE
+            view.text = text
+        }
+    }
+
+    private fun handleGuideAction(action: EnvironmentGuideAction) {
+        when (action) {
+            EnvironmentGuideAction.NONE -> Unit
+            EnvironmentGuideAction.DEVICE_OWNER_PROVISION -> showDeviceOwnerConfirmDialog()
+            EnvironmentGuideAction.DEVICE_OWNER_SHIZUKU_PREREQ -> showDeviceOwnerPrereqDialog()
+            EnvironmentGuideAction.SHIZUKU_DOWNLOAD -> openShizukuGitHub()
+            EnvironmentGuideAction.SHIZUKU_OPEN -> launchShizuku()
+            EnvironmentGuideAction.SHIZUKU_GRANT_PERMISSION ->
+                shizuku()?.requestPermission() ?: openShizukuGitHub()
+            EnvironmentGuideAction.SHIZUKU_RECHECK -> refreshProtectionUI()
+            EnvironmentGuideAction.DHIZUKU_GRANT_PERMISSION,
+            EnvironmentGuideAction.DHIZUKU_CHECK -> handleDhizukuAction()
+            EnvironmentGuideAction.ROOT_ACTION -> requestRootAccess()
+            EnvironmentGuideAction.FILES_ACCESS_REQUEST -> requestFilesAccess()
+        }
+    }
+
+    private fun showPathDetailsDialog(path: EnvironmentPathGuidance) {
+        MaterialAlertDialogBuilder(ctx)
+            .setTitle(path.title)
+            .setMessage(EnvironmentGuidancePresenter.formatDetails(path))
+            .setPositiveButton(android.R.string.ok, null)
+            .show()
+    }
+
+    private fun showDeviceOwnerPrereqDialog() {
+        val guidance = lastEnvironmentGuidance
+        val message = if (guidance != null) {
+            EnvironmentGuidancePresenter.deviceOwnerPreconditionMessage(guidance)
+        } else {
+            EnvironmentGuidancePresenter.DEVICE_OWNER_SETUP_BRIDGE_NOTE
+        }
+        MaterialAlertDialogBuilder(ctx)
+            .setTitle(R.string.environment_device_owner_prereq_title)
+            .setMessage(message)
+            .setPositiveButton(android.R.string.ok, null)
+            .show()
+    }
+
+    // ─── Optional privilege backends (root / Dhizuku) ────────────────────────
+
     private fun requestRootAccess() {
+        if (!isAdded || view == null) return
         val appContext = ctx.applicationContext
-        binding.rootAction.isEnabled = false
         Thread {
             val alreadyGranted = RootAccess.isGranted()
             val granted = alreadyGranted || RootAccess.requestRoot()
             val act = activity ?: return@Thread
             act.runOnUiThread {
                 if (!isAdded || view == null) return@runOnUiThread
-                binding.rootAction.isEnabled = true
                 refreshProtectionUI()
                 AlertDialog.Builder(ctx)
                     .setTitle(if (granted) "Root access ready" else "Root access not granted")
@@ -332,8 +471,8 @@ class MainFragment : Fragment() {
     }
 
     private fun handleDhizukuAction() {
+        if (!isAdded || view == null) return
         val appContext = ctx.applicationContext
-        binding.dhizukuAction.isEnabled = false
         Thread {
             val status = DhizukuSetup.status(appContext)
             val act = activity ?: return@Thread
@@ -344,7 +483,6 @@ class MainFragment : Fragment() {
                         DhizukuSetup.requestPermission(appContext) { granted ->
                             activity?.runOnUiThread {
                                 if (!isAdded || view == null) return@runOnUiThread
-                                binding.dhizukuAction.isEnabled = true
                                 refreshProtectionUI()
                                 AlertDialog.Builder(ctx)
                                     .setTitle(
@@ -366,7 +504,6 @@ class MainFragment : Fragment() {
                         }
                     }
                     DhizukuSetup.Status.READY -> {
-                        binding.dhizukuAction.isEnabled = true
                         refreshProtectionUI()
                         AlertDialog.Builder(ctx)
                             .setTitle("Dhizuku ready")
@@ -378,14 +515,15 @@ class MainFragment : Fragment() {
                             .show()
                     }
                     else -> {
-                        binding.dhizukuAction.isEnabled = true
                         refreshProtectionUI()
                         AlertDialog.Builder(ctx)
                             .setTitle("Dhizuku unavailable")
                             .setMessage(
-                                "Install and activate Dhizuku as Device Owner, then grant " +
-                                    "Wasted permission from this screen. Dhizuku requires " +
-                                    "Android 8.0 or newer.",
+                                "Install and activate Dhizuku as Device Owner through its own " +
+                                    "external setup, then grant Wasted permission from this " +
+                                    "screen. Installing Dhizuku alone does not make Wasted " +
+                                    "Device Owner or grant privileges. Dhizuku requires Android " +
+                                    "8.0 or newer.",
                             )
                             .setPositiveButton("OK", null)
                             .show()
@@ -395,144 +533,25 @@ class MainFragment : Fragment() {
         }.start()
     }
 
-    /**
-     * Show the correct setup step based on Shizuku state and Device Owner state.
-     *
-     * States (in order):
-     *   DO active                → success banner, nothing more to do
-     *   Shizuku not installed    → Step 1: install from Play Store
-     *   Shizuku installed, off   → Step 2: start via Wireless Debugging
-     *   Running, no permission   → Step 3: grant permission
-     *   Running, shell pending   → "connecting…" placeholder
-     *   Shell ready              → optional Device Owner button
-     */
-    private fun updateSetupCard() {
-        val shizuku = shizuku() ?: run {
-            binding.setupCard.visibility = View.GONE
-            return
-        }
-        binding.setupCard.visibility = View.VISIBLE
-
-        when {
-            admin.isDeviceOwner() || admin.isOrgOwnedProfileOwner() -> {
-                binding.setupTitle.text = "✓ Device Owner Active"
-                binding.setupBody.text =
-                    "Wasted is enrolled as Device Owner.\n" +
-                    "A full factory reset will fire on trigger.\n\n" +
-                    "Android blocks uninstalling Wasted while it owns this device. A factory reset is required to remove ownership."
-                binding.setupAction.visibility = View.GONE
-                binding.filesAccessDivider.visibility = View.GONE
-                binding.filesAccessRow.visibility = View.GONE
-            }
-
-            !shizuku.isInstalled() -> {
-                binding.setupTitle.text = "Step 1 — Install Shizuku"
-                binding.setupBody.text =
-                    "Shizuku lets Wasted clear all app data and TRIM flash storage " +
-                    "before wiping — making deleted data forensically unrecoverable.\n\n" +
-                    "Download Shizuku v13.6.0 from GitHub and install it.\n" +
-                    "After installing, open it and follow its setup instructions."
-                binding.setupAction.apply {
-                    text = "Download Shizuku"
-                    visibility = View.VISIBLE
-                    setOnClickListener { openShizukuGitHub() }
-                }
-                showFilesAccessRowIfNeeded()
-            }
-
-            !shizuku.isRunning() -> {
-                binding.setupTitle.text = "Step 2 — Start Shizuku"
-                binding.setupBody.text =
-                    "Shizuku is installed but not running.\n\n" +
-                    "1. Enable Developer Options (if not already):\n" +
-                    "   Settings → About Phone → tap Build Number 7 times\n\n" +
-                    "2. Enable Wireless Debugging:\n" +
-                    "   Settings → Developer Options → Wireless Debugging → On\n\n" +
-                    "3. Open Shizuku → tap \"Start via Wireless Debugging\"\n" +
-                    "   → follow the on-screen pairing steps\n\n" +
-                    "No PC needed — a second Android phone running Termux works too."
-                binding.setupAction.apply {
-                    text = "Open Shizuku"
-                    visibility = View.VISIBLE
-                    setOnClickListener { launchShizuku() }
-                }
-                showFilesAccessRowIfNeeded()
-            }
-
-            !shizuku.hasPermission() -> {
-                binding.setupTitle.text = "Step 3 — Grant Shizuku Permission"
-                binding.setupBody.text =
-                    "Shizuku is running! Wasted needs permission to use it.\n\n" +
-                    "Tap Grant Permission — a dialog from Shizuku will appear.\n" +
-                    "Tap Allow."
-                binding.setupAction.apply {
-                    text = "Grant Permission"
-                    visibility = View.VISIBLE
-                    setOnClickListener { shizuku.requestPermission() }
-                }
-                showFilesAccessRowIfNeeded()
-            }
-
-            !shizuku.isConnected() -> {
-                binding.setupTitle.text = "Shizuku — Connecting…"
-                binding.setupBody.text =
-                    "Permission granted. The shell is connecting — usually takes 1–2 seconds.\n\n" +
-                    "If this persists: open Shizuku, force-stop it, and restart it."
-                binding.setupAction.visibility = View.GONE
-                showFilesAccessRowIfNeeded()
-            }
-
-            else -> {
-                binding.setupTitle.text = "🔒 Set up Device Owner"
-                binding.setupBody.text =
-                    "Shizuku is active — TRIM + app data clear is armed.\n\n" +
-                    "For FULL factory-reset capability, make Wasted the Device Owner:\n\n" +
-                    "✓ Full data destruction guaranteed\n" +
-                    "✓ Most reliable wipe on Android 14+\n\n" +
-                    "⚠️ THIS IS FINAL:\n" +
-                    "While Wasted is Device Owner, Android blocks uninstalling it. You cannot remove ownership from Settings. The normal way to remove Wasted or its ownership is a factory reset.\n\n" +
-                    "Prerequisites — BEFORE tapping the button:\n" +
-                    "1. Settings → Accounts → remove every account\n" +
-                    "2. Settings → Apps → open Gmail, Samsung Account, Google → remove accounts\n" +
-                    "3. Reboot the phone\n" +
-                    "4. Come back and tap 'Set up Device Owner'"
-                binding.setupAction.apply {
-                    text = "Set up Device Owner"
-                    visibility = View.VISIBLE
-                    setOnClickListener { showDeviceOwnerConfirmDialog() }
-                }
-                showFilesAccessRowIfNeeded()
-            }
-        }
-    }
-
-    private fun showFilesAccessRowIfNeeded() {
-        val granted = admin.hasManageExternalStoragePermission()
-        binding.filesAccessDivider.visibility = if (!granted) View.VISIBLE else View.GONE
-        binding.filesAccessRow.visibility = if (!granted) View.VISIBLE else View.GONE
-        if (!granted) {
-            binding.filesAccessAction.setOnClickListener { requestFilesAccess() }
-        }
-    }
-
     // ─── Device Owner command flow ────────────────────────────────────────────
 
     private fun showDeviceOwnerConfirmDialog() {
+        if (provisioningInProgress) return
         AlertDialog.Builder(ctx)
-            .setTitle("⚠️ Make Wasted Device Owner — This Is Final")
+            .setTitle("Make Wasted Device Owner — This Is Final")
             .setMessage(
-                "⚠️ THIS IS FINAL FOR THIS PHONE.\n\n" +
-                "While Wasted is Device Owner, Android blocks uninstalling it. You cannot remove Device Owner from Settings, and the app cannot be uninstalled. The only normal way to remove ownership or uninstall Wasted is a factory reset.\n\n" +
-                "✓ This enables FULL data destruction capability.\n" +
-                "✓ Wasted will format the device on trigger.\n\n" +
-                "Prerequisites (MUST be done first):\n\n" +
-                "• Settings → Accounts → remove every account\n" +
-                "• Settings → Apps → open Gmail, Samsung Account, Google\n" +
-                "  → Account & sync → remove all accounts\n" +
-                "• Reboot the phone\n\n" +
-                "Not sure if accounts are hidden? Use 'Check Accounts' to verify.\n\n" +
-                "Then Wasted will execute:\n" +
-                "  dpm set-device-owner me.lucky.wasted/.admin.DeviceAdminReceiver"
+                "THIS IS FINAL FOR THIS PHONE.\n\n" +
+                    "While Wasted is Device Owner, Android blocks uninstalling it. You cannot remove Device Owner from Settings, and the app cannot be uninstalled. The only normal way to remove ownership or uninstall Wasted is a factory reset.\n\n" +
+                    "This enables FULL factory reset capability. Once Wasted is Device Owner, a trigger uses Android's DevicePolicyManager directly and works on Android 14+ without Shizuku, Dhizuku, or root.\n\n" +
+                    "Shizuku is used only during this setup as a setup bridge. Do not continue unless Shizuku is running, permitted, and connected.\n\n" +
+                    "Prerequisites (MUST be done first):\n\n" +
+                    "• Settings → Accounts → remove every account\n" +
+                    "• Settings → Apps → open Gmail, Samsung Account, Google\n" +
+                    "  → Account & sync → remove all accounts\n" +
+                    "• Reboot the phone\n\n" +
+                    "Not sure if accounts are hidden? Use 'Check Accounts' to verify.\n\n" +
+                    "Then Wasted will execute:\n" +
+                    "  dpm set-device-owner me.lucky.wasted/.admin.DeviceAdminReceiver"
             )
             .setNeutralButton("Check Accounts") { _, _ -> showCheckAccountsDialog() }
             .setPositiveButton("I understand — continue") { _, _ -> doBecomeDeviceOwner() }
@@ -541,6 +560,7 @@ class MainFragment : Fragment() {
     }
 
     private fun showCheckAccountsDialog() {
+        if (!isAdded || view == null) return
         val s = shizuku() ?: run {
             AlertDialog.Builder(ctx)
                 .setTitle("Shizuku Not Ready")
@@ -550,12 +570,15 @@ class MainFragment : Fragment() {
             return
         }
 
-        binding.setupBody.text = "Checking for hidden accounts…"
+        binding.guideLoading.setText(R.string.environment_checking_accounts)
+        binding.guideLoading.visibility = View.VISIBLE
         Thread {
             val result = s.checkHiddenAccounts()
             val act = activity ?: return@Thread
             act.runOnUiThread {
-                if (!isAdded) return@runOnUiThread
+                if (!isAdded || view == null) return@runOnUiThread
+                binding.guideLoading.visibility = View.GONE
+                binding.guideLoading.setText(R.string.environment_guide_loading)
                 AlertDialog.Builder(ctx)
                     .setTitle("Account Check Result")
                     .setMessage(result)
@@ -572,9 +595,12 @@ class MainFragment : Fragment() {
     }
 
     private fun doBecomeDeviceOwner() {
+        if (!isAdded || view == null || provisioningInProgress) return
+        provisioningInProgress = true
         val appContext = ctx.applicationContext
-        binding.setupAction.isEnabled = false
-        binding.setupBody.text = "Setting up Device Owner via Shizuku…"
+        binding.guideDeviceOwnerAction.isEnabled = false
+        binding.guideLoading.setText(R.string.environment_provisioning_busy)
+        binding.guideLoading.visibility = View.VISIBLE
 
         Thread {
             val result = try {
@@ -586,34 +612,28 @@ class MainFragment : Fragment() {
                 )
             }
 
-            val act = activity ?: return@Thread
+            val act = activity ?: run {
+                provisioningInProgress = false
+                return@Thread
+            }
             act.runOnUiThread {
-                if (!isAdded) return@runOnUiThread
-                binding.setupAction.isEnabled = true
-                val (success, title, message) = when (result) {
-                    ProvisioningResult.AlreadyDeviceOwner -> Triple(
-                        true,
-                        "✓ Device Owner Already Active",
-                        "Wasted is already the Device Owner on this phone. Full factory reset is armed.",
-                    )
-                    is ProvisioningResult.Provisioned -> Triple(
-                        true,
-                        "✓ Device Owner Set",
-                        result.message,
-                    )
-                    is ProvisioningResult.Failed -> Triple(
-                        false,
-                        "Device Owner Setup Failed",
-                        result.message,
-                    )
+                provisioningInProgress = false
+                if (!isAdded || view == null) return@runOnUiThread
+                binding.guideDeviceOwnerAction.isEnabled = true
+                binding.guideLoading.visibility = View.GONE
+                binding.guideLoading.setText(R.string.environment_guide_loading)
+                val (title, message) = when (result) {
+                    ProvisioningResult.AlreadyDeviceOwner -> "Device Owner Already Active" to
+                        "Wasted is already the Device Owner on this phone. Full factory reset is armed."
+                    is ProvisioningResult.Provisioned -> "Device Owner Set" to result.message
+                    is ProvisioningResult.Failed -> "Device Owner Setup Failed" to result.message
                 }
-                if (success) refreshProtectionUI()
                 AlertDialog.Builder(ctx)
                     .setTitle(title)
                     .setMessage(message)
-                    .setPositiveButton("OK") { _, _ -> if (success) refreshProtectionUI() }
+                    .setPositiveButton("OK", null)
                     .show()
-                if (!success) updateSetupCard() // restore card text on failure
+                refreshProtectionUI()
             }
         }.start()
     }

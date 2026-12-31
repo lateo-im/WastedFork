@@ -645,9 +645,11 @@ or exhausted `maxAttempts` (no out-of-order sends); no server schema/migration c
 ## 6. Environment capability verification and setup guidance (D16/E1)
 
 Owner request 2026-12-30 (D16): before a parallel wipe scheduler is considered, WastedFork provides a
-read-only environment capability verification and the core for an in-app setup guide. E1 implements
-the core and probe; E2 (UI) is pending. This feature is advisory UI/guide/status only and is
-strictly separate from wipe orchestration and backend readiness.
+read-only environment capability verification and an in-app setup guide. E1 implements the core and
+probe; E2 implements the guide UI and pure presenter (2026-12-31). This feature is advisory
+UI/guide/status only and is strictly separate from wipe orchestration and backend readiness: the
+orchestrator, executor, triggers, and backends never read `EnvironmentAssessment` and backend
+self-checks (`readiness()`/`attempt()`) remain authoritative.
 
 ### 6.1 Pure model and evaluator
 
@@ -720,7 +722,7 @@ strictly separate from wipe orchestration and backend readiness.
   redacted logging, and orchestration/executor/triggers/backends never reference the environment
   evaluator.
 
-### 6.3 E1 test matrix and E2 scope
+### 6.3 E1 test matrix
 
 - `EnvironmentEvaluatorTest` (27): API 24/28/29/33/34/36 version labels and path behavior; DO/
   org-owned; legacy admin active/inactive below and at/above API 34; Dhizuku
@@ -730,9 +732,63 @@ strictly separate from wipe orchestration and backend readiness.
   other owner/Shizuku-needed/profile-owner; non-empty truthful guidance across APIs.
 - `EnvironmentBlockerParserTest` (9), `EnvironmentProbeTest` (9: mapping, blockers only with ready
   Shizuku, conservative merging, Dhizuku API gate, exception isolation, off-main `load()`),
-  `EnvironmentProbeGuardTest` (5).
-- E2 (pending): in-app guide UI consuming `EnvironmentAssessment` off-main with lifecycle-safe
-  refresh, existing explicit setup actions/links, per-path states/possibilities/blockers/steps/
-  warnings, and no new prompts during the probe. E2 must not add an aggregate wipe veto or modify
-  triggers/backends/orchestration. Parallel wipe scheduling remains deferred until E1 + E2 +
-  independent review (D16).
+  `EnvironmentProbeGuardTest` (5 originally; +1 E2 guard = 6).
+
+### 6.4 E2 in-app setup guide UI, presenter, and refresh flow
+
+- **Pure presenter (`EnvironmentGuidancePresenter`):** Android-free, testable presentation over
+  `EnvironmentAssessment` (`EnvironmentGuidance`, `EnvironmentPathGuidance`,
+  `EnvironmentGuideAction`): stable path ordering with Device Owner first even if input paths are
+  shuffled, state labels (`Ready`/`Setup needed`/`Unavailable`/`Not supported on this Android
+  version`), no-wipe possibility labels (`Available now`/`Can be set up without a wipe`/
+  `Conditional — verify prerequisites`/`Typically requires a wipe`/`Not supported on this Android
+  version`), compact summary/recommended-action texts, per-path action mapping, Device Owner
+  callout, details dialog formatting, and the Device Owner Shizuku-prerequisite message. The
+  advisory note explicitly states the check is read-only guidance/status and never a wipe veto,
+  and that unavailable paths never stop remaining backends at attempt time.
+- **Device Owner first-class and truthful:** Home (`MainFragment`) always shows the setup-guide card
+  with the Device Owner inner card first, independent of Shizuku state. The card shows DO
+  current state/prerequisites (blockers, steps, warnings, recommended action) and explains:
+  automatic Device Owner provisioning in Wasted uses Shizuku only as a setup bridge and requires
+  Shizuku running, permitted, and connected during setup; once Wasted is Device Owner the wipe uses
+  Android's `DevicePolicyManager` directly and works on Android 14+ without Shizuku, Dhizuku, or
+  root. Already Device Owner (or org-owned profile owner on API 34+) shows READY plus the finality
+  warning. Another Device/Profile Owner, a Wasted profile-owner enrollment, or org-owned profile
+  owner below API 34 shows UNAVAILABLE/UNSUPPORTED limits with **no** provisioning action. When
+  Shizuku is not ready, the DO action is a prerequisite dialog explaining why provisioning is not
+  yet executable (not an impossible provisioning attempt). Installing Dhizuku alone is never
+  presented as making Wasted Device Owner.
+- **Other paths:** legacy Device Admin (READY/SETUP on API < 34, UNSUPPORTED_API at 34+ with
+  activation never recommended for full reset), Dhizuku (ready, explicit permission grant, external
+  owner caveat/API < 26), root (best-effort; bootloader/wipe warning when absent), Shizuku
+  (best-effort; download/open/grant/recheck actions; Wireless Debugging on API 30+ vs ADB/PC below
+  Android 11), manual files access (grant Files Access), and own-data cleanup (always ready). Each
+  path row shows title, state/possibility, summary, next action, and a Details dialog with all
+  blockers/steps/warnings.
+- **Lifecycle-safe refresh:** `EnvironmentGuideRefresh` mirrors `WipeStatusRefresh`:
+  `AndroidEnvironmentProbe.load()` runs off-main on IO, delivery is tied to the view lifecycle
+  scope, and cancellation suppresses stale callbacks. `MainFragment` cancels
+  `environmentRefreshJob` in `onDestroyView`, checks `isAdded`/view before applying results to the
+  UI, and refreshes on `onResume`, Shizuku state changes, explicit Recheck, and after setup actions
+  or returns from Shizuku/Settings. Probe sources remain strictly read-only/non-prompting; the
+  probe never triggers provisioning, permission/root prompts, or files access.
+- **Existing explicit actions preserved:** Device Owner provisioning stays the explicit
+  confirm → Check Accounts → `DeviceOwnerProvisioner` flow with finality warning and typed results
+  (D4/D12 unchanged; no automatic account/profile/package cleanup); Shizuku/Root/Dhizuku/storage
+  actions use the existing handlers. The guide never disables toggles, wipe options, or backend
+  attempts based on `EnvironmentAssessment`.
+- **P2P alignment:** the P2P Device Owner setup card (API 34+) consumes the same
+  probe/evaluator/presenter and shows consistent copy/state; it offers no provisioning action when
+  DO is unavailable/blocked, and opens the Home guide for unavailable states. The legacy optional
+  D12 helpers stay confined to the explicit P2P setup wizard.
+- **E2 test matrix:** `EnvironmentGuidancePresenterTest` (14: DO ready/org-owned/unsupported/
+  setup-needed/Shizuku prerequisite/account-profile blockers/other owner/profile owner; legacy
+  admin API cutoff; Dhizuku ready/permission/unsupported/inactive caveats; Shizuku states; root
+  states; manual/own data; ordering DO first for shuffled input; non-empty truthful texts with no
+  destructive call references; details/prerequisite messages); `EnvironmentGuideRefreshTest` (6:
+  one-shot load, off-main loader + lifecycle-scope delivery, cancellation suppression, failure
+  containment, static MainFragment/P2P wiring lifecycle-and-no-probe-prompts guard, environment
+  source non-prompting/destructive guard); `EnvironmentProbeGuardTest` (+1: all trigger and backend
+  files never reference the environment guide; orchestrator/executor/triggers/backends stay free
+  of any aggregate veto). Parallel wipe scheduling remains deferred until independent review of
+  E1 + E2 (D16).

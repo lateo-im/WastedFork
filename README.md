@@ -41,10 +41,13 @@ Compared with upstream **Wasted (Modded) v3.0.0** (`anonfaded/Wasted`, `mod` at 
 
 ### Device Owner setup on the P2P screen
 
-The P2P tab contains two distinct things: **P2P pairing** between two phones (settings sync and
-paired reset commands), and a **Device Owner setup** card/wizard (needed for full factory reset on
-Android 14+, also beside Dhizuku). The setup wizard uses Shizuku and the structured
-`DeviceOwnerProvisioner`, which never deletes accounts, managed profiles, or packages.
+The primary setup guide is on **Home** (the Device Owner card is always first and visible even
+before Shizuku is ready). The P2P tab contains two distinct things: **P2P pairing** between two
+phones (settings sync and paired reset commands), and an aligned **Device Owner setup** card/wizard
+(shown on Android 14+, also beside Dhizuku). The card uses the same read-only environment
+assessment as Home; the setup wizard uses Shizuku only as a setup bridge with the structured
+`DeviceOwnerProvisioner`, which never deletes accounts, managed profiles, or packages. Once Wasted
+is Device Owner, the wipe works on Android 14+ without Shizuku, Dhizuku, or root.
 
 Android still refuses Device Owner while accounts or a managed/work profile exist. You can resolve
 those prerequisites manually in Android Settings (recommended):
@@ -63,17 +66,40 @@ commands. Be aware: **Remove Profile deletes that profile and its data**; **Disa
 break that package's accounts/apps and requires a reboot. Use the manual Settings path instead if
 you do not want Wasted to perform those actions.
 
-### Environment capability verification and setup guide (in progress, D16)
+### Environment capability verification and setup guide (E1 + E2, D16)
 
-A read-only environment check (E1 core: pure model/evaluator + non-prompting Android probe) now
-prepares an in-app setup guide showing which backends are usable now and which can be
-installed/activated without pre-formatting: Android version/API, Device Owner/Profile
-Owner/org-owned/Device Admin, Shizuku, Dhizuku, root, storage access, and Device Owner blockers
-(unknown blocker state stays "unknown"). It never prompts, never binds services, never performs a
-wipe, and is **not an aggregate wipe veto**: orchestration/triggers/backends are unchanged and keep
-their own self-checks. The UI guide (E2) is pending; parallel wipe scheduling is deferred until
-E1 + E2 + independent review are complete (D16). This post-v4.0.1 work is unreleased and does not
-change the published `v4.0.1` pre-release.
+The Home screen now has a read-only **Setup guide** card (E1 core: pure model/evaluator +
+non-prompting Android probe; E2 UI: pure presenter, lifecycle-safe refresh, Device Owner-first
+layout). It shows which backends are usable now and which can be installed/activated without
+pre-formatting: Android version/API, Device Owner/Profile Owner/org-owned/Device Admin, Shizuku,
+Dhizuku, root, storage access, and Device Owner blockers (unknown blocker state stays "unknown").
+Each path shows a state, no-wipe possibility, summary, blockers/reasons, recommended steps,
+warnings (per-path **Details** dialog), and explicit setup actions where available.
+
+**Device Owner is the first, first-class item at startup**, even when Shizuku is not ready. The
+guide states truthfully that:
+
+- Wasted's automatic Device Owner provisioning uses Shizuku **only as a setup bridge** and requires
+  Shizuku running, permitted, and connected during setup; provisioning is not promised without
+  Shizuku.
+- Once Wasted is Device Owner, a trigger uses Android's `DevicePolicyManager` directly and works on
+  Android 14+ **without Shizuku, Dhizuku, or root** (Shizuku is not needed for the wipe).
+- Device Owner is final: normal removal requires a factory reset; Device Owner/org-owned READY
+  states carry that warning. Another Device/Profile Owner, a Wasted profile-owner enrollment, or
+  org-owned profile owner below API 34 is shown as unavailable/unsupported with no provisioning
+  action.
+- Installing Dhizuku alone does not make Wasted Device Owner or grant privileges; Wasted cannot
+  appoint Dhizuku as Device Owner.
+
+Existing explicit setup flows are preserved (Device Owner confirm → Check Accounts → typed
+`DeviceOwnerProvisioner` results without automatic account/profile/package cleanup, D4/D12; Shizuku
+download/open/grant; root grant/recheck; Dhizuku grant/check; Files Access). The P2P Device Owner
+card is aligned to the same assessment/presenter, while the optional legacy D12 setup-only helpers
+stay in the P2P wizard. The check is read-only guidance/status only: it never prompts, never binds
+services, never performs a wipe, and is **not an aggregate wipe veto** — toggles, wipe options, and
+backend attempts are unchanged and every backend keeps its own self-check (`readiness()`/`attempt()`).
+Parallel wipe scheduling is deferred until an independent review of E1 + E2 is complete (D16).
+This post-v4.0.1 work is unreleased and does not change the published `v4.0.1` pre-release.
 
 **Version history:** 4.0.0 was a major bump because the wipe path, P2P reset behavior, remote Force Reset semantics, and Debug Mode defaults (especially release builds starting armed) are behavior changes that existing users and testers should review before upgrading. **4.0.1** is the post-review hardening patch on top of 4.0.0 (app-only; no SQL/schema change). The original Wasted feature set remains available.
 
@@ -85,7 +111,7 @@ change the published `v4.0.1` pre-release.
 - **Remote Force Reset runs from the local journal** without waiting for server transitions; transitions are queued in a bounded best-effort outbox after the local terminal state and drained separately. Outbox retries only re-deliver server transition notifications and never retry the local wipe. In normal mode it is exactly-once; in direct boot the in-memory journal accepts rare repeated `force_reset` execution until the server marks it terminal/expired (D13).
 - **The same signing key is required** to update over an existing install; unsigned release artifacts are never for distribution.
 - **Database/SQL and dashboard:** unchanged (SQL release 3.0.0, schema 1); no database update bundle or dashboard redeploy is required.
-- **Not in v4.0.1:** parallel wipe scheduling/cancellation is a future enhancement only (design pending; also deferred after the environment capability verification/setup guide, D16). The E1 environment-check core is post-v4.0.1 unreleased work; its E2 in-app guide UI is pending. Accepted limitations remain D10 (DPS mirror confidentiality/no protected-storage dependency) and D13 (direct-boot `force_reset` at-least-once); tester gates remain per [`docs/orchestrator/TESTER_GUIDE.md`](docs/orchestrator/TESTER_GUIDE.md).
+- **Not in v4.0.1:** parallel wipe scheduling/cancellation is a future enhancement only (design pending; also deferred after E1 + E2 + independent review, D16). The E1 environment-check core and E2 in-app setup guide UI are post-v4.0.1 unreleased work; `v4.0.1` remains the published pre-release with no version bump/tag/release. Accepted limitations remain D10 (DPS mirror confidentiality/no protected-storage dependency) and D13 (direct-boot `force_reset` at-least-once); tester gates remain per [`docs/orchestrator/TESTER_GUIDE.md`](docs/orchestrator/TESTER_GUIDE.md).
 
 For the full design and verification details start with [`docs/orchestrator/README.md`](docs/orchestrator/README.md); milestone evidence is in [`ROADMAP.md`](ROADMAP.md), and release mechanics are in [`docs/orchestrator/RELEASE.md`](docs/orchestrator/RELEASE.md). Release notes: [`CHANGELOG.md`](CHANGELOG.md).
 

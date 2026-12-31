@@ -42,11 +42,13 @@ import com.google.zxing.qrcode.QRCodeWriter
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.lucky.wasted.Application as WastedApp
 import me.lucky.wasted.ApplicationOption
+import me.lucky.wasted.MainActivity
 import me.lucky.wasted.Preferences
 import me.lucky.wasted.R
 import me.lucky.wasted.Trigger
@@ -54,6 +56,10 @@ import me.lucky.wasted.Utils
 import me.lucky.wasted.admin.DeviceAdminManager
 import me.lucky.wasted.admin.DeviceOwnerProvisioner
 import me.lucky.wasted.admin.ProvisioningResult
+import me.lucky.wasted.admin.environment.AndroidEnvironmentProbe
+import me.lucky.wasted.admin.environment.EnvironmentEvaluator
+import me.lucky.wasted.admin.environment.EnvironmentGuideAction
+import me.lucky.wasted.admin.environment.EnvironmentGuidancePresenter
 import me.lucky.wasted.databinding.FragmentP2pNetworkBinding
 import me.lucky.wasted.p2p.database.WastedP2PDatabase
 import me.lucky.wasted.p2p.models.DeviceSettingsSnapshot
@@ -79,6 +85,7 @@ class P2PNetworkFragment : Fragment() {
 
     private lateinit var controller: P2PController
     private lateinit var adminManager: DeviceAdminManager
+    private var p2pSetupRefreshJob: Job? = null
     private var renderedPeers: List<Peer> = emptyList()
     private var peerSettingsSnapshots: Map<String, DeviceSettingsSnapshot> = emptyMap()
     private val lockCountPattern by lazy {
@@ -167,6 +174,8 @@ class P2PNetworkFragment : Fragment() {
     }
 
     override fun onDestroyView() {
+        p2pSetupRefreshJob?.cancel()
+        p2pSetupRefreshJob = null
         super.onDestroyView()
         _binding = null
     }
@@ -1093,30 +1102,78 @@ class P2PNetworkFragment : Fragment() {
 
     // ─── P2P Setup Card ──────────────────────────────────────────────────────
 
-    /** Show setup card only on Android 14+; on older versions Device Admin is sufficient. */
+    /**
+     * Show setup card only on Android 14+; on older versions Device Admin is sufficient.
+     * Uses the same read-only environment assessment and presenter as the Home setup guide so
+     * both screens stay consistent (Device Owner first, no impossible provisioning action).
+     */
     fun refreshP2pSetupCard() {
         // Device Owner is only required on Android 14+ for factory reset capability
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             binding.p2pSetupCard.visibility = View.GONE
             return
         }
-        viewLifecycleOwner.lifecycleScope.launch {
-            val (isDeviceOwner, isOrgOwned) = withContext(Dispatchers.IO) {
-                Pair(adminManager.isDeviceOwner(), adminManager.isOrgOwnedProfileOwner())
+        if (!isAdded || view == null) return
+        p2pSetupRefreshJob?.cancel()
+        val appCtx = requireContext().applicationContext
+        p2pSetupRefreshJob = viewLifecycleOwner.lifecycleScope.launch {
+            val assessment = try {
+                EnvironmentEvaluator.evaluate(AndroidEnvironmentProbe(appCtx).load())
+            } catch (_: Throwable) {
+                null
             }
-            if (isDeviceOwner || isOrgOwned) {
+            if (_binding == null) return@launch
+            val guidance = assessment?.let { EnvironmentGuidancePresenter.present(it) }
+            val deviceOwner = guidance?.deviceOwner
+            if (guidance == null || deviceOwner == null) {
                 binding.p2pSetupCard.visibility = View.VISIBLE
-                binding.p2pSetupTitle.text = "✓ Device Owner Active"
-                binding.p2pSetupBody.text = "Wasted is now set up as Device Owner.\nFull factory reset is armed for this phone and all paired peers.\n\nAndroid blocks uninstalling Wasted while it owns this device. A factory reset is required to remove ownership.\n\nShizuku is no longer needed — Wasted will work reliably with factory reset capability enabled."
-                binding.p2pSetupAction.text = "Device Owner Active"
-                binding.p2pSetupAction.isEnabled = false
-            } else {
-                binding.p2pSetupCard.visibility = View.VISIBLE
-                binding.p2pSetupTitle.text = "🔒 Device Owner setup recommended"
-                binding.p2pSetupBody.text = "Tap 'Set up Device Owner' to enable full factory reset on Android 14+.\n\nWithout a full-reset backend, resets still run root, Shizuku, and manual best-effort cleanup.\n\n⚠️ This is final: while Wasted is Device Owner, Android blocks uninstalling it, and a factory reset is required to remove ownership."
+                binding.p2pSetupTitle.text = "Device Owner setup"
+                binding.p2pSetupBody.text =
+                    "The environment check could not be read. Open the Home setup guide to retry."
                 binding.p2pSetupAction.apply {
-                    text = "Set up Device Owner"
+                    visibility = View.VISIBLE
                     isEnabled = true
+                    text = "Open Home setup guide"
+                    setOnClickListener { (activity as? MainActivity)?.openHomeScreen() }
+                }
+                return@launch
+            }
+            binding.p2pSetupCard.visibility = View.VISIBLE
+            val finalityWarning = deviceOwner.warnings.firstOrNull().orEmpty()
+            binding.p2pSetupBody.text = buildString {
+                append(guidance.deviceOwnerCallout)
+                append("\n\n")
+                append(deviceOwner.summary)
+                if (finalityWarning.isNotBlank()) {
+                    append("\n\n")
+                    append(finalityWarning)
+                }
+            }
+            val ready = deviceOwner.state ==
+                me.lucky.wasted.admin.environment.EnvironmentCapabilityState.READY
+            binding.p2pSetupTitle.text = when {
+                ready -> "Device Owner active"
+                deviceOwner.action == EnvironmentGuideAction.NONE -> "Device Owner unavailable"
+                else -> "Device Owner setup recommended"
+            }
+            binding.p2pSetupAction.apply {
+                visibility = View.VISIBLE
+                when {
+                    ready -> {
+                        isEnabled = false
+                        text = "Device Owner active"
+                        setOnClickListener(null)
+                    }
+                    deviceOwner.action == EnvironmentGuideAction.NONE -> {
+                        isEnabled = true
+                        text = "Open Home setup guide"
+                        setOnClickListener { (activity as? MainActivity)?.openHomeScreen() }
+                    }
+                    else -> {
+                        isEnabled = true
+                        text = "Set up Device Owner"
+                        setOnClickListener { jumpToMainTab() }
+                    }
                 }
             }
         }
@@ -1170,8 +1227,9 @@ class P2PNetworkFragment : Fragment() {
         // State machine
         when {
             admin.isDeviceOwner() || admin.isOrgOwnedProfileOwner() -> {
-                title.text = "✓ Device Owner Active"
-                body.text = "Wasted is now set up as Device Owner.\nFull factory reset is armed for this phone.\n\nAndroid blocks uninstalling Wasted while it owns this device. A factory reset is required to remove ownership.\n\nShizuku is no longer needed."
+                title.text = "Device Owner Active"
+                body.text = EnvironmentGuidancePresenter.DEVICE_OWNER_READY_NOTE +
+                    "\n\nAndroid blocks uninstalling Wasted while it owns this device. A factory reset is required to remove ownership."
                 button.visibility = View.GONE
                 bottomSheet.setOnDismissListener { 
                     refreshP2pSetupCard()
@@ -1266,12 +1324,13 @@ class P2PNetworkFragment : Fragment() {
             }
 
             else -> {
-                title.text = "🔒 Set up Device Owner"
-                body.text = "Remove all linked accounts first from your phone, else we cannot set Wasted as Device Owner:\n" +
+                title.text = "Set up Device Owner"
+                body.text = EnvironmentGuidancePresenter.DEVICE_OWNER_SETUP_BRIDGE_NOTE + "\n\n" +
+                    "Remove all linked accounts first from your phone, else we cannot set Wasted as Device Owner:\n" +
                     "Settings → Accounts → remove each one (Gmail etc.)\n" +
                     "Then tap 'Set up Device Owner'.\n" +
                     "Reboot phone (only if 'Set up Device Owner' option doesn't work).\n\n" +
-                    "⚠️ THIS IS FINAL: while Wasted is Device Owner, Android blocks uninstalling it. You cannot remove ownership from Settings; the normal way to remove it is a factory reset.\n\n"
+                    "THIS IS FINAL: while Wasted is Device Owner, Android blocks uninstalling it. You cannot remove ownership from Settings; the normal way to remove it is a factory reset.\n\n"
                 button.apply {
                     text = "Check Accounts First"
                     setOnClickListener { 

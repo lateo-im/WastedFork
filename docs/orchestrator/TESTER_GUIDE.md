@@ -87,26 +87,46 @@ Run only checks that cannot destroy user data. Helpful coverage:
 - **UI/status/readiness:** protection card, tier/support text, Quick Settings tile availability,
   root/Shizuku/Dhizuku status displays without prompting; Debug Mode ON/OFF confirmation dialog can
   be opened and cancelled without toggling OFF.
-- **Environment capability check / setup guide (E1 core now; E2 UI when available, D16):** with
-  the debug APK and Debug Mode **ON**, trigger/refresh the read-only environment check and verify
-  it never starts Shizuku, binds a user service, prompts for Shizuku/Dhizuku permission or root, or
-  performs any wipe/provisioning action. Compare reported values with the device: Android
-  version/API; Wasted Device Owner/Profile Owner/org-owned/Device Admin; Shizuku
-  installed/running/permission/shell-connected; Dhizuku installed/initialized/permission (and API
-  < 26 unsupported); root granted and detected root manager; external storage permission. Verify:
-  on Android 14+ legacy Device Admin is `UNSUPPORTED_API` for full factory reset (never instructed
-  to activate for full reset); inactive Dhizuku is not shown as a simple no-wipe install and the
-  copy states installing alone grants nothing / Wasted cannot appoint Dhizuku Device Owner;
-  Dhizuku owner active with permission missing offers the explicit permission-grant setup without
-  wipe; Device Owner provisioning with unknown accounts/profiles/other owner is conditional and
-  asks to verify rather than claiming no blockers; another Device/Profile Owner is shown as not
-  replaceable without factory reset; Device Owner finality warning is present; root absent shows
-  the bootloader/unlock/flash wipe warning; All Files Access/legacy storage permission is shown as
-  grantable without wipe for partial cleanup; own-data cleanup is always ready. If Shizuku is
-  already ready (optional on non-sacrificial hardware), confirm account/managed-profile/other-owner
-  diagnostics log only redacted counts/state identifiers and never raw `dumpsys` output, account
-  names, or emails. Record which blockers were reported as unknown (expected when Shizuku is not
-  ready or OEM `dumpsys` output is not recognized).
+- **Environment capability check / setup guide (E1 + E2, D16):** with the debug APK and Debug Mode
+  **ON**, open Home and verify the **Setup guide** card is visible at startup and that **Device
+  Owner is the first, first-class item even when Shizuku is not ready** (no hiding behind Shizuku
+  readiness). Verify the guide never starts Shizuku, binds a user service, prompts for
+  Shizuku/Dhizuku permission or root, or performs any wipe/provisioning action; refresh it with
+  **Recheck**, on returning to Home, and after returning from Shizuku/Android Settings, and rotate
+  or leave the screen while a refresh is running (no crash, no stale update after leaving).
+  Compare reported values with the device: Android version/API; Wasted Device Owner/Profile
+  Owner/org-owned/Device Admin; Shizuku installed/running/permission/shell-connected; Dhizuku
+  installed/initialized/permission (and API < 26 unsupported); root granted and detected root
+  manager; external storage permission. Verify Device Owner copy/state:
+  - While not Device Owner, the card states that automatic provisioning in Wasted uses Shizuku only
+    as a setup bridge (Shizuku must be running, permitted, and connected during setup) and never
+    promises provisioning without Shizuku; once Wasted is Device Owner, the wipe uses
+    `DevicePolicyManager` directly and works on Android 14+ without Shizuku, Dhizuku, or root.
+  - If Shizuku is not ready, the Device Owner action explains the prerequisite (does not attempt
+    provisioning); Shizuku download/open/grant actions still work.
+  - Already Device Owner/org-owned READY shows the finality warning; another Device/Profile Owner
+    or Wasted profile-owner enrollment shows UNAVAILABLE/limits with **no** provisioning action.
+  - The advisory note clearly says the check is guidance/status only and never blocks a wipe;
+    toggles, wipe options, and backend behavior are unchanged by the check.
+  - Inactive Dhizuku is not shown as a simple no-wipe install and the copy states installing alone
+    grants nothing / Wasted cannot appoint Dhizuku Device Owner; Dhizuku owner active with
+    permission missing offers the explicit permission-grant setup without wipe; on Android 14+
+    legacy Device Admin is `UNSUPPORTED_API` for full factory reset (never instructed to activate
+    for full reset); Device Owner provisioning with unknown accounts/profiles/other owner is
+    conditional and asks to verify rather than claiming no blockers; root absent shows the
+    bootloader/unlock/flash wipe warning; All Files Access/legacy storage permission is shown as
+    grantable without wipe for partial cleanup; own-data cleanup is always ready; each path has a
+    **Details** dialog with blockers/steps/warnings and non-empty truthful copy.
+  - Existing explicit actions still work/are reachable: Device Owner confirm dialog (finality
+    warning + Check Accounts; cancel leaves state unchanged), Shizuku download/open/grant, root
+    grant/recheck, Dhizuku grant/check, Files Access. Do not complete Device Owner provisioning on
+    non-sacrificial hardware; verify on sacrificial hardware per Track B. Check the P2P Device
+    Owner card matches the same state/copy and hides provisioning when unavailable; legacy
+    optional helpers remain accessible in the P2P wizard. If Shizuku is already ready (optional on
+    non-sacrificial hardware), confirm account/managed-profile/other-owner diagnostics log only
+    redacted counts/state identifiers and never raw `dumpsys` output, account names, or emails.
+    Record which blockers were reported as unknown (expected when Shizuku is not ready or OEM
+    `dumpsys` output is not recognized).
 - **P2P pairing (no real reset):** pair/unpair two test phones if available; send settings; verify
   pairing/revocation gates (a revoked, unpaired, or unauthenticated/uncertified peer reset command
   is rejected); send a reset command between paired devices while the receiving device has Debug
@@ -149,7 +169,9 @@ Record every wipe/reboot and stop if the device behaves unexpectedly.
   re-execute interrupted/redelivered/terminal commands.
 - **Device Owner provisioning:** binder vs CLI fallback paths, snapshot restore of
   `user_setup_complete`, accounts/managed-profile error messaging, and the optional legacy setup
-  helpers (explicit confirmations, manual Settings alternative).
+  helpers (explicit confirmations, manual Settings alternative); before/after provisioning the
+  Home setup guide and P2P card should transition from setup-needed to READY with the finality
+  warning and reflect that Shizuku is no longer needed for the wipe on Android 14+.
 - **Manual storage:** with/without All Files Access on API 29 and API 30+ (scoped storage), own data
   and cache last, loose files in external root and directory coverage.
 - **Hidden API/binder (F8 tester gate):** Dhizuku and Device Owner binder paths on Android 9–16

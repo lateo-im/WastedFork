@@ -225,7 +225,7 @@ instructions; resolve them explicitly with the project owner.
   in direct boot.
 
 ### D16 — Environment capability verification and in-app setup guide before parallel wipe scheduler (owner request, 2026-12-30)
-- Status: accepted; E1 core implemented, E2 UI pending.
+- Status: accepted; E1 core implemented (2026-12-30), E2 in-app setup guide UI implemented (2026-12-31).
 - Owner request (2026-12-30): before any parallel wipe scheduling, provide a read-only environment
   capability verification and an in-app setup guide showing which backends are usable now and which
   can be installed/activated without pre-formatting (Android/API version, Device Owner/Profile
@@ -242,8 +242,17 @@ instructions; resolve them explicitly with the project owner.
   are not permissions. No version bump, tag, or release for E1/E2; `v4.0.1` remains the published
   pre-release. D10–D15 are unchanged.
 - Batch E1 (pure model/evaluator, read-only probe with injectable seams, JVM tests, docs) is
-  complete; batch E2 (in-app guide UI) is pending. The parallel wipe/cancellation scheduler is
-  deferred/blocked until E1, E2, and an independent review are complete (see `ROADMAP.md`).
+  complete (2026-12-30). Batch E2 (in-app setup guide UI, pure presenter/refresh, Home Device
+  Owner-first card visible even when Shizuku is not ready, aligned P2P setup card, static/JVM
+  wiring guards, tester/docs, 2026-12-31) is complete and verified by non-destructive JVM/build/web
+  gates. E2 confirms truthfully in the UI that once Wasted is Device Owner the wipe uses Android's
+  `DevicePolicyManager` directly and works on Android 14+ without Shizuku, Dhizuku, or root, while
+  automatic provisioning still requires Shizuku only during setup as a setup bridge; installing
+  Dhizuku alone never makes Wasted owner, and the guide offers no provisioning action when another
+  owner or Wasted profile-owner enrollment blocks it. Environment verification remains advisory
+  UI/guide/status only, never an aggregate veto; no orchestration/trigger/backend changes. The
+  parallel wipe/cancellation scheduler is deferred/blocked until an independent review of E1 + E2
+  is complete (see `ROADMAP.md`).
 
 ## Open questions
 
@@ -298,10 +307,10 @@ coverage/sign-off (D9/D14/OPEN-2) and does not change D10–D16.
   attempts (D14).
 - **Environment capability verification and setup guide (owner request 2026-12-30, D16):** the
   parallel wipe scheduler is deferred until the read-only environment capability verification core
-  (E1, complete) and the in-app setup guide UI (E2, pending) are implemented and independently
-  reviewed. The verification is advisory UI/guide/status only, never an aggregate wipe veto; no
-  new permission/dependency; D10–D15 unchanged; `v4.0.1` remains the published pre-release with no
-  version bump/tag/release for E1/E2.
+  (E1, complete 2026-12-30) and the in-app setup guide UI (E2, complete 2026-12-31) receive an
+  independent review. The verification is advisory UI/guide/status only, never an aggregate wipe
+  veto; no new permission/dependency; D10–D15 unchanged; `v4.0.1` remains the published pre-release
+  with no version bump/tag/release for E1/E2.
 - **Review-3 / F20-fix, review-4 / F20-fix2 and review-5 / F20 closure (2026-12-29):** the third
   independent verification review returned NO-GO on `412b0dc` with residual findings R-1–R-5 (see
   `REVIEWS.md`); F20-fix fixed all five without changing D10–D15 or the release policy. The fourth

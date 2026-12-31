@@ -82,7 +82,7 @@
                     android:id="@+id/p2pSetupTitle"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="🔒 Device Owner setup recommended"
+                    android:text="Device Owner setup recommended"
                     android:textSize="16sp"
                     android:textStyle="bold" />
 
@@ -91,7 +91,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:text="Tap 'Set up Device Owner' to complete setup steps right here."
+                    android:text="Device Owner is the preferred full-reset path. Shizuku is used only during setup as a setup bridge; once Wasted is Device Owner, the wipe uses DevicePolicyManager directly on Android 14+ without Shizuku, Dhizuku, or root. See the Home setup guide for current path status."
                     android:textSize="13sp" />
 
                 <com.google.android.material.button.MaterialButton

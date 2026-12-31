@@ -127,106 +127,12 @@
                     android:layout_height="8dp" />
 
                 <!--
-                    Setup card — guides the user step-by-step through:
-                    1. Installing Shizuku
-                    2. Starting Shizuku (Wireless Debugging)
-                    3. Granting permission to Wasted
-                    4. Optionally becoming Device Owner for full factory reset
-                    Hidden once Device Owner is active (nothing left to set up).
+                    Environment & setup guide (D16/E2). Advisory only; never blocks a wipe.
+                    Device Owner is always the first, first-class section and stays visible
+                    even when Shizuku is not ready.
                 -->
                 <com.google.android.material.card.MaterialCardView
-                    android:id="@+id/setupCard"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginHorizontal="16dp"
-                    android:visibility="gone"
-                    app:cardCornerRadius="12dp"
-                    tools:visibility="visible">
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="vertical"
-                        android:padding="16dp">
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="@string/setup_card_header"
-                            android:textAppearance="?attr/textAppearanceLabelMedium"
-                            android:textColor="?attr/colorPrimary"
-                            android:layout_marginBottom="4dp" />
-
-                        <TextView
-                            android:id="@+id/setupTitle"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:textAppearance="?attr/textAppearanceTitleSmall"
-                            android:layout_marginBottom="8dp"
-                            tools:text="Step 1 — Install Shizuku" />
-
-                        <TextView
-                            android:id="@+id/setupBody"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:textAppearance="?attr/textAppearanceBodySmall"
-                            android:layout_marginBottom="12dp"
-                            tools:text="Shizuku lets Wasted clear all app data before wiping." />
-
-                        <Button
-                            android:id="@+id/setupAction"
-                            style="@style/Widget.Material3.Button.TonalButton"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:visibility="gone"
-                            tools:text="Open Play Store"
-                            tools:visibility="visible" />
-
-                        <!-- Divider shown when files access row is visible -->
-                        <View
-                            android:id="@+id/filesAccessDivider"
-                            android:layout_width="match_parent"
-                            android:layout_height="1dp"
-                            android:background="?attr/colorOutlineVariant"
-                            android:layout_marginVertical="12dp"
-                            android:visibility="gone" />
-
-                        <!-- Files access row: shown below the main action when not granted -->
-                        <LinearLayout
-                            android:id="@+id/filesAccessRow"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:orientation="horizontal"
-                            android:gravity="center_vertical"
-                            android:visibility="gone">
-
-                            <TextView
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_weight="1"
-                                android:text="@string/files_access_hint"
-                                android:textAppearance="?attr/textAppearanceBodySmall"
-                                android:layout_marginEnd="8dp" />
-
-                            <Button
-                                android:id="@+id/filesAccessAction"
-                                style="@style/Widget.Material3.Button.OutlinedButton"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="@string/files_access_action" />
-
-                        </LinearLayout>
-
-                    </LinearLayout>
-                </com.google.android.material.card.MaterialCardView>
-
-                <Space
-                    android:layout_width="match_parent"
-                    android:layout_height="8dp" />
-
-                <!-- Optional privilege backends: root and Dhizuku setup (explicit UI only) -->
-                <com.google.android.material.card.MaterialCardView
-                    android:id="@+id/privilegeCard"
+                    android:id="@+id/environmentGuideCard"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginHorizontal="16dp"
@@ -241,46 +147,174 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:layout_marginBottom="8dp"
-                            android:text="@string/privilege_card_header"
+                            android:text="@string/environment_guide_header"
+                            android:textAppearance="?attr/textAppearanceLabelMedium"
+                            android:textColor="?attr/colorPrimary"
+                            android:layout_marginBottom="4dp" />
+
+                        <TextView
+                            android:id="@+id/guideAdvisory"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:textAppearance="?attr/textAppearanceBodySmall"
+                            tools:text="Read-only guidance and status only; never a wipe veto." />
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <TextView
+                                android:id="@+id/guideLoading"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:text="@string/environment_guide_loading"
+                                android:textAppearance="?attr/textAppearanceBodySmall" />
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/guideRefreshAction"
+                                style="@style/Widget.Material3.Button.TextButton"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/environment_guide_refresh" />
+                        </LinearLayout>
+
+                        <TextView
+                            android:id="@+id/guideError"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:visibility="gone"
+                            android:text="@string/environment_guide_error"
+                            android:textAppearance="?attr/textAppearanceBodySmall" />
+
+                        <com.google.android.material.card.MaterialCardView
+                            android:id="@+id/guideDeviceOwnerCard"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            app:cardCornerRadius="10dp"
+                            app:cardElevation="0dp"
+                            app:strokeWidth="1dp"
+                            app:strokeColor="?attr/colorOutlineVariant">
+
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:orientation="vertical"
+                                android:padding="12dp">
+
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="@string/environment_device_owner_label"
+                                    android:textAppearance="?attr/textAppearanceLabelSmall"
+                                    android:textColor="?attr/colorPrimary" />
+
+                                <TextView
+                                    android:id="@+id/guideDeviceOwnerTitle"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="2dp"
+                                    android:text="@string/environment_device_owner_title"
+                                    android:textAppearance="?attr/textAppearanceTitleSmall" />
+
+                                <TextView
+                                    android:id="@+id/guideDeviceOwnerStatus"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="2dp"
+                                    android:text="@string/environment_device_owner_checking"
+                                    android:textAppearance="?attr/textAppearanceBodySmall" />
+
+                                <TextView
+                                    android:id="@+id/guideDeviceOwnerCallout"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="6dp"
+                                    android:textAppearance="?attr/textAppearanceBodySmall" />
+
+                                <TextView
+                                    android:id="@+id/guideDeviceOwnerSummary"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="6dp"
+                                    android:textAppearance="?attr/textAppearanceBodyMedium" />
+
+                                <TextView
+                                    android:id="@+id/guideDeviceOwnerRecommendation"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="4dp"
+                                    android:textAppearance="?attr/textAppearanceBodySmall" />
+
+                                <TextView
+                                    android:id="@+id/guideDeviceOwnerBlockers"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="6dp"
+                                    android:visibility="gone"
+                                    android:textAppearance="?attr/textAppearanceBodySmall" />
+
+                                <TextView
+                                    android:id="@+id/guideDeviceOwnerSteps"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="6dp"
+                                    android:visibility="gone"
+                                    android:textAppearance="?attr/textAppearanceBodySmall" />
+
+                                <TextView
+                                    android:id="@+id/guideDeviceOwnerWarnings"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="6dp"
+                                    android:visibility="gone"
+                                    android:textAppearance="?attr/textAppearanceBodySmall" />
+
+                                <LinearLayout
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="4dp"
+                                    android:gravity="center_vertical"
+                                    android:orientation="horizontal">
+
+                                    <com.google.android.material.button.MaterialButton
+                                        android:id="@+id/guideDeviceOwnerAction"
+                                        style="@style/Widget.Material3.Button.TonalButton"
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:visibility="gone"
+                                        tools:text="Set up Device Owner"
+                                        tools:visibility="visible" />
+
+                                    <com.google.android.material.button.MaterialButton
+                                        android:id="@+id/guideDeviceOwnerDetails"
+                                        style="@style/Widget.Material3.Button.TextButton"
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:visibility="gone"
+                                        android:text="@string/environment_guide_details" />
+                                </LinearLayout>
+
+                            </LinearLayout>
+                        </com.google.android.material.card.MaterialCardView>
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="12dp"
+                            android:text="@string/environment_other_paths_header"
                             android:textAppearance="?attr/textAppearanceLabelMedium"
                             android:textColor="?attr/colorPrimary" />
 
-                        <TextView
-                            android:id="@+id/rootStatus"
+                        <LinearLayout
+                            android:id="@+id/guidePathsContainer"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="@string/root_status_not_granted"
-                            android:textAppearance="?attr/textAppearanceBodySmall" />
-
-                        <Button
-                            android:id="@+id/rootAction"
-                            style="@style/Widget.Material3.Button.OutlinedButton"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
-                            android:text="@string/root_action_grant" />
-
-                        <View
-                            android:layout_width="match_parent"
-                            android:layout_height="1dp"
-                            android:layout_marginVertical="12dp"
-                            android:background="?attr/colorOutlineVariant" />
-
-                        <TextView
-                            android:id="@+id/dhizukuStatus"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:text="@string/dhizuku_status_unavailable"
-                            android:textAppearance="?attr/textAppearanceBodySmall" />
-
-                        <Button
-                            android:id="@+id/dhizukuAction"
-                            style="@style/Widget.Material3.Button.OutlinedButton"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
-                            android:text="@string/dhizuku_action_check" />
+                            android:orientation="vertical" />
 
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>

@@ -12,9 +12,29 @@
   when Shizuku is already ready and log only redacted summaries. This is advisory UI/guide/status
   only, never an aggregate wipe veto; orchestration, triggers, and backend self-checks are
   unchanged. No new permission/dependency (package-visibility `<queries>` entries only); no version
-  bump, tag, or release. The in-app setup-guide UI (E2) is pending; parallel wipe scheduling is
-  deferred until E1 + E2 + independent review (D16). `v4.0.1` remains the published pre-release;
-  D10–D15 unchanged.
+  bump, tag, or release. E2 UI is complete (below); parallel wipe scheduling remains deferred until
+  independent review of E1 + E2 (D16). `v4.0.1` remains the published pre-release; D10–D15
+  unchanged.
+- **In-app environment & setup guide UI (E2; D16, 2026-12-31):** Home now shows a read-only Setup
+  guide card backed by the pure `EnvironmentGuidancePresenter` and lifecycle-safe
+  `EnvironmentGuideRefresh` (off-main `AndroidEnvironmentProbe.load()`, job cancellation in
+  `onDestroyView`, refresh on resume/Shizuku state/setup actions/Recheck, no stale callbacks).
+  Device Owner is the first, first-class item at startup even when Shizuku is not ready: it shows
+  state/prerequisites/blockers/steps/warnings and states truthfully that automatic provisioning
+  uses Shizuku only as a setup bridge during setup, while once Wasted is Device Owner the wipe uses
+  `DevicePolicyManager` directly and works on Android 14+ without Shizuku, Dhizuku, or root;
+  already-owner/org-owned shows READY plus the finality warning, and another owner or Wasted
+  profile-owner enrollment shows UNAVAILABLE/limits with no provisioning action. Other compact path
+  rows cover legacy Device Admin API cutoff, Dhizuku external-owner/API 26 caveats, root
+  bootloader/wipe warning, Shizuku setup states, manual Files Access, and always-ready own data,
+  with per-path Details dialogs. Existing explicit setup actions are preserved (Device Owner
+  confirm/Check Accounts/typed outcomes via `DeviceOwnerProvisioner` with no automatic cleanup,
+  Shizuku/Root/Dhizuku/Files Access actions); the P2P Device Owner card is aligned to the same
+  assessment/presenter while optional D12 helpers stay in the P2P wizard. The guide is advisory
+  only, states it is not a wipe veto, and never disables toggles/wipe/backend attempts or changes
+  orchestration/triggers/backends. No new permission/dependency/version bump/tag/release;
+  `v4.0.1` remains the published pre-release; parallel wipe scheduling remains deferred until
+  independent review of E1 + E2.
 
 ## WastedFork v4.0.1 - December 29, 2026
 

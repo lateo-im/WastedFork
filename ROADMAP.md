@@ -1165,8 +1165,10 @@ version verification, tag, pre-release and asset re-hash checks passed as record
 
 ## Feature — Environment capability verification & setup guide (owner request 2026-12-30; D16)
 
-**Status:** E1 (core) complete (2026-12-30); E2 (in-app setup guide UI) pending. Not part of the
-published `v4.0.1` pre-release: no version bump, tag, or release for E1/E2. D10–D16 unchanged.
+**Status:** E1 (core) complete (2026-12-30); E2 (in-app setup guide UI) complete (2026-12-31).
+Not part of the published `v4.0.1` pre-release: no version bump, tag, or release for E1/E2.
+D10–D16 unchanged. The parallel wipe/cancellation scheduler remains deferred/blocked until an
+independent review of E1 + E2 is complete.
 
 **Goal:** show the user which wipe/setup backends are usable now and which can be
 installed/activated without pre-formatting the device (Android/API, Device Owner/Profile
@@ -1188,6 +1190,23 @@ self-check in `readiness()`/`attempt()`.
   root managers (no new permission or dependency).
 - Docs: `DECISIONS.md` (D16), `ARCHITECTURE.md`, `README.md`, `CHANGELOG.md` (Unreleased),
   `TESTER_GUIDE.md`, `VERIFICATION.md`, `ROADMAP.md`.
+
+**Files (E2):**
+
+- New `app/src/main/java/me/lucky/wasted/admin/environment/EnvironmentGuidancePresenter.kt` (pure
+  ordering/labels/recommended actions/callouts/details formatting) and `EnvironmentGuideRefresh.kt`
+  (lifecycle-safe delivery wrapper matching `WipeStatusRefresh`).
+- `fragment/MainFragment.kt`: Home setup-guide card consuming `AndroidEnvironmentProbe.load()` +
+  `EnvironmentEvaluator.evaluate` + `EnvironmentGuidancePresenter`; Device Owner is the first,
+  first-class card visible even when Shizuku is not ready; existing explicit setup actions kept.
+- `p2p/P2PNetworkFragment.kt`: setup card aligned to the same assessment/presenter; legacy D12
+  helpers remain in the P2P setup wizard (unchanged, setup-only).
+- Layouts/strings: `fragment_main.xml`, new `item_environment_path.xml`,
+  `fragment_p2p_network.xml`, `strings.xml`.
+- New tests: `EnvironmentGuidancePresenterTest.kt`, `EnvironmentGuideRefreshTest.kt`; extended
+  `EnvironmentProbeGuardTest.kt` (all trigger/backend files never reference environment guidance).
+- Docs: `DECISIONS.md` (D16), `ARCHITECTURE.md` §6, `README.md`, `CHANGELOG.md` (Unreleased),
+  `TESTER_GUIDE.md`, `VERIFICATION.md`, `AGENTS.md`, `ROADMAP.md`.
 
 ### E1 — Core model, pure evaluator, read-only probe, JVM tests
 
@@ -1239,25 +1258,62 @@ self-check in `readiness()`/`attempt()`.
   other-owner detection is limited to DPM checks for known packages (Dhizuku). No device/ADB/
   destructive verification was run; on-device guide checks remain in `TESTER_GUIDE.md`.
 
-### E2 — In-app environment & setup guide UI (pending)
+### E2 — In-app environment & setup guide UI (complete 2026-12-31)
 
-- [ ] Consume `EnvironmentAssessment` in the in-app setup guide (off-main via
-      `AndroidEnvironmentProbe.load()` with lifecycle-safe refresh/cancellation; reuses existing
-      explicit setup actions/links, no new prompts during the probe).
-- [ ] Render per-path current state, no-wipe possibility, blockers/reasons, steps, and warnings
-      (Device Owner finality and D12 manual cleanup guidance, Dhizuku external-owner caveat, legacy
-      admin API cutoff, root bootloader/wipe warning, storage permission action).
-- [ ] Add UI/static wiring tests where possible, device tester checks, docs/evidence. Do not add an
-      aggregate wipe veto or modify triggers/backends/orchestration.
+- [x] Consume `EnvironmentAssessment` in the Home setup guide (off-main via
+      `AndroidEnvironmentProbe.load()` with lifecycle-safe `EnvironmentGuideRefresh` delivery and
+      `environmentRefreshJob` cancellation in `onDestroyView`; refresh on `onResume`, Shizuku state
+      changes, explicit Recheck, and after every setup action/return from Shizuku/Settings; no
+      callbacks to destroyed views; no new prompts during the probe).
+- [x] Render per-path current state, no-wipe possibility, blockers/reasons, recommended steps, and
+      warnings (Device Owner finality and D12 manual cleanup guidance, Dhizuku external-owner
+      caveat, legacy admin API cutoff, root bootloader/wipe warning, storage permission action) in
+      a compact setup-guide card with per-path Details dialogs. Device Owner is the first,
+      first-class item visible at startup even when Shizuku is not ready: its callout explains that
+      automatic provisioning in Wasted uses Shizuku only as a setup bridge (Shizuku must be
+      running, permitted, and connected during setup), and that once Wasted is Device Owner the
+      wipe uses Android's `DevicePolicyManager` directly and works on Android 14+ without Shizuku,
+      Dhizuku, or root. Already Device Owner/org-owned shows READY + finality warning; another owner
+      or Wasted profile-owner enrollment shows UNAVAILABLE/limits with no provisioning action.
+      Existing explicit actions remain wired: Device Owner provisioning confirm/Check Accounts/
+      finality/typed results through `DeviceOwnerProvisioner` (D4/D12 unchanged), Shizuku
+      download/open/grant/recheck, root grant/recheck, Dhizuku grant/check, and Files Access. The
+      advisory note states the check is guidance/status only and never blocks a wipe; no toggle,
+      wipe, or backend attempt is gated on `EnvironmentAssessment`.
+- [x] Align the P2P Device Owner setup card with the same assessment/presenter (no impossible
+      provisioning button; consistent Shizuku-setup-only/Android-14+ wording); legacy optional D12
+      profile/package helpers remain confined to the explicit P2P setup wizard.
+- [x] Extract pure `EnvironmentGuidancePresenter` (ordering with Device Owner first; state/
+      possibility labels; recommended actions; callouts; details/prerequisite formatting) and
+      `EnvironmentGuideRefresh`; add JVM tests (`EnvironmentGuidancePresenterTest`,
+      `EnvironmentGuideRefreshTest`) and extend `EnvironmentProbeGuardTest` so all trigger/backend
+      sources stay free of environment-guide references. No aggregate wipe veto, no orchestration/
+      trigger/backend changes, no new permission/dependency/build-stack change.
+- [x] Update public-safe docs and tester checks (DEVICE_OWNER card first/no probe prompts/DO
+      provisioning on sacrificial hardware/absence of regressions); no version bump, tag, or
+      release (`v4.0.1` remains the published pre-release).
+- **E2 local evidence (2026-12-31):** portable JDK 17.0.21.1, Android SDK platform 36, Node
+  24.24.0, pnpm; non-destructive JVM tests only (no device/emulator/ADB/wipe). `testDebugUnitTest`
+  — PASS 578 tests / 60 suites, 0 failures/errors/skipped (+21 new E2 tests:
+  `EnvironmentGuidancePresenterTest` 14, `EnvironmentGuideRefreshTest` 6,
+  `EnvironmentProbeGuardTest` +1; existing 557 tests unchanged and green). `assembleDebug` and
+  unsigned `assembleRelease` — PASS; web tests 94/94 — PASS; incidental generated assets
+  (`dashboard-template.html`, `setup.sql`, `supabase/releases/*`) inspected and restored.
+  Commit/CI evidence recorded after push.
+- **E2 limitations/risks:** package visibility and OEM `dumpsys` output differ by device (E1
+  conservative `UNKNOWN` applies); non-Shizuku other-owner detection is limited to DPM checks for
+  known packages (Dhizuku); no device/UI/ADB/DO-provisioning verification was run (tester gates in
+  `TESTER_GUIDE.md`); the P2P setup card remains Android 14+ only and the legacy P2P wizard keeps
+  the optional D12 helpers; the parallel wipe scheduler remains deferred until independent review.
 
 **Sequencing:** the parallel wipe/cancellation scheduler is a later future enhancement and is
-**deferred/blocked until E1, E2, and an independent review are complete** (D16). Do not implement
-it in E1/E2.
+**deferred/blocked until an independent review of E1 + E2 is complete** (D16). Do not implement it
+in E1/E2.
 
 ## Future enhancements (not pre-stable gates)
 
-- **Parallel wipe/cancellation attempts (deferred per D16 — blocked until E1 + E2 + independent
-  review are complete; future feature release; owner request 2026-12-29, not v4.0.1):** design and
+- **Parallel wipe/cancellation attempts (deferred per D16 — E1 + E2 complete, blocked until an
+  independent review is complete; future feature release; owner request 2026-12-29, not v4.0.1):** design and
   implement a future version (not `v4.0.1`; for example a later feature release such as
   4.1.0/5.0.0, version to be decided) that launches wipe/deletion attempts in parallel to stay
   faithful to the "maximize erasure" mission. Design is pending and requires a dedicated

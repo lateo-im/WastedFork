@@ -83,7 +83,7 @@
     <string name="application_help_body">Optional decoy icons. Opening one fires Wasted like a trigger; these are not real messaging apps.</string>
     <string name="notification_help_body">Wasted reads notifications it has access to and fires when the secret code appears. Use Notification access in Android settings to grant or revoke it.</string>
     <string name="home_help_title">How this screen works</string>
-    <string name="home_help_body">WHAT THIS SCREEN DOES\n\nWasted locks and optionally resets this phone when a configured trigger fires. This screen controls the code and what a reset includes.\n\nSECRET CODE\n\n• The large code is the secret used by notification and other code-based triggers. Keep it private.\n• The code background is red when no trigger is enabled and yellow when at least one is. Wipe data alone does not change it.\n\nTOP BUTTONS\n\n• Copy — copies the code.\n• Edit — changes the code.\n• Settings — opens Wasted settings.\n\nWIPE OPTIONS\n\n• Wipe data — when Wasted fires, it locks the phone and starts a reset. If off, it only locks.\n• Wipe eSIM — also erases the eSIM when supported. Available when Wipe data is on.\n• Protection Level — how complete the reset will be on this phone.\n• Setup card — the next step for stronger protection.\n\nBOTTOM BUTTON\n\n• ON — arms Wasted. Device Admin must be active.\n• OFF — disarms Wasted; triggers do nothing.\n\nWHEN IT FIRES\n\nWith Wasted ON, a matching trigger locks the phone. If Wipe data is on, it then starts the reset.</string>
+    <string name="home_help_body">WHAT THIS SCREEN DOES\n\nWasted locks and optionally resets this phone when a configured trigger fires. This screen controls the code and what a reset includes.\n\nSECRET CODE\n\n• The large code is the secret used by notification and other code-based triggers. Keep it private.\n• The code background is red when no trigger is enabled and yellow when at least one is. Wipe data alone does not change it.\n\nTOP BUTTONS\n\n• Copy — copies the code.\n• Edit — changes the code.\n• Settings — opens Wasted settings.\n\nWIPE OPTIONS\n\n• Wipe data — when Wasted fires, it locks the phone and starts a reset. If off, it only locks.\n• Wipe eSIM — also erases the eSIM when supported. Available when Wipe data is on.\n• Protection Level — how complete the reset will be on this phone.\n• Setup guide — read-only guidance showing what is ready now, what can be set up without a wipe, blockers, steps, and warnings. It never blocks a wipe. Device Owner is the preferred full-reset path and is shown first; provisioning Wasted as Device Owner uses Shizuku only as a setup bridge. Once Wasted is Device Owner, the wipe runs directly through Android\'s DevicePolicyManager and works on Android 14+ without Shizuku, Dhizuku, or root.\n\nBOTTOM BUTTON\n\n• ON — arms Wasted. Device Admin must be active.\n• OFF — disarms Wasted; triggers do nothing.\n\nWHEN IT FIRES\n\nWith Wasted ON, a matching trigger locks the phone. If Wipe data is on, it then starts the reset.</string>
 
     <!-- Setup card -->
     <string name="setup_card_header">Enhance Protection</string>
@@ -103,4 +103,23 @@
     <string name="dhizuku_status_unavailable">Dhizuku: not installed, not activated, or unsupported</string>
     <string name="dhizuku_action_grant">Grant Dhizuku Permission</string>
     <string name="dhizuku_action_check">Check Dhizuku</string>
+
+    <!-- Environment & setup guide (D16/E2) -->
+    <string name="environment_guide_header">Setup guide</string>
+    <string name="environment_guide_refresh">Recheck</string>
+    <string name="environment_guide_loading">Checking current setup…</string>
+    <string name="environment_guide_error">Could not read the environment check. Tap Recheck to try again.</string>
+    <string name="environment_device_owner_label">PREFERRED FULL RESET</string>
+    <string name="environment_device_owner_title">Device Owner</string>
+    <string name="environment_device_owner_checking">Checking Device Owner status…</string>
+    <string name="environment_other_paths_header">Other available paths</string>
+    <string name="environment_guide_details">Details</string>
+    <string name="environment_guide_status_format">%1$s — %2$s</string>
+    <string name="environment_guide_recommendation">Next: %1$s</string>
+    <string name="environment_section_blockers">Blockers / reasons</string>
+    <string name="environment_section_steps">Prerequisites and steps</string>
+    <string name="environment_section_warnings">Warnings</string>
+    <string name="environment_device_owner_prereq_title">Shizuku setup needed first</string>
+    <string name="environment_provisioning_busy">Setting up Device Owner via Shizuku…</string>
+    <string name="environment_checking_accounts">Checking for hidden accounts…</string>
 </resources>

@@ -122,6 +122,40 @@ class EnvironmentProbeGuardTest {
     }
 
     @Test
+    fun `all trigger and backend sources never reference the environment evaluator`() {
+        val files = buildList {
+            add(File(kotlinRoot, "admin/ResetExecutor.kt"))
+            add(File(kotlinRoot, "Utils.kt"))
+            addAll(
+                File(kotlinRoot, "admin/wipe").walkTopDown()
+                    .filter { it.isFile && it.extension == "kt" },
+            )
+            addAll(
+                File(kotlinRoot, "trigger").walkTopDown()
+                    .filter { it.isFile && it.extension == "kt" },
+            )
+        }
+        assertTrue(files.isNotEmpty())
+        val forbiddenTokens = listOf(
+            "EnvironmentEvaluator",
+            "EnvironmentAssessment",
+            "EnvironmentSnapshot",
+            "EnvironmentGuidance",
+            "EnvironmentProbe",
+            "admin.environment",
+        )
+        for (file in files) {
+            val text = file.readText()
+            for (token in forbiddenTokens) {
+                assertFalse(
+                    "${file.relativeTo(kotlinRoot)} must not consult the environment guide ('$token')",
+                    text.contains(token),
+                )
+            }
+        }
+    }
+
+    @Test
     fun `android probe logs only redacted account diagnostics`() {
         val text = File(environmentRoot, "AndroidEnvironmentProbe.kt").readText()
         assertTrue(text.contains("AccountDiagnosticsFormatter.formatAccountListSummary("))
