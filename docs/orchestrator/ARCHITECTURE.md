@@ -646,7 +646,9 @@ or exhausted `maxAttempts` (no out-of-order sends); no server schema/migration c
 
 Owner request 2026-12-30 (D16): before a parallel wipe scheduler is considered, WastedFork provides a
 read-only environment capability verification and an in-app setup guide. E1 implements the core and
-probe; E2 implements the guide UI and pure presenter (2026-12-31). This feature is advisory
+probe; E2 implements the guide UI and pure presenter (2026-12-31); review-6 fixes F21 and Italian
+localization F22 (2026-12-31) complete the perimeter, verified by review-7 **GO** on `4144bb1` and
+included in WastedFork v4.1.0 (`versionCode 47`, `versionName 4.1.0`). This feature is advisory
 UI/guide/status only and is strictly separate from wipe orchestration and backend readiness: the
 orchestrator, executor, triggers, and backends never read `EnvironmentAssessment` and backend
 self-checks (`readiness()`/`attempt()`) remain authoritative.
@@ -806,11 +808,15 @@ self-checks (`readiness()`/`attempt()`) remain authoritative.
   guard); `EnvironmentBlockerParserTest` (15 after F21); `EnvironmentProbeGuardTest` (6: all
   trigger and backend files never reference the environment guide; orchestrator/executor/
   triggers/backends stay free of any aggregate veto; read-only diagnostics allowlist). Full suite
-  after F21: 584 tests / 60 suites. Review-6 (`evidence/review-6.md`, local gitignored) returned
-  NO-GO on `7872d61`; F21 fixes its findings and awaits independent re-verification. Parallel wipe
-  scheduling remains deferred until that re-verification (D16); the owner's next-release direction
-  (ordered full-reset attempts with possible external-file cleanup overlap, own data/cache last)
-  is recorded in `ROADMAP.md` and not implemented.
+  after F21: 584 tests / 60 suites; after F22 Italian localization: 589 tests / 61 suites.
+  Review-6 (`evidence/review-6.md`, local gitignored) returned NO-GO on `7872d61`; F21 addressed
+  its findings and independent review-7 returned **GO** on `4144bb1` (F21 + F22), verifying/closing
+  all review-6 findings without regression (Low-1/Low-2 fixed in the v4.1.0 preparation;
+  Info-1/Info-2/Info-3 documented non-blocking). E1+E2+F21+F22 are included in WastedFork v4.1.0
+  (`versionCode 47`); `v4.0.1` remains historical and unchanged. Parallel wipe scheduling is
+  deferred to the next release and not implemented in v4.1.0 (D16); the owner's direction (ordered
+  full-reset attempts with possible external-file cleanup overlap alongside a slow full-reset
+  attempt, own data/cache last) is recorded in `ROADMAP.md`.
 
 ## 7. Localization / keyed UI text (F22, 2026-12-31)
 
@@ -835,5 +841,9 @@ self-checks (`readiness()`/`attempt()`) remain authoritative.
   defaults parity, resolver localization/fallback, Italian misleading-reason filtering for a
   timeout ACK, and Italian clean Debug Mode blocked wording. Existing static wiring guards were
   updated for resource-backed copy without weakening coverage. Full suite after F22: 589 tests /
-  61 suites; web 94/94; `assembleDebug`/unsigned `assembleRelease` pass; independent review pending;
-  `v4.0.1` remains the published pre-release.
+  61 suites; web 94/94; `assembleDebug`/unsigned `assembleRelease` pass. Independent review-7
+  returned **GO** on `4144bb1` (F21 + F22) with no Critical/High/Medium finding; Low-1
+  (`REVIEWS.md` alignment) and Low-2 (5 IT safety strings now use "richieste di autorizzazione"/
+  "richieste" for "prompt") were fixed in the v4.1.0 preparation; Info-1/Info-2/Info-3 documented
+  non-blocking. F22 is included in WastedFork v4.1.0 (`versionCode 47`, `versionName 4.1.0`);
+  `v4.0.1` remains historical and unchanged.

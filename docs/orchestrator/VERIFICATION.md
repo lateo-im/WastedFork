@@ -53,8 +53,8 @@ Notes:
 - `assembleDebug` / `assembleRelease` run `generateDashboardTemplate` (requires Node + pnpm + `web`
   deps) and `generateSetupSql`; generated assets are tracked. After building, run
   `git status --short`; do not commit incidental generated changes unless the task intentionally
-  changes those sources. Release 4.0.1 (like the historical 4.0.0) is app-only: no generated SQL
-  change belongs to it.
+  changes those sources. Release 4.1.0 (like the historical 4.0.1 and 4.0.0) is app-only: no
+  generated SQL change belongs to it.
 - A failed/blocked command is never reported as passing. Record the exact command and error.
 - Never use `./gradlew connectedAndroidTest` or invoke app flows on a device for these milestones.
 
@@ -348,7 +348,33 @@ repository root (web tests from `web/`). This post-v4.0.1 work does not bump the
 | `node --test tests/*.test.js` (`web/`) | **PASS** | 94 tests, 94 passed, 0 failed, 0 skipped. |
 | GitHub Actions Android CI on commit `4144bb1` ([run `52925093964`](https://github.com/lateo-im/WastedFork/actions/runs/52925093964)) | **PASS** | Web tests, JVM unit tests (589), `assembleDebug`, and unsigned `assembleRelease` succeeded. |
 | GitHub Actions wrapper validation on commit `4144bb1` ([run `52925093981`](https://github.com/lateo-im/WastedFork/actions/runs/52925093981)) | **PASS** | Gradle wrapper validation succeeded. |
-| On-device checks | **NOT RUN** | Prohibited during implementation; Italian-locale smoke checks added to `TESTER_GUIDE.md`; E1/E2 checks require an unpublished debug build from the current commit, not `Wasted-v4.0.1-debug.apk`. |
+| On-device checks | **NOT RUN** | Prohibited during implementation; Italian-locale smoke checks added to `TESTER_GUIDE.md`; E1/E2 checks require an unpublished debug build from the current commit, not `Wasted-v4.0.1-debug.apk`. The v4.1.0 debug APK now packages E1/E2/F21/F22 (see 3.18). |
+
+## 3.18 Review-7 / v4.1.0 preparation and publication verification (2026-12-31)
+
+Equipped local environment: portable JDK 17.0.21.1, Android SDK platform 36 + build-tools
+36.0.0/35.0.0, Node 24.24.0, pnpm 12.18.0; no device, emulator, ADB, DPM, TRIM, or destructive
+operation used. Commands were run from the repository root (web tests from `web/`). Independent
+review-7 (`evidence/review-7.md`, local gitignored) returned **GO** on `4144bb1` (F21 + F22; docs
+`e453484`) for E1+E2+F21+F22 with no Critical/High/Medium finding; Low-1 (`REVIEWS.md` alignment)
+and Low-2 (5 IT safety strings "conferme" -> "richieste di autorizzazione"/"richieste") were fixed
+in the v4.1.0 preparation; Info-1/Info-2/Info-3 documented non-blocking. Version bump
+`versionCode 46→47` / `versionName 4.0.1→4.1.0`; web metadata 4.1.0; no change to applicationId/
+package/minSdk 24/compileSdk 36/targetSdk 36/dependencies/build stack/manifest permissions; SQL/
+schema unchanged (3.0.0/schema 1); `v4.0.1` tag/release/assets unchanged; `v4.0.0` OUTDATED.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| `.\gradlew.bat testDebugUnitTest --offline --no-daemon --console=plain` | **PASS** | 589 tests, 0 failures/errors/skips (61 suites), including `LocalizationParityTest` 5, E1/E2/F21 tests, Low-2 copy fix does not change placeholder parity, all existing tests green. |
+| `node --test tests/*.test.js` (`web/`, Node 24.24.0) | **PASS** | 94 tests, 94 passed, 0 failed, 0 skipped. |
+| `.\gradlew.bat assembleDebug --offline --no-daemon --console=plain` (portable `NODE_BIN`/`PNPM_BIN`) | **PASS** | Debug APK `Wasted-v4.1.0-debug.apk` assembled; incidental generated assets inspected and restored. |
+| `.\gradlew.bat assembleRelease --offline --no-daemon --console=plain` | **PASS** | Unsigned release APK assembled for verification only (not published). |
+| `.\gradlew.bat assembleSignedRelease --offline --no-daemon --console=plain` (local gitignored keystore) | **PASS** | Signed `Wasted-v4.1.0.apk` built (21,443,720 bytes; SHA-256 `070eda2ca9b4e2788b51a6ec06f70aad2dce037ee112b07c0585c876f928a980`); `apksigner` **Verifies** (v2, RSA 4096, cert SHA-256 `ed9953edf912c616b4acdc4d12ee873522cc0aa202b6c6da250aa50d2e3caca5`, same release key as v4.0.0/v4.0.1); `aapt2` confirms package `me.lucky.wasted`, `versionCode=47`, `versionName=4.1.0`; debug `Wasted-v4.1.0-debug.apk` (25,717,467 bytes; SHA-256 `9051a92500815848eeb91c7cae61f61e6545611c8046fbed666984ddadbccb85`) verified with Android debug certificate (`0e52cc24...`) and `application-debuggable`; `.sha256` files created next to APKs (84/90 bytes). Generated assets inspected and restored; signing files stayed ignored. Exact details in `RELEASE.md`. |
+| Release preparation commit + CI | Pending | To be recorded after commit/push: Android CI + wrapper validation runs on the release preparation commit (expected 589/61, web 94/94, debug + unsigned release APK). |
+| Tag `v4.1.0` + CI | Pending | Annotated tag on the verified release commit, push, tag CI (wrapper validation runs on tag push; Android CI is branch-scoped), recorded after publication. |
+| GitHub pre-release publication | Pending | Release `WastedFork v4.1.0` targeting `v4.1.0`, `prerelease=true`, `draft=false`; 4 assets uploaded; downloaded assets re-hashed; release id/URL and asset sizes/hashes recorded in `RELEASE.md`/`ROADMAP.md`/`AGENTS.md`. |
+| Historical `v4.0.1` / `v4.0.0` | **UNCHANGED** | `v4.0.1` tag `v4.0.1` at `57f8e11`, release id `502859755`, 4 assets unchanged; `v4.0.0` release id `501444385` remains OUTDATED; upstream remote untouched. |
+| On-device checks | **NOT RUN** | Prohibited during implementation; device/tester gates remain per `TESTER_GUIDE.md` (D9/D14/OPEN-2); `v4.1.0` remains a pre-release pending owner approval/tester sign-off. |
 
 ## 4. Required test coverage by milestone
 
@@ -659,13 +685,15 @@ program is defined in [`TESTER_GUIDE.md`](TESTER_GUIDE.md) and
 - Until approved tester results are recorded, all device-specific confidence comes from fakes/unit
   tests plus `assembleDebug` compilation in CI. Automated post-review fix batches F1–F16, review-2
   F17–F19/F18-corr, review-3 F20-fix, and review-4 F20-fix2 are complete; the F20 independent
-  verification gate is closed by review-5 **GO** (2026-12-29). `v4.0.1` is published as a
-  pre-release (tag `v4.0.1` at `57f8e11`; signed release + debug APKs/checksums attached, verified);
-  `v4.0.0` remains historical/OUTDATED/SUPERSEDED. Post-v4.0.1 E1 environment capability
-  verification core, E2 in-app setup guide UI, review-6 fixes F21 (D16) and F22 Italian
-  localization are unreleased (local 589 tests / 61 suites, 94 web tests, builds green);
-  review-6 returned NO-GO on `7872d61` and independent review/re-verification of F21 + F22 is
-  pending. Parallel wipe scheduling stays deferred until that review; the owner's next-release
-  direction (external-file cleanup alongside a slow full-reset attempt, own data/cache last) is
-  recorded in `ROADMAP.md`. Stable promotion remains gated by the project owner's approval and
-  owner-approved tester coverage/sign-off (D9/D14/OPEN-2); no stable promotion was performed.
+  verification gate is closed by review-5 **GO** (2026-12-29). The historical `v4.0.1` pre-release
+  (tag `v4.0.1` at `57f8e11`; signed release + debug APKs/checksums) is unchanged; `v4.0.0` remains
+  historical/OUTDATED/SUPERSEDED. Post-v4.0.1 E1 environment capability verification core, E2
+  in-app setup guide UI, review-6 fixes F21 (D16), and F22 Italian localization are reviewed
+  **GO** by review-7 on `4144bb1` (no Critical/High/Medium finding; Low-1/Low-2 fixed; Info-1..3
+  documented non-blocking) and included in **v4.1.0** (`versionCode 47`, `versionName 4.1.0`;
+  local 589 tests / 61 suites, 94 web tests, builds/signing/CI/publication evidence in 3.18 and
+  `RELEASE.md`). Parallel wipe scheduling is deferred to the next release (owner direction:
+  external-file cleanup alongside a slow full-reset attempt, own data/cache last; recorded in
+  `ROADMAP.md` and not implemented in v4.1.0). Stable promotion remains gated by the project
+  owner's approval and owner-approved tester coverage/sign-off (D9/D14/OPEN-2); no stable promotion
+  was performed; `v4.1.0` remains a pre-release.

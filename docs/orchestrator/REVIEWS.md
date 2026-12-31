@@ -2,10 +2,12 @@
 
 Public-safe tracking register for code review findings. It records confirmed triage outcomes,
 severity, area, owner dispositions, and the fix batch owned by [`ROADMAP.md`](../../ROADMAP.md).
-Owner decisions are canonical in [`DECISIONS.md`](DECISIONS.md) (D10–D15, 2026-12-29).
+Owner decisions are canonical in [`DECISIONS.md`](DECISIONS.md) (D10–D15, 2026-12-29; D16,
+2026-12-30).
 
-**Pre-stable gate (2026-12-29, updated after v4.0.1 publication; post-v4.0.1 E1/E2 review added
-2026-12-31):** **F20 closed with GO; v4.0.1 pre-release published.** The fifth independent
+**Pre-stable gate (2026-12-29, updated after v4.0.1 publication; post-v4.0.1 E1/E2/F21/F22 review
+and v4.1.0 preparation added 2026-12-31):** **F20 closed with GO; v4.0.1 pre-release published;
+v4.1.0 prepared as the next pre-release.** The fifth independent
 verification review (review-5, `evidence/review-5.md`, local and gitignored) of `72c4c87` returned
 **GO**: N-1, N-2 and N-3 are verified/closed, R-1–R-5 remain closed, NEW-01–NEW-08 and D15 remain
 closed, and no Critical/High/Medium/Low finding remains (only three non-blocking Info notes,
@@ -21,8 +23,17 @@ and `.sha256` files: <https://github.com/lateo-im/WastedFork/releases/tag/v4.0.1
 promotion remains gated by project-owner approval and tester coverage/sign-off (D9/D14/OPEN-2);
 device/tester gates remain per `TESTER_GUIDE.md`. **Post-v4.0.1:** independent review-6
 (`evidence/review-6.md`, local gitignored) of E1+E2 (`7872d61`) returned **NO-GO**; fix batch
-**F21** addresses all review-6 findings and awaits independent re-verification before preparing the
-next feature release.
+**F21** addressed all review-6 findings and **F22** completed Italian localization (1024 keys in
+`values` and `values-it`, keyed `AppText`/`AppTextDefaults`; local 589 JVM tests / 61 suites, 94 web
+tests). The seventh independent review (review-7, `evidence/review-7.md`, local gitignored) on
+`4144bb1` (F21 + F22; docs `e453484`) returned **GO** to prepare the next feature release
+(E1 + E2 + F21 + F22) with no Critical/High/Medium finding, 2 non-blocking Low notes (`Low-1`
+REVIEWS alignment for F22; `Low-2` IT wording of "prompt" as "conferme" in 5 safety strings) and
+Info-1/Info-2/Info-3 non-blocking notes. Both Low notes are fixed in the **v4.1.0** preparation
+(this register aligned; safety copy corrected without placeholder/logic changes); Info-1/Info-2/
+Info-3 remain documented non-blocking follow-up notes. `v4.1.0` (`versionCode 47`,
+`versionName 4.1.0`) is the next pre-release prepared from this perimeter (see `ROADMAP.md`/
+`RELEASE.md`); `v4.0.1` remains historical and unchanged.
 
 ## Scope and method
 
@@ -57,8 +68,9 @@ next feature release.
 | Review-3 residual findings | 5 (`R-1`–`R-5`); all Closed/Verified (F20, review-5 GO) |
 | Review-4 residual findings | 3 (`N-1`–`N-3`), fixed in F20-fix2 (N-3 docs-only); all Closed/Verified (F20, review-5 GO) |
 | Review-5 findings | 0 Critical/High/Medium/Low; 3 non-blocking Info notes (Info-1–Info-3) received in the v4.0.1 preparation |
-| Review-6 findings (E1+E2) | 1 High (`R6-H1`), 2 Medium (`R6-M1`, `R6-M2`), 2 Low (`R6-L1`, `R6-L2`), 4 Info notes; **NO-GO** on `7872d61`; all fixed in F21, independent re-verification pending |
-| Pre-stable gate | Automated batches complete through F20-fix2; F20 closed by review-5 GO; v4.0.1 pre-release published (tag `v4.0.1`, signed release + debug APKs/checksums); project-owner approval and tester coverage/sign-off pending (D9/D14/OPEN-2). Post-v4.0.1 E1/E2 review-6 NO-GO fixed in F21; re-verification and next release preparation pending |
+| Review-6 findings (E1+E2) | 1 High (`R6-H1`), 2 Medium (`R6-M1`, `R6-M2`), 2 Low (`R6-L1`, `R6-L2`), 4 Info notes; **NO-GO** on `7872d61`; all fixed in F21, verified/closed by review-7 GO |
+| Review-7 findings (E1+E2+F21+F22) | **GO** on `4144bb1`; no Critical/High/Medium finding; 2 non-blocking Low notes (`Low-1` REVIEWS alignment, `Low-2` IT safety wording) fixed in the v4.1.0 preparation; Info-1/Info-2/Info-3 non-blocking/documented |
+| Pre-stable gate | Automated batches complete through F20-fix2; F20 closed by review-5 GO; v4.0.1 pre-release published (tag `v4.0.1`, signed release + debug APKs/checksums); project-owner approval and tester coverage/sign-off pending (D9/D14/OPEN-2). Post-v4.0.1 E1+E2+F21+F22 reviewed **GO** by review-7 (589 JVM tests / 61 suites, 1024 localization keys); v4.1.0 (versionCode 47) prepared as the next pre-release; parallel wipe scheduler deferred to a later release |
 | Rejected as false positive | 0 |
 | Unresolved security-sensitive findings with details withheld | 0 |
 
@@ -206,10 +218,65 @@ D15). The gate is closed; `v4.0.1` is published as a pre-release (see `ROADMAP.m
 | Info-3 | Info | P2P API visibility | Documented | P2P setup card remains Android 14+ only while Home shows Device Owner on all APIs; existing documented limitation, not a defect. | — |
 | Info-4 | Info | Root absent action label | Fixed in F21 | Root-absent path now labels the explicit action "Grant Root (if already rooted)" to avoid implying a no-wipe root install; warning remains. | F21 |
 
-**Review-6 fix gate:** F21 fixes R6-H1/M1/M2/L1/L2 and Info-1/2/4 (local 584 JVM tests / 60
-suites, 94 web tests, builds green; see `ROADMAP.md`/`VERIFICATION.md`). Independent re-verification
-is required before freezing E1+E2+F21 and preparing the next feature release; `v4.0.1` remains the
-published pre-release and is unchanged.
+**Review-6 fix gate:** F21 fixes R6-H1/M1/M2/L1/L2 and Info-1/2/4; F22 completed Italian
+localization (1024 keys, local 589 JVM tests / 61 suites, 94 web tests, builds green; see
+`ROADMAP.md`/`VERIFICATION.md`). Independent review-7 returned **GO** on `4144bb1` verifying/closing
+all review-6 findings (R6-H1/M1/M2/L1/L2 + Info-1/2/4; Info-3 documented) without regression;
+`v4.0.1` remains historical and unchanged, and `v4.1.0` (`versionCode 47`) is the next pre-release
+prepared from this perimeter.
+
+## Seventh independent review (review-7, 2026-12-31 — E1 + E2 + F21 + F22)
+
+- **Evidence:** `evidence/review-7.md` (gitignored, local only); reviewed commit `4144bb1`
+  (`feat: complete Italian localization and keyed UI text (F22)`), parent `47db9a0`; reviewed delta
+  `7872d61..4144bb1` (F21 `51d17cd` + docs `47db9a0`, F22 `4144bb1`) and docs `e453484`
+  (documentation/verification delta only: `AGENTS.md`, `ROADMAP.md`, `VERIFICATION.md`); static
+  read-only inspection with local non-destructive JVM/web/build verification (589/61, 94/94),
+  AOSP source/compiled-parser checks, and public CI/tag/release API checks; no source changes,
+  device/emulator/ADB/DPM/wipe.
+- **Verdict:** **GO** to prepare the next feature release (E1 + E2 + F21 + F22). No
+  Critical/High/Medium finding. F21 verifiably closes R6-H1, R6-M1, R6-M2, R6-L1, R6-L2 and
+  Info-1/2/4 without regressions; F22 introduces no security, outcome-honesty, or protocol risk and
+  does not alter orchestration/trigger/backend semantics. Remaining: 2 non-blocking Low notes
+  (`Low-1`, `Low-2`) and non-blocking Info-1/Info-2/Info-3.
+- **Public-safe policy:** summaries below omit reproduction details; full details remain in the
+  local evidence report.
+
+### Review-6 closure verified by review-7
+
+| Finding | Review-7 result | Register status |
+| --- | --- | --- |
+| R6-H1 managed-profile hex parsing | Verified (hex flags, last-colon split, malformed -> `UNKNOWN`; AOSP fixtures; compiled parser runner) | Closed/Verified (review-7 GO) |
+| R6-M1 clean AOSP other-owner detection | Verified (`dpm list-owners` merged with complete-dump/owner parser; guard read-only allowlist) | Closed/Verified (review-7 GO) |
+| R6-M2 P2P refresh cancellation | Verified (`EnvironmentGuideRefresh`/`launchInto`, `isAdded`/view/`_binding`, static guard) | Closed/Verified (review-7 GO) |
+| R6-L1 legacy component class suffix | Verified (component-reference package extraction; own/other legacy tests) | Closed/Verified (review-7 GO) |
+| R6-L2 docs/tester/release alignment | Verified (F21 docs + F22/CI docs; Low-1 residue fixed in v4.1.0 preparation) | Closed/Verified (review-7 GO) |
+| Info-1/Info-2/Info-4 copy fixes | Verified (no "steps below"/"Setup card" residue; root action label truthful) | Closed/Verified (review-7 GO) |
+| Info-3 P2P API<34 visibility | Documented (existing limitation, not a defect) | Documented |
+
+### Review-7 notes and disposition
+
+| ID | Severity | Area | Status | Public-safe summary | Disposition |
+| --- | --- | --- | --- | --- | --- |
+| Low-1 | Low (non-blocking) | Docs / review register | Fixed in v4.1.0 preparation | `REVIEWS.md` still said F21 awaited re-verification and did not mention F22 localization (1024 keys, 589/61) or the E1+E2+F21+F22 perimeter. | Header/status summary/review-6 gate updated, review-7 section added, F22/release-prep state recorded; historical review-1..6 records unchanged. |
+| Low-2 | Low (non-blocking) | Italian safety copy | Fixed in v4.1.0 preparation | 5 safety strings (`env_warning_root_best_effort`, `env_dhizuku_ready_warning`, `env_root_manager_warning` twice, `main_root_granted_message`, `main_dhizuku_ready_message`) translated "prompt" as "conferme"; meaning was still "no interactive request" but wording was imprecise. | Replaced with "richieste di autorizzazione"/"richieste" preserving meaning and placeholders (none in these strings); grep confirms no remaining improper "conferme" for "prompt" in IT safety strings. |
+| Info-1 | Info | Localization test coverage | Documented (non-blocking follow-up) | `LocalizationParityTest` covers key/placeholder parity, defaults keys, resolver/fallback, Italian misleading-reason filter, clean IT debug-blocked wording; does not assert default text content vs XML, `Application.attachBaseContext` wiring, Italian remote messages, or attribute-bearing `<string>` parsing; review independently confirmed 0 content differences across 1024 keys. | Not required now; recorded as future test-hardening candidate. |
+| Info-2 | Info | P2P message→logic coupling | Documented (non-blocking follow-up) | `hasAccountError` uses `message.contains("account")` and `isNoAccountsResult` detects the "✓" prefix; currently works in IT/EN, could drift on future translation edits. | Not a current defect; recorded as future typed-result hardening candidate. |
+| Info-3 | Info | AOSP/OEM DPM dump heuristic | Documented (non-blocking limitation) | `isCompleteDpmDump` uses generic markers; clean/truncated AOSP behavior is correct/conservative, OEM reformatting could theoretically yield `ABSENT` instead of `UNKNOWN`; merged `dpm list-owners` gives explicit authoritative absence. | Accepted documented limitation; future hardening only if OEM dumps are observed. |
+
+- **Verification/CI evidence recorded by review-7:** local `testDebugUnitTest` 589 tests / 61 suites
+  (0 failures/errors/skips), web 94/94, `assembleDebug`, unsigned `assembleRelease`; generated assets
+  inspected/restored; F22 `4144bb1` passed Android CI run
+  [`52925093964`](https://github.com/lateo-im/WastedFork/actions/runs/52925093964) and wrapper
+  validation run [`52925093981`](https://github.com/lateo-im/WastedFork/actions/runs/52925093981);
+  docs `e453484` passed Android CI run
+  [`52925168430`](https://github.com/lateo-im/WastedFork/actions/runs/52925168430) and wrapper
+  validation run [`52925168451`](https://github.com/lateo-im/WastedFork/actions/runs/52925168451).
+- **Release state:** `v4.0.1` (tag `v4.0.1` at `57f8e11`) remains the historical published
+  pre-release and is unchanged; a new **v4.1.0** pre-release (`versionCode 47`, `versionName
+  4.1.0`) is prepared from E1+E2+F21+F22 per `ROADMAP.md`/`RELEASE.md`. Stable promotion remains
+  gated by project-owner approval and tester coverage/sign-off (D9/D14/OPEN-2); no parallel wipe
+  scheduler is included.
 
 ## Findings
 
@@ -776,3 +843,21 @@ release asset changed.
   and [wrapper validation run 52917922909](https://github.com/lateo-im/WastedFork/actions/runs/52917922909)
   succeeded. Non-destructive only (no device/emulator/ADB/wipe); independent re-verification
   pending; no version bump, tag, or release (`v4.0.1` remains the published pre-release).
+
+### F22 — Italian localization and review-7 (2026-12-31)
+
+- **F22 implementation:** complete `values-it/strings.xml` (1024 keys, placeholder parity with
+  `values/strings.xml`), remaining hardcoded user-visible strings extracted to resources, keyed
+  `AppText`/`AppTextDefaults` seam installed via `Application.attachBaseContext`, localized
+  wipe/P2P/remote outcome wording preserving timeout/partial honesty with English+Italian safety
+  keywords, canonical protocol statuses/reasons unchanged, `LocalizationParityTest` (5 tests).
+- **Review-7 GO:** independent review `evidence/review-7.md` (local gitignored) on `4144bb1`
+  returned **GO** to prepare the next feature release (E1+E2+F21+F22): no Critical/High/Medium
+  finding; 2 Low notes (`Low-1` REVIEWS alignment, `Low-2` IT safety wording) fixed in the v4.1.0
+  preparation; Info-1/Info-2/Info-3 non-blocking/documented. Review-6 findings verified/closed.
+- **Gates:** local `testDebugUnitTest` 589/589 (61 suites, 0 failures/errors/skips), `assembleDebug`,
+  unsigned `assembleRelease`, web 94/94; generated assets inspected and restored. F22 commit
+  `4144bb1`: Android CI run `52925093964` / wrapper `52925093981` succeeded; docs commit `e453484`:
+  Android CI `52925168430` / wrapper `52925168451` succeeded. Non-destructive only; no version
+  bump/tag/release at F22; `v4.0.1` unchanged. v4.1.0 preparation evidence is recorded in
+  `ROADMAP.md`/`RELEASE.md`/`VERIFICATION.md`.

@@ -114,7 +114,7 @@
     <string name="env_warning_legacy_admin_limited">Il ripristino di fabbrica completo con Device Admin legacy funziona solo su Android 13 (API 33) o versioni precedenti; su Android 14+ usa Device Owner o Dhizuku per il ripristino completo.</string>
     <string name="env_warning_shizuku_best_effort">Shizuku offre una pulizia best-effort (cancellazione dei dati delle app e TRIM), non un ripristino di fabbrica completo.</string>
     <string name="env_warning_shizuku_read_only_check">Il controllo dell\'ambiente è di sola lettura e non avvia mai Shizuku né richiede autorizzazioni; l\'autorizzazione viene chiesta solo dall\'azione di configurazione esplicita.</string>
-    <string name="env_warning_root_best_effort">Root offre solo una pulizia best-effort (dati/cache delle app, archiviazione esterna, TRIM), non un ripristino di fabbrica completo, e non richiede mai conferme durante una cancellazione.</string>
+    <string name="env_warning_root_best_effort">Root offre solo una pulizia best-effort (dati/cache delle app, archiviazione esterna, TRIM), non un ripristino di fabbrica completo, e non mostra mai richieste di autorizzazione durante una cancellazione.</string>
     <string name="env_warning_manual_not_factory_reset">La pulizia manuale è parziale e best-effort, non un ripristino di fabbrica; non cancella i dati privati delle altre app.</string>
     <string name="env_do_ready_summary">Wasted è Device Owner: il ripristino di fabbrica completo è disponibile su qualsiasi versione di Android supportata dall\'app.</string>
     <string name="env_do_ready_step">Nessuna configurazione necessaria — Wasted è già Device Owner.</string>
@@ -166,7 +166,7 @@
     <string name="env_dhizuku_unsupported_warning">Non installare né attivare Dhizuku su questo dispositivo con un\'API non supportata.</string>
     <string name="env_dhizuku_ready_summary">L\'owner Dhizuku è attivo e l\'autorizzazione di Wasted è concessa: il ripristino di fabbrica completo è disponibile tramite Dhizuku.</string>
     <string name="env_dhizuku_ready_step">Nessuna configurazione necessaria — Dhizuku è già attivo e autorizzato.</string>
-    <string name="env_dhizuku_ready_warning">Dhizuku è un Device Owner esterno; mantienilo attivo. Wasted usa solo l\'autorizzazione concessa e non chiede mai conferme durante una cancellazione.</string>
+    <string name="env_dhizuku_ready_warning">Dhizuku è un Device Owner esterno; mantienilo attivo. Wasted usa solo l\'autorizzazione concessa e non mostra mai richieste di autorizzazione durante una cancellazione.</string>
     <string name="env_dhizuku_permission_summary">Dhizuku è attivo come owner; concedi l\'autorizzazione a Wasted per armare il ripristino di fabbrica completo (nessuna cancellazione necessaria).</string>
     <string name="env_dhizuku_permission_blocker">Wasted non ha l\'autorizzazione di Dhizuku.</string>
     <string name="env_dhizuku_permission_step_open_guide">Apri la Setup guide dell\'app e tocca Grant Dhizuku Permission.</string>
@@ -189,7 +189,7 @@
     <string name="env_root_manager_blocker">L\'accesso root per Wasted non è concesso (%1$s rilevato).</string>
     <string name="env_root_manager_step1">Apri la Setup guide dell\'app e tocca Grant Root per richiedere l\'accesso a %1$s.</string>
     <string name="env_root_manager_step2">Consenti l\'accesso root per Wasted nella richiesta del gestore root; non serve alcuna cancellazione.</string>
-    <string name="env_root_manager_warning">Concedere root è un\'azione di configurazione esplicita; il controllo dell\'ambiente non chiede mai conferme. Root offre solo una pulizia best-effort (dati/cache delle app, archiviazione esterna, TRIM), non un ripristino di fabbrica completo, e non richiede mai conferme durante una cancellazione.</string>
+    <string name="env_root_manager_warning">Concedere root è un\'azione di configurazione esplicita; il controllo dell\'ambiente non mostra mai richieste. Root offre solo una pulizia best-effort (dati/cache delle app, archiviazione esterna, TRIM), non un ripristino di fabbrica completo, e non mostra mai richieste di autorizzazione durante una cancellazione.</string>
     <string name="env_root_unavailable_summary">Root non è concesso e non è stato rilevato alcun gestore root noto.</string>
     <string name="env_root_unavailable_blocker">L\'accesso root non è concesso e non è stato rilevato alcun gestore root noto (Magisk, KernelSU o APatch).</string>
     <string name="env_root_unavailable_step_other_manager">Se questo dispositivo è già rooted con un altro gestore, apri la Setup guide dell\'app e concedi esplicitamente root.</string>
@@ -569,14 +569,14 @@
     <string name="ui_supabase_connect_hint">In Supabase, apri Connect (oppure Settings → API Keys) e copia Project URL e chiave pubblicabile. Non usare mai la chiave secret/service-role.</string>
     <string name="main_root_access_ready_title">Accesso root pronto</string>
     <string name="main_root_access_not_granted_title">Accesso root non concesso</string>
-    <string name="main_root_granted_message">Il backend root è attivo per la cancellazione best-effort dei dati delle app, la pulizia dell\'archiviazione esterna e TRIM. Non richiede mai conferme durante una cancellazione.</string>
+    <string name="main_root_granted_message">Il backend root è attivo per la cancellazione best-effort dei dati delle app, la pulizia dell\'archiviazione esterna e TRIM. Non mostra mai richieste di autorizzazione durante una cancellazione.</string>
     <string name="main_root_not_granted_message">Root non è stato concesso. Il fallback facoltativo root resta non disponibile; gli altri backend di cancellazione non sono interessati.</string>
     <string name="main_dhizuku_granted_title">Autorizzazione Dhizuku concessa</string>
     <string name="main_dhizuku_not_granted_title">Autorizzazione Dhizuku non concessa</string>
     <string name="main_dhizuku_granted_message">Il backend Dhizuku di ripristino completo è attivo come fallback dopo Device Owner e Device Admin legacy.</string>
     <string name="main_dhizuku_not_granted_message">L\'autorizzazione Dhizuku non è stata concessa. Gli altri backend di cancellazione non sono interessati.</string>
     <string name="main_dhizuku_ready_title">Dhizuku pronto</string>
-    <string name="main_dhizuku_ready_message">Dhizuku è inizializzato e autorizzato. Il suo backend di ripristino di fabbrica completo è disponibile senza richiedere conferme durante una cancellazione.</string>
+    <string name="main_dhizuku_ready_message">Dhizuku è inizializzato e autorizzato. Il suo backend di ripristino di fabbrica completo è disponibile senza richieste di autorizzazione durante una cancellazione.</string>
     <string name="main_dhizuku_unavailable_title">Dhizuku non disponibile</string>
     <string name="main_dhizuku_unavailable_message">Installa e attiva Dhizuku come Device Owner tramite la sua configurazione esterna, poi concedi l\'autorizzazione a Wasted da questa schermata. Installare solo Dhizuku non rende Wasted Device Owner né concede privilegi. Dhizuku richiede Android 8.0 o versioni successive.</string>
     <string name="main_do_confirm_title">Rendi Wasted Device Owner — operazione definitiva</string>

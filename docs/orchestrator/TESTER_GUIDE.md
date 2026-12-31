@@ -7,18 +7,19 @@ on sacrificial hardware**. It complements the non-destructive JVM/CI gates in
 
 Use [`TESTER_REPORT_TEMPLATE.md`](TESTER_REPORT_TEMPLATE.md) for every report.
 
-> **v4.0.1 pre-release is published (2026-12-29):** use the [`v4.0.1` GitHub Release](https://github.com/lateo-im/WastedFork/releases/tag/v4.0.1)
-> (`Wasted-v4.0.1.apk` signed release, `Wasted-v4.0.1-debug.apk` debug tester build, and `.sha256`
-> files). The final F20 verification review (review-5) returned **GO** on `72c4c87`: N-1–N-3
-> verified/closed, R-1–R-5 and NEW-01–NEW-08/D15 closed, no Critical/High/Medium/Low findings (only
-> non-blocking Info-1–Info-3, received in preparation). Fix batches F1–F16, F17–F19/F18-corr,
-> F20-fix, and F20-fix2 are complete. The **v4.0.0 pre-release is historical/OUTDATED — do not use
-> its APKs for testing** (those binaries predate F1–F16). The tester instructions below apply to the
-> published `v4.0.1` pre-release, **except** the E1/E2 Environment capability check / setup guide
-> section: that section requires a debug build from the current unreleased commit (E1 + E2 +
-> review-6/F21 fixes), because `Wasted-v4.0.1-debug.apk` predates E1/E2 and does not contain the
-> Setup guide card. Stable promotion remains gated by owner approval and tester
-> coverage/sign-off (D9/D14/OPEN-2).
+> **v4.1.0 pre-release (2026-12-31):** use the `v4.1.0` GitHub pre-release
+> (`Wasted-v4.1.0.apk` signed release for sacrificial Track B, `Wasted-v4.1.0-debug.apk` debug
+> tester build for Track A, and both `.sha256` files). `v4.1.0` (`versionCode 47`, `versionName
+> 4.1.0`) adds the E1 environment capability verification core, the E2 in-app Setup guide UI,
+> review-6 fixes F21, and complete Italian localization F22. Independent review-7 returned **GO**
+> on `4144bb1` (E1+E2+F21+F22) with no Critical/High/Medium finding; Low-1/Low-2 fixed; Info-1..3
+> documented non-blocking; F21 closes the review-6 findings. The E1/E2 Environment capability
+> check / setup guide and Italian localization checks below apply to the published
+> `Wasted-v4.1.0-debug.apk` (the historical `Wasted-v4.0.1-debug.apk` predates E1/E2/F21/F22 and
+> must not be used for those checks). The **v4.0.1 pre-release is historical and unchanged**
+> (unchanged tag/assets, superseded by v4.1.0); the **v4.0.0 pre-release is historical/OUTDATED —
+> do not use its APKs for testing** (those binaries predate F1–F16). Stable promotion remains
+> gated by owner approval and tester coverage/sign-off (D9/D14/OPEN-2).
 
 ## Safety rules (mandatory)
 
@@ -41,14 +42,15 @@ Use [`TESTER_REPORT_TEMPLATE.md`](TESTER_REPORT_TEMPLATE.md) for every report.
 
 ## Builds and Debug Mode
 
-- **Debug APK (`Wasted-v4.0.1-debug.apk`, generic `Wasted-v<version>-debug.apk`)** — for
+- **Debug APK (`Wasted-v4.1.0-debug.apk`, generic `Wasted-v<version>-debug.apk`)** — for
   non-destructive checks. Debug Mode defaults **ON**, so destructive calls are blocked while
   triggers, locks, recast, UI, P2P, and remote flows can still be exercised. Debug Mode remains a
   runtime switch: do not turn it OFF on a non-sacrificial device.
-- **Signed release APK (`Wasted-v4.0.1.apk`, generic `Wasted-v<version>.apk`)** — the real armed
+- **Signed release APK (`Wasted-v4.1.0.apk`, generic `Wasted-v<version>.apk`)** — the real armed
   build (Debug Mode defaults **OFF**). Use only on sacrificial hardware for approved destructive
-  tests; verify `versionCode 46` / `versionName 4.0.1`, package `me.lucky.wasted`, the release
-  signer certificate fingerprint, and the published SHA-256 checksum before installing.
+  tests; verify `versionCode 47` / `versionName 4.1.0`, package `me.lucky.wasted`, the release
+  signer certificate fingerprint (`ed9953edf912c616b4acdc4d12ee873522cc0aa202b6c6da250aa50d2e3caca5`,
+  same key as v4.0.0/v4.0.1), and the published SHA-256 checksum before installing.
 - Debug Mode is an upstream Wasted feature retained as the single global suppression gate
   (D11/requirement 6). No build-type or Default Mode behavior change is implied by testing.
 
@@ -90,9 +92,10 @@ Run only checks that cannot destroy user data. Helpful coverage:
 - **UI/status/readiness:** protection card, tier/support text, Quick Settings tile availability,
   root/Shizuku/Dhizuku status displays without prompting; Debug Mode ON/OFF confirmation dialog can
   be opened and cancelled without toggling OFF.
-- **Environment capability check / setup guide (E1 + E2, D16; requires an unpublished debug build
-  from the current commit, not `Wasted-v4.0.1-debug.apk`):** with that debug APK and Debug Mode
-  **ON**, open Home and verify the **Setup guide** card is visible at startup and that **Device
+- **Environment capability check / setup guide (E1 + E2, D16; applies to the published
+  `Wasted-v4.1.0-debug.apk`, not the historical `Wasted-v4.0.1-debug.apk`):** with the v4.1.0 debug
+  APK and Debug Mode **ON**, open Home and verify the **Setup guide** card is visible at startup and
+  that **Device
   Owner is the first, first-class item even when Shizuku is not ready** (no hiding behind Shizuku
   readiness). Verify the guide never starts Shizuku, binds a user service, prompts for
   Shizuku/Dhizuku permission or root, or performs any wipe/provisioning action; refresh it with
@@ -140,8 +143,8 @@ Run only checks that cannot destroy user data. Helpful coverage:
     redacted counts/state identifiers and never raw `dumpsys` output, account names, or emails.
     Record which blockers were reported as unknown (expected when Shizuku is not ready or OEM
     `dumpsys` output is not recognized).
-- **Italian localization (F22, requires an unpublished debug build from the current commit):** with
-  the device language set to Italiano and Debug Mode **ON**, verify Home/toggle/labels, the Setup
+- **Italian localization (F22, applies to the published `Wasted-v4.1.0-debug.apk`):** with the
+  device language set to Italiano and Debug Mode **ON**, verify Home/toggle/labels, the Setup
   guide (Device Owner first; Shizuku-only-setup-bridge/Android-14+ wording; details/steps/warnings),
   root/Dhizuku/Files Access dialogs, P2P pairing/reset wording, Remote Management setup/status and
   notification strings are Italian and placeholders/plural values display correctly. Trigger
@@ -171,8 +174,8 @@ Record every wipe/reboot and stop if the device behaves unexpectedly.
 ### Minimum matrix to agree with the owner
 
 - **Android versions:** 7–16 (API 24–36) with as much OEM coverage as available.
-- **Install/update:** clean install and upgrade from v3.x/v4.0.0 (and the signed v4.0.1 build)
-  with the same signing key where applicable; verify `versionName=4.0.1` / `versionCode=46`.
+- **Install/update:** clean install and upgrade from v3.x/v4.0.0/v4.0.1 (same signing key) to
+  v4.1.0; verify `versionName=4.1.0` / `versionCode=47`.
 - **Privilege combinations:** manual-only; Device Owner (Android 14+ full reset; verify eUICC flag
   behavior when enabled); legacy Device Admin (API < 34); Dhizuku (API 26+); root; Shizuku; and
   combinations where one backend is unavailable/failing while others remain available.
@@ -244,27 +247,26 @@ instead of a public issue with exploit steps.
 
 ## Stable promotion
 
-**Pre-stable gate (2026-12-29, updated after review-5/F20):** the fifth independent review
-(review-5) returned **GO** on `72c4c87`, closing the F20 verification gate: N-1–N-3 verified/closed,
-R-1–R-5 and NEW-01–NEW-08/D15 closed, no Critical/High/Medium/Low findings (only non-blocking
-Info-1–Info-3, received in the v4.0.1 preparation). All automated post-review batches F1–F20-fix2
-are complete: F17 (Debug Mode startup reconciliation, unlocked storage robustness), F18 (local
-trigger foreground-service anchor, P2P local reset off-main), F18-corr (NEW-04 reclassified — not
-a defect — under owner D15: duplicate local triggers accepted and queued sequentially), F19
-(timeout outcome honesty, outbox chain blocking, tile lifecycle), F20-fix (R-1–R-5: Recast
-per-field debounce, trigger-service serialization, P2P partial timeout ACK wording, reconciliation
-warning wording, architecture wording), and F20-fix2 (N-1–N-3: mixed timeout partial wording,
-remote BestEffort timeout event, release docs). **`v4.0.1` is published as a pre-release**
-(`versionCode 46`, `versionName 4.0.1`, tag `v4.0.1`; signed release + debug APKs and checksums
-attached): <https://github.com/lateo-im/WastedFork/releases/tag/v4.0.1>. The historical `v4.0.0`
-pre-release is **OUTDATED — do not use its APKs for testing**. Use `v4.0.1` for the staged tester
-program.
+**Pre-stable gate (updated 2026-12-31):** the fifth independent review (review-5) returned **GO** on
+`72c4c87`, closing the F20 verification gate for the historical v4.0.1 release. Independent
+review-7 (`evidence/review-7.md`, local gitignored) returned **GO** on `4144bb1` for the
+E1+E2+F21+F22 perimeter: no Critical/High/Medium finding; F21 closes the review-6 findings
+(R6-H1/M1/M2/L1/L2 + Info-1/2/4; Info-3 documented); 2 non-blocking Low notes (Low-1 REVIEWS
+alignment, Low-2 IT safety prompt wording) fixed in the v4.1.0 preparation; Info-1/Info-2/Info-3
+documented non-blocking. **`v4.1.0` is the current pre-release** (`versionCode 47`, `versionName
+4.1.0`; signed release + debug APKs and `.sha256` checksums attached): see
+<https://github.com/lateo-im/WastedFork/releases/tag/v4.1.0> (or the release section in
+`RELEASE.md` if the release page is not yet published at the time of reading). The historical
+`v4.0.1` pre-release is **unchanged/superseded** (507 JVM tests / 54 suites at publication); the
+historical `v4.0.0` pre-release is **OUTDATED — do not use its APKs for testing**. Use `v4.1.0` for
+the staged tester program; the E1/E2/F22 checks above apply to `Wasted-v4.1.0-debug.apk` (not
+`Wasted-v4.0.1-debug.apk`).
 
 The call for testers is active; stable promotion is not automatic. The owner decides when tester
-coverage/sign-off is sufficient, or explicitly records risk acceptance. Until then `v4.0.1` remains
+coverage/sign-off is sufficient, or explicitly records risk acceptance. Until then `v4.1.0` remains
 a pre-release (D9/D14/OPEN-2). Accepted limitations remain D10 (DPS mirror confidentiality / no
 protected-storage dependency) and D13 (direct-boot `force_reset` at-least-once; normal mode
-exactly-once); no parallel wipe scheduling is included in v4.0.1. Post-v4.0.1 E1/E2/review-6/F21
-work and F22 Italian localization are unreleased; review-6 returned NO-GO on `7872d61`, F21 fixes
-its findings, and independent review plus the next feature release gate are pending; the E1/E2/F22
-tester checks above require an unpublished debug build from the current commit.
+exactly-once); no parallel wipe scheduling is included in v4.1.0 (owner direction recorded in
+`ROADMAP.md`: external-file cleanup alongside a slow full-reset attempt, own data/cache last;
+deferred to the next release). E1+E2+F21+F22 are included in v4.1.0 and verified by review-7 GO;
+D10–D16 unchanged.

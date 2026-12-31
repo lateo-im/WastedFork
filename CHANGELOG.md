@@ -1,69 +1,155 @@
 # Changelog
 
-## Unreleased
+## WastedFork v4.1.0 - December 31, 2026
 
-- **Environment capability verification core (E1; D16, 2026-12-30):** added a pure
-  Android-free environment snapshot/evaluator and a read-only, non-prompting Android probe with
-  injectable seams. It reports per-path current state, no-wipe setup possibility, blockers/reasons,
-  steps, and warnings for Device Owner/org-owned profile owner, legacy Device Admin (API cutoff),
-  Dhizuku (API 26+ and external-owner caveats), Shizuku (Wireless Debugging vs ADB/PC below Android
-  11), root (root manager detection and bootloader/wipe warning), manual storage access, and own
-  data. Unknown Device Owner blockers stay `UNKNOWN`; account/profile/other-owner checks run only
-  when Shizuku is already ready and log only redacted summaries. This is advisory UI/guide/status
-  only, never an aggregate wipe veto; orchestration, triggers, and backend self-checks are
-  unchanged. No new permission/dependency (package-visibility `<queries>` entries only); no version
-  bump, tag, or release. E2 UI and review-6 fixes F21 are below; parallel wipe scheduling remains
-  deferred until independent re-verification of E1 + E2 + F21 (D16). `v4.0.1` remains the published
-  pre-release; D10–D15 unchanged.
-- **In-app environment & setup guide UI (E2; D16, 2026-12-31):** Home now shows a read-only Setup
-  guide card backed by the pure `EnvironmentGuidancePresenter` and lifecycle-safe
-  `EnvironmentGuideRefresh` (off-main `AndroidEnvironmentProbe.load()`, job cancellation in
-  `onDestroyView`, refresh on resume/Shizuku state/setup actions/Recheck, no stale callbacks).
-  Device Owner is the first, first-class item at startup even when Shizuku is not ready: it shows
-  state/prerequisites/blockers/steps/warnings and states truthfully that automatic provisioning
-  uses Shizuku only as a setup bridge during setup, while once Wasted is Device Owner the wipe uses
-  `DevicePolicyManager` directly and works on Android 14+ without Shizuku, Dhizuku, or root;
-  already-owner/org-owned shows READY plus the finality warning, and another owner or Wasted
-  profile-owner enrollment shows UNAVAILABLE/limits with no provisioning action. Other compact path
-  rows cover legacy Device Admin API cutoff, Dhizuku external-owner/API 26 caveats, root
-  bootloader/wipe warning, Shizuku setup states, manual Files Access, and always-ready own data,
-  with per-path Details dialogs. Existing explicit setup actions are preserved (Device Owner
-  confirm/Check Accounts/typed outcomes via `DeviceOwnerProvisioner` with no automatic cleanup,
-  Shizuku/Root/Dhizuku/Files Access actions); the P2P Device Owner card is aligned to the same
-  assessment/presenter while optional D12 helpers stay in the P2P wizard. The guide is advisory
-  only, states it is not a wipe veto, and never disables toggles/wipe/backend attempts or changes
-  orchestration/triggers/backends. No new permission/dependency/version bump/tag/release;
-  `v4.0.1` remains the published pre-release; parallel wipe scheduling remains deferred until
-  independent re-verification of E1 + E2 + F21.
-- **Review-6 fixes (F21; 2026-12-31):** independent review-6 returned NO-GO on `7872d61`; F21
-  addresses R6-H1/M1/M2/L1/L2 plus Info-1..4. Managed-profile parsing now matches real AOSP
-  hexadecimal `UserInfo{id:name:flags}` output (colon-safe, optional `0x`, malformed lines ->
-  `UNKNOWN`; legacy `ShizukuManager` helper aligned). Other-owner detection now combines read-only
-  `dpm list-owners` (`no owners`/owner lines) with a conservative `dumpsys device_policy` parser
-  that recognizes complete clean AOSP dumps while keeping truncated/OEM output `UNKNOWN`, handles
-  real AOSP owner blocks, and strips component class suffixes before package comparison. P2P guide
-  refresh now uses `EnvironmentGuideRefresh` (cancellation-safe delivery; no swallowed
-  `CancellationException`/stale error card) and checks `isAdded`/view/`_binding`. Copy fixes:
-  "Setup guide" wording, no misleading "steps below" in the shared Shizuku-not-ready callout,
-  root-absent action labelled "Grant Root (if already rooted)". Tester docs now state E1/E2 checks
-  need an unpublished debug build from the current commit, not `Wasted-v4.0.1-debug.apk`;
-  RELEASE/REVIEWS/ROADMAP/ARCHITECTURE/DECISIONS/README/VERIFICATION/AGENTS aligned. Local gates:
-  JVM 584 tests / 60 suites (0 failures/errors/skips), web 94/94, `assembleDebug` and unsigned
-  `assembleRelease` pass; no new permission/dependency/version bump/tag/release; independent
-  re-verification pending. `v4.0.1` remains the published pre-release.
-- **Italian localization (2026-12-31):** completed `app/src/main/res/values-it/strings.xml`
-  (1024 keys, placeholder parity with default resources) and extracted remaining hardcoded
-  user-visible UI strings into default/Italian string resources across setup guide, provisioning,
-  wipe/status, P2P, remote management, triggers and settings. Pure domain components use the new
-  keyed `AppText`/`AppTextDefaults` seam: Android runs resolve localized resources via the
-  Application-installed resolver, while JVM/non-Android fallbacks keep English defaults and all
-  existing tests green. Localized wipe/P2P/remote outcome wording retains timeout/partial honesty
-  with English+Italian safety-keyword handling; protocol status values and canonical internal
-  reasons are unchanged. Added `LocalizationParityTest` (5 tests: key/placeholder completeness,
-  English defaults parity, resolver/localization fallback, Italian misleading-reason filtering and
-  clean debug-blocked wording). Local gates: JVM 589 tests / 61 suites (0 failures/errors/skips),
-  web 94/94, `assembleDebug` and unsigned `assembleRelease` pass; no new permission/dependency/
-  version bump/tag/release; independent review pending. `v4.0.1` remains the published pre-release.
+App-only feature release: `versionCode` 47, `versionName` 4.1.0. It adds the read-only environment
+capability verification and in-app setup guide (E1 + E2, D16), review-6 fixes (F21), complete Italian
+localization (F22), and the non-blocking review-7 cleanup. Database schema and SQL release are
+unchanged (release 3.0.0, schema version 1): no database update bundle, migration, or dashboard
+redeploy is required. `web/package.json` and `web/env-config.mjs` only advance dashboard version
+metadata to 4.1.0.
+
+**Release state:** **prepared for publication as a pre-release on 2026-12-31** (tag `v4.1.0` on the
+verified release commit; signed release + debug APKs and `.sha256` files). `v4.0.1` remains the
+historical published pre-release (unchanged) and `v4.0.0` remains historical/OUTDATED. Independent
+review-7 returned **GO** on `4144bb1` for the E1+E2+F21+F22 perimeter (no Critical/High/Medium
+finding; Low-1/Low-2 fixed in this preparation; Info-1/Info-2/Info-3 documented non-blocking); F21
+closes the review-6 findings. Stable promotion remains gated by project-owner approval and tester
+coverage/sign-off (D9/D14/OPEN-2). Release publication evidence (tag commit, CI runs, release id/URL,
+APK sizes/hashes) is recorded in `ROADMAP.md` and `docs/orchestrator/RELEASE.md`.
+
+### Environment capability verification and setup guide (E1 + E2, D16)
+
+- **Environment capability verification core (E1):** added a pure Android-free environment
+  snapshot/evaluator and a read-only, non-prompting Android probe with injectable seams. It reports
+  per-path current state, no-wipe setup possibility, blockers/reasons, steps, and warnings for
+  Device Owner/org-owned profile owner, legacy Device Admin (API cutoff), Dhizuku (API 26+ and
+  external-owner caveats), Shizuku (Wireless Debugging vs ADB/PC below Android 11), root (root
+  manager detection and bootloader/wipe warning), manual storage access, and own data. Unknown
+  Device Owner blockers stay `UNKNOWN`; account/profile/other-owner checks run only when Shizuku is
+  already ready and log only redacted summaries. This is advisory UI/guide/status only, never an
+  aggregate wipe veto; orchestration, triggers, and backend self-checks are unchanged. No new
+  permission/dependency (package-visibility `<queries>` entries only).
+- **In-app environment & setup guide UI (E2):** Home shows a read-only **Setup guide** card backed
+  by the pure `EnvironmentGuidancePresenter` and lifecycle-safe `EnvironmentGuideRefresh` (off-main
+  `AndroidEnvironmentProbe.load()`, job cancellation in `onDestroyView`, refresh on resume/Shizuku
+  state/setup actions/Recheck, no stale callbacks). Device Owner is the first, first-class item at
+  startup even when Shizuku is not ready: it shows state/prerequisites/blockers/steps/warnings and
+  states truthfully that automatic provisioning uses Shizuku only as a setup bridge during setup,
+  while once Wasted is Device Owner the wipe uses `DevicePolicyManager` directly and works on
+  Android 14+ without Shizuku, Dhizuku, or root; already-owner/org-owned shows READY plus the
+  finality warning, and another owner or Wasted profile-owner enrollment shows UNAVAILABLE/limits
+  with no provisioning action. Other compact path rows cover legacy Device Admin API cutoff,
+  Dhizuku external-owner/API 26 caveats, root bootloader/wipe warning, Shizuku setup states, manual
+  Files Access, and always-ready own data, with per-path Details dialogs. Existing explicit setup
+  actions are preserved (Device Owner confirm/Check Accounts/typed outcomes via
+  `DeviceOwnerProvisioner` with no automatic cleanup, D4/D12; Shizuku/Root/Dhizuku/Files Access
+  actions); the P2P Device Owner card is aligned to the same assessment/presenter while optional D12
+  helpers stay in the P2P wizard. The guide is advisory only, states it is not a wipe veto, and
+  never disables toggles/wipe/backend attempts or changes orchestration/triggers/backends.
+- **Review-6 fixes (F21):** independent review-6 returned NO-GO on `7872d61`; F21 addresses
+  R6-H1/M1/M2/L1/L2 plus Info-1..4. Managed-profile parsing now matches real AOSP hexadecimal
+  `UserInfo{id:name:flags}` output (colon-safe, optional `0x`, malformed lines -> `UNKNOWN`; legacy
+  `ShizukuManager` helper aligned). Other-owner detection now combines read-only `dpm list-owners`
+  (`no owners`/owner lines) with a conservative `dumpsys device_policy` parser that recognizes
+  complete clean AOSP dumps while keeping truncated/OEM output `UNKNOWN`, handles real AOSP owner
+  blocks, and strips component class suffixes before package comparison. P2P guide refresh now uses
+  `EnvironmentGuideRefresh` (cancellation-safe delivery; no swallowed `CancellationException`/stale
+  error card) and checks `isAdded`/view/`_binding`. Copy fixes: "Setup guide" wording, no misleading
+  "steps below" in the shared Shizuku-not-ready callout, root-absent action labelled "Grant Root (if
+  already rooted)"; the P2P setup card remains Android 14+ only (documented limitation). Review-7
+  subsequently verified/closed all review-6 findings.
+
+### Italian localization (F22)
+
+- Completed `app/src/main/res/values-it/strings.xml` (1024 keys, placeholder parity with default
+  resources) and extracted remaining hardcoded user-visible UI strings into default/Italian string
+  resources across setup guide, provisioning, wipe/status, P2P, remote management, triggers and
+  settings.
+- Pure domain components use the keyed `AppText`/`AppTextDefaults` seam: Android runs resolve
+  localized resources via the Application-installed resolver (`Application.attachBaseContext`),
+  while JVM/non-Android fallbacks keep English defaults and all existing tests remain green.
+  Localized wipe/P2P/remote outcome wording retains timeout/partial honesty with English+Italian
+  safety-keyword handling; canonical protocol status values, internal reasons, and wire formats are
+  unchanged.
+- Added `LocalizationParityTest` (5 tests: key/placeholder completeness, English defaults parity,
+  resolver/localization fallback, Italian misleading-reason filtering and clean debug-blocked
+  wording).
+- Review-7 Low-2 fix: 5 Italian safety strings (`env_warning_root_best_effort`,
+  `env_dhizuku_ready_warning`, `env_root_manager_warning` twice, `main_root_granted_message`,
+  `main_dhizuku_ready_message`) now say "richieste di autorizzazione"/"richieste" instead of
+  "conferme" for "prompt", preserving meaning and placeholders.
+
+### Review-7 GO and release preparation
+
+- Independent review-7 (`evidence/review-7.md`, local gitignored) on `4144bb1` (F21 + F22; docs
+  `e453484`) returned **GO** to prepare the next feature release (E1 + E2 + F21 + F22): no
+  Critical/High/Medium finding; review-6 findings verified/closed without regression; 2 non-blocking
+  Low notes and Info-1/Info-2/Info-3 non-blocking notes.
+  - **Low-1 (fixed):** `docs/orchestrator/REVIEWS.md` aligned to F22/1024 keys/589-61/review-7 GO,
+    with review-7 section and updated status while preserving historical review-1..6 records.
+  - **Low-2 (fixed):** Italian safety "prompt" copy corrected as above.
+  - **Info-1/Info-2/Info-3 (documented, non-blocking):** future hardening candidates for
+    `LocalizationParityTest` coverage (default text content vs XML, `Application` wiring, Italian
+    remote messages), typed P2P results instead of message/✓ detection, and AOSP/OEM DPM dump
+    heuristic; not defects and not implemented now.
+- Version bump `versionCode` 46→47 / `versionName` 4.0.1→4.1.0 in `app/build.gradle`; dashboard
+  metadata in `web/package.json` and `web/env-config.mjs` to 4.1.0. No change to
+  `applicationId`/package/minSdk (24)/compileSdk (36)/targetSdk (36), dependencies,
+  AGP/Kotlin/Gradle/wrapper/build stack, or manifest permissions.
+- Maintained `v4.0.1` tag/assets unchanged and historical; marked `v4.0.0` remains
+  historical/OUTDATED/SUPERSEDED.
+- **No parallel wipe scheduling is included in v4.1.0.** The parallel wipe/cancellation scheduler is
+  deferred to the next release; the owner's next-release direction remains: keep full-reset attempts
+  ordered and evaluate bounded overlap where external public-file cleanup runs alongside a slow
+  full-reset attempt, with app own data/cache deletion still strictly last (design pending, needs a
+  dedicated review/owner decision).
+
+### Build and Testing
+
+- Local non-destructive gates: 589 JVM unit tests (61 suites, 0 failures/errors/skipped), 94 web
+  tests, `assembleDebug` (`Wasted-v4.1.0-debug.apk`, 25,717,467 bytes; SHA-256
+  `9051a92500815848eeb91c7cae61f61e6545611c8046fbed666984ddadbccb85`), `assembleRelease`, and
+  `assembleSignedRelease` (`Wasted-v4.1.0.apk`, 21,443,720 bytes; SHA-256
+  `070eda2ca9b4e2788b51a6ec06f70aad2dce037ee112b07c0585c876f928a980`, with the local gitignored
+  release keystore); generated assets inspected and restored. Signed APK verified with `apksigner`
+  (APK Signature Scheme v2, RSA 4096, release certificate SHA-256
+  `ed9953edf912c616b4acdc4d12ee873522cc0aa202b6c6da250aa50d2e3caca5`, same release key as
+  v4.0.0/v4.0.1) and `aapt2` (`me.lucky.wasted`, versionCode 47, versionName 4.1.0); debug APK
+  verified with the Android debug certificate (`0e52cc24...`) and `application-debuggable`; `.sha256`
+  checksum files generated next to both APKs.
+- All gates use fakes/failure injection only. No device, emulator, ADB, DPM, package-clear, TRIM, or
+  wipe operation was invoked. CI (Android CI + Gradle wrapper validation) and publication evidence
+  are recorded in `ROADMAP.md`, `docs/orchestrator/RELEASE.md`, and `VERIFICATION.md`.
+
+### Upgrade Notes and Accepted Limitations
+
+- **App-only release:** database schema/SQL remains 3.0.0 / schema 1; no database update bundle,
+  migration, or dashboard redeploy is required. No SQL/schema changes are included.
+- **Signing/upgrade:** installing the signed `Wasted-v4.1.0.apk` over an existing install requires the
+  same signing key; otherwise uninstall first (removes local app data/ownership/enrollment as
+  applicable). The unsigned APK is build verification only and must never be distributed. The debug
+  APK is signed with the Android debug certificate and cannot update a release install.
+- **Release state / historical releases:** `v4.1.0` is published as a **pre-release**; stable
+  promotion still requires owner approval and tester sign-off. `v4.0.1` remains an unchanged
+  historical published pre-release (superseded by v4.1.0); `v4.0.0` is historical/OUTDATED (its
+  pre-release binaries predate F1–F16; do not use them for testing or installation).
+- **Debug Mode defaults:** release builds start OFF (armed); debug builds start ON (blocked);
+  explicit saved values win; corrupt/unreadable state fails closed ON; enabling Remote Management
+  locally still forces Debug Mode ON.
+- **Owner decisions D10–D16 unchanged:** D10 best-effort erasure priority / DPS mirror without
+  mandatory protected storage (LOW-01 accepted risk); D11 Debug Mode policy; D12 setup-only legacy
+  helpers; D13 direct-boot at-least-once `force_reset` (normal mode exactly-once); D14 timeout/
+  watchdog + tester program; D15 duplicate local triggers accepted/queued; D16 advisory environment
+  guide only (never aggregate veto).
+- **Tester gate:** on-device destructive validation remains deferred to the staged tester program
+  (`TESTER_GUIDE.md` / `TESTER_REPORT_TEMPLATE.md`; D9/D14/OPEN-2). Stable promotion requires
+  project-owner approval and tester coverage/sign-off.
+- **Not in v4.1.0:** parallel wipe scheduling/cancellation (future next-release enhancement per
+  owner direction above); guided/automated Device Owner prerequisite handling (D12 future
+  candidate); protected authoritative direct-boot store (D10 future hardening after tester
+  validation); durable direct-boot journal/stronger process isolation (D13/D14 optional future
+  hardening).
 
 ## WastedFork v4.0.1 - December 29, 2026
 

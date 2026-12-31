@@ -70,6 +70,20 @@ historical/**OUTDATED/SUPERSEDED** (binaries predate F1–F16 and are not for te
 Stable promotion still requires project-owner approval and tester coverage/sign-off
 (D9/D14/OPEN-2); no stable promotion was performed.
 
+**Post-v4.0.1 E1/E2/F21/F22 and v4.1.0 (2026-12-31):** owner request D16 (2026-12-30) added the
+read-only environment capability verification core (E1), the in-app setup guide UI (E2), review-6
+fixes (F21), and complete Italian localization (F22; 1024 keys, keyed `AppText`/`AppTextDefaults`).
+Independent review-6 returned **NO-GO** on `7872d61`; F21 addressed R6-H1/M1/M2/L1/L2 + Info-1..4.
+Independent review-7 (`evidence/review-7.md`, local gitignored) on `4144bb1` (F21 + F22; docs
+`e453484`) returned **GO** to prepare the next feature release (E1 + E2 + F21 + F22): no
+Critical/High/Medium finding, review-6 findings verified/closed, 2 non-blocking Low notes
+(Low-1 `REVIEWS.md` alignment, Low-2 IT safety prompt wording) fixed in the v4.1.0 preparation, and
+Info-1/Info-2/Info-3 documented non-blocking follow-ups. **WastedFork v4.1.0** (`versionCode 47`,
+`versionName 4.1.0`, tag `v4.1.0`) is prepared as a new pre-release from that perimeter (see
+Release 4.1.0 section); `v4.0.1` remains historical/unchanged (507 JVM tests / 54 suites at
+publication) and `v4.0.0` remains historical/OUTDATED/SUPERSEDED. D10–D16 unchanged; the parallel
+wipe scheduler is deferred to the next release and not implemented in v4.1.0.
+
 ## Operating rules
 
 - Execute milestones in order: **A → B → C → D**. Do not start a later milestone while an earlier
@@ -1168,10 +1182,13 @@ version verification, tag, pre-release and asset re-hash checks passed as record
 **Status:** E1 (core) implemented (2026-12-30); E2 (in-app setup guide UI) implemented
 (2026-12-31); independent review-6 (2026-12-31) returned **NO-GO** on `7872d61`, and fix batch
 **F21** addresses all review-6 findings; Italian localization (owner request 2026-12-31) is
-implemented. Local gates after F21 + localization: 589 JVM tests / 61 suites, web 94/94, builds
-green; independent re-verification/review pending. Not part of the published `v4.0.1` pre-release:
-no version bump, tag, or release for E1/E2/F21/localization. D10–D16 unchanged. The parallel
-wipe/cancellation scheduler remains deferred/blocked until independent review is complete.
+implemented (F22). Independent review-7 on `4144bb1` (F21 + F22) returned **GO** to prepare the
+next feature release with no Critical/High/Medium finding (Low-1/Low-2 fixed in the v4.1.0
+preparation; Info-1/Info-2/Info-3 documented non-blocking). E1 + E2 + F21 + F22 are included in
+**WastedFork v4.1.0** (`versionCode 47`, `versionName 4.1.0`; see Release 4.1.0 section below);
+`v4.0.1` remains the historical, unchanged published pre-release. Local gates: 589 JVM tests / 61
+suites, web 94/94, `assembleDebug`, unsigned/signed release builds. D10–D16 unchanged. The parallel
+wipe/cancellation scheduler remains deferred to the next release (not implemented in v4.1.0).
 
 **Goal:** show the user which wipe/setup backends are usable now and which can be
 installed/activated without pre-formatting the device (Android/API, Device Owner/Profile
@@ -1314,9 +1331,9 @@ self-check in `readiness()`/`attempt()`.
 
 ### F21 — Review-6 fixes (2026-12-31)
 
-**Status:** Fixes implemented and locally verified; independent re-verification pending; no version
-bump, tag, or release (`v4.0.1` remains the published pre-release). Review-6
-(`evidence/review-6.md`, local gitignored) returned **NO-GO** on `7872d61`.
+**Status:** Fixes implemented and locally verified; verified/closed by review-7 GO on `4144bb1`;
+included in WastedFork v4.1.0 (`versionCode 47`, `versionName 4.1.0`); `v4.0.1` remains historical
+and unchanged. Review-6 (`evidence/review-6.md`, local gitignored) returned **NO-GO** on `7872d61`.
 
 - [x] **R6-H1 (High) — AOSP managed-profile parsing:** `EnvironmentBlockerParser` now parses
       `UserInfo{id:name:flags}` flags as hexadecimal (AOSP `Integer.toHexString`, with optional
@@ -1356,8 +1373,9 @@ bump, tag, or release (`v4.0.1` remains the published pre-release). Review-6
 
 ### F22 — Italian localization (owner request 2026-12-31)
 
-**Status:** Implemented and locally verified; independent review pending; no version bump, tag, or
-release (`v4.0.1` remains the published pre-release).
+**Status:** Implemented and locally verified; verified/closed by review-7 GO (Low-1/Low-2 fixed in
+the v4.1.0 preparation); included in WastedFork v4.1.0 (`versionCode 47`, `versionName 4.1.0`);
+`v4.0.1` remains historical and unchanged.
 
 - Completed `app/src/main/res/values-it/strings.xml` (1024 keys; placeholder parity with
   `values/strings.xml`; no missing/duplicate keys) and extracted remaining hardcoded user-visible
@@ -1378,24 +1396,65 @@ release (`v4.0.1` remains the published pre-release).
   PASS; generated assets inspected and restored. No device/emulator/ADB/wipe was used. Commit
   `4144bb1`; [Android CI run 52925093964](https://github.com/lateo-im/WastedFork/actions/runs/52925093964)
   and [wrapper validation run 52925093981](https://github.com/lateo-im/WastedFork/actions/runs/52925093981)
-  succeeded. No new permission/dependency/build-stack change; independent review pending;
-  `v4.0.1` unchanged.
+  succeeded. No new permission/dependency/build-stack change; review-7 returned **GO** on `4144bb1`
+  with Low-1/Low-2 fixed in the v4.1.0 preparation; `v4.0.1` remains historical/unchanged.
 
-**Sequencing:** independent review/re-verification of E1 + E2 + F21 + F22 (Italian localization)
-must return **GO** before preparing the next feature release. The parallel wipe/cancellation
-scheduler remains a later future enhancement and is deferred until that review (D16); do not
-implement it in E1/E2/F21/F22.
+## Release 4.1.0 preparation and publication (2026-12-31)
+
+**Status:** **Pre-release prepared (2026-12-31)** — `versionCode 47`, `versionName 4.1.0`, tag
+`v4.1.0` planned on the verified release commit; signed release + debug APKs and checksums to be
+published as a GitHub pre-release. `v4.0.1` remains historical/unchanged; `v4.0.0` remains
+OUTDATED/SUPERSEDED. Review-7 GO on `4144bb1` closed the E1+E2+F21+F22 review perimeter; stable
+promotion remains gated by project-owner approval and tester coverage/sign-off (D9/D14/OPEN-2).
+
+- [x] Review-7 (`evidence/review-7.md`, local gitignored) **GO** on `4144bb1` (E1+E2+F21+F22; 589
+      JVM tests / 61 suites, 1024 localization keys, 94 web tests); F21 closes review-6 findings;
+      Low-1/Low-2 addressed.
+- [x] Low-1: `docs/orchestrator/REVIEWS.md` aligned to F22/1024 keys/589-61/review-7 GO (header,
+      status summary, review-6 gate, new review-7 section, F22 evidence) without altering historical
+      review-1..6 records.
+- [x] Low-2: 5 Italian safety strings in `values-it/strings.xml` changed from "conferme" to
+      "richieste di autorizzazione"/"richieste" for "prompt" (placeholders/meaning preserved).
+- [x] Bump `versionCode` 46→47 / `versionName` 4.0.1→4.1.0 in `app/build.gradle`; web metadata
+      (`web/package.json`, `web/env-config.mjs`) to 4.1.0. No change to applicationId/package/
+      minSdk/compileSdk/targetSdk, dependencies, AGP/Kotlin/Gradle/wrapper/build stack, or manifest
+      permissions; SQL/schema unchanged (3.0.0/schema 1).
+- [x] `CHANGELOG.md` section `WastedFork v4.1.0 - December 31, 2026` (E1/E2/F21/F22, review-7 GO,
+      Low-1/Low-2, app-only, pre-release state, parallel scheduler not included); historical v4.0.1/
+      v4.0.0 sections retained.
+- [x] Documentation updated for v4.1.0: README, AGENTS, ROADMAP, DECISIONS, REVIEWS, VERIFICATION,
+      TESTER_GUIDE, RELEASE, docs index, ARCHITECTURE (E1/E2/F21/F22 status, review-7 GO, tester
+      build note, parallel deferred to next release).
+- [x] Local non-destructive verification: 589 JVM tests / 61 suites (0 failures/errors/skipped), 94
+      web tests, `assembleDebug` (`Wasted-v4.1.0-debug.apk`, 25,717,467 bytes; SHA-256
+      `9051a92500815848eeb91c7cae61f61e6545611c8046fbed666984ddadbccb85`), `assembleRelease`,
+      `assembleSignedRelease` (`Wasted-v4.1.0.apk`, 21,443,720 bytes; SHA-256
+      `070eda2ca9b4e2788b51a6ec06f70aad2dce037ee112b07c0585c876f928a980`); generated assets
+      inspected and restored. `apksigner` release certificate SHA-256
+      `ed9953edf912c616b4acdc4d12ee873522cc0aa202b6c6da250aa50d2e3caca5` (same key as v4.0.0/v4.0.1,
+      v2, RSA 4096); `aapt2` package `me.lucky.wasted`, versionCode 47, versionName 4.1.0; debug APK
+      verified with debug certificate (`0e52cc24...`) and `application-debuggable`; `.sha256` files
+      created alongside APKs (84/90 bytes).
+- [ ] Release preparation commit, CI Android + wrapper runs, annotated tag `v4.1.0` on the verified
+      commit, tag CI, GitHub pre-release publication with four assets, downloaded-asset SHA-256
+      verification: evidence recorded after publication (see `RELEASE.md`/`VERIFICATION.md`).
+- [ ] Tester coverage/sign-off and project-owner stable-promotion approval (D9/D14/OPEN-2); `v4.1.0`
+      remains a pre-release until then.
+
+**Sequencing:** independent review-7 of E1 + E2 + F21 + F22 (Italian localization) returned **GO** on
+`4144bb1`, closing the review gate for v4.1.0. The parallel wipe/cancellation scheduler remains a
+future enhancement for the next release and is not implemented in v4.1.0 (D16); owner direction is
+recorded in Future enhancements below.
 
 ## Future enhancements (not pre-stable gates)
 
-- **Parallel wipe/cancellation attempts (deferred per D16 — E1 + E2 + F21 + F22 implemented,
-  blocked until independent review is complete; future feature release; owner request 2026-12-29;
-  owner direction refined 2026-12-31; not v4.0.1):** design and implement a future version (not
-  `v4.0.1`; for example a later feature release such as 4.1.0/5.0.0, version to be decided) that
-  stays faithful to the "maximize erasure" mission. Design is pending and requires a dedicated
-  review/owner decision before implementation; do not implement now. Owner direction for the next
-  release: keep full-reset attempts ordered (do not fan out DO/legacy/Dhizuku concurrently), and
-  evaluate bounded overlap where **external public-file cleanup runs alongside a slow full-reset
+- **Parallel wipe/cancellation attempts (deferred per D16 to the next release — not in v4.1.0;
+  E1 + E2 + F21 + F22 reviewed GO by review-7; owner request 2026-12-29; owner direction refined
+  2026-12-31):** design and implement a future version (not `v4.1.0`; version to be decided with the
+  owner) that stays faithful to the "maximize erasure" mission. Design is pending and requires a
+  dedicated review/owner decision before implementation; do not implement now. Owner direction for
+  the next release: keep full-reset attempts ordered (do not fan out DO/legacy/Dhizuku concurrently),
+  and evaluate bounded overlap where **external public-file cleanup runs alongside a slow full-reset
   attempt** — especially when no full-reset method is available, so at least that part starts
   immediately and erases what it can; app own data/cache deletion still remains absolutely last.
   Constraints to preserve when designing:

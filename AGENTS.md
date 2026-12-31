@@ -32,26 +32,32 @@ privilege path.
   The fifth independent review (review-5, 2026-12-29) returned **GO** on `72c4c87`: N-1–N-3
   verified/closed, R-1–R-5 and NEW-01–NEW-08/D15 closed, no Critical/High/Medium/Low findings, only
   non-blocking Info-1/Info-2/Info-3 (received in the v4.0.1 preparation). **F20 is closed.**
-  **Release 4.0.1 is published as a pre-release** (`versionCode 46`, `versionName 4.0.1`, tag
-  `v4.0.1` at `57f8e11`; signed release + debug APKs and checksums attached): see
-  `docs/orchestrator/RELEASE.md` and <https://github.com/lateo-im/WastedFork/releases/tag/v4.0.1>.
-  Do not promote stable without owner approval and tester coverage/sign-off (D9/D14/OPEN-2).
-  `v4.0.0` remains historical/OUTDATED and is superseded on its release page.
+  **Release 4.0.1 is a historical published pre-release and remains unchanged** (`versionCode 46`,
+  `versionName 4.0.1`, tag `v4.0.1` at `57f8e11`; signed release + debug APKs and checksums
+  attached): see `docs/orchestrator/RELEASE.md` and
+  <https://github.com/lateo-im/WastedFork/releases/tag/v4.0.1>. Do not promote stable without owner
+  approval and tester coverage/sign-off (D9/D14/OPEN-2). `v4.0.0` remains historical/OUTDATED and
+  is superseded on its release page.
 - Post-v4.0.1 owner request D16 (2026-12-30): environment capability verification and in-app setup
-  guide core (E1, 2026-12-30) and the setup guide UI (E2, 2026-12-31) are implemented (Device Owner
-  card first and visible at startup even before Shizuku is ready; Shizuku is a setup-only bridge
-  for automatic provisioning, and once Wasted is Device Owner the wipe uses DPM directly on Android
-  14+ without Shizuku/Dhizuku/root). It is read-only UI/guide/status only, never an aggregate wipe
-  veto; D10–D16 unchanged; no version bump/tag/release. Independent review-6 (2026-12-31) returned
-  **NO-GO** on `7872d61` (AOSP hex managed-profile flags, clean AOSP owner detection, P2P refresh
-  cancellation, legacy owner component parsing, docs alignment); fix batch **F21** addresses
-  R6-H1/M1/M2/L1/L2 plus Info-1..4. Italian localization (owner request 2026-12-31) is implemented
-  via complete `values-it` resources and keyed `AppText`/`AppTextDefaults` UI text for pure
-  components (local 589 JVM tests / 61 suites, 94 web tests, builds green; independent review
-  pending). The parallel wipe scheduler remains deferred until E1 + E2 + F21 + localization review
-  is complete; the owner's next-release direction (external-file cleanup alongside a slow
-  full-reset attempt, own data/cache still last) is recorded in `ROADMAP.md` and is not
-  implemented.
+  guide core (E1, 2026-12-30), the setup guide UI (E2, 2026-12-31), review-6 fixes (F21,
+  2026-12-31), and complete Italian localization (F22, 2026-12-31) are implemented and included
+  in **WastedFork v4.1.0** (`versionCode 47`, `versionName 4.1.0`). Device Owner card first and
+  visible at startup even before Shizuku is ready; Shizuku is a setup-only bridge for automatic
+  provisioning, and once Wasted is Device Owner the wipe uses DPM directly on Android 14+ without
+  Shizuku/Dhizuku/root. The environment check is read-only UI/guide/status only, never an aggregate
+  wipe veto; D10–D16 unchanged. Independent review-6 (2026-12-31) returned **NO-GO** on `7872d61`;
+  fix batch **F21** addresses R6-H1/M1/M2/L1/L2 plus Info-1..4, and F22 adds complete `values-it`
+  resources (1024 keys) and keyed `AppText`/`AppTextDefaults` UI text for pure components (local
+  589 JVM tests / 61 suites, 94 web tests, builds green). Independent review-7 (`evidence/review-7.md`,
+  local gitignored) on `4144bb1` (F21 + F22) returned **GO** to prepare `v4.1.0`: no
+  Critical/High/Medium finding; review-6 findings verified/closed; 2 non-blocking Low notes
+  (Low-1 REVIEWS alignment, Low-2 IT safety prompt wording) fixed in the v4.1.0 preparation;
+  Info-1/Info-2/Info-3 documented non-blocking follow-ups. `v4.1.0` is prepared for publication as
+  a new pre-release (signed release + debug APKs and `.sha256` files; tag `v4.1.0` on the verified
+  release commit; publication evidence in `ROADMAP.md`/`RELEASE.md`), keeping `v4.0.1` historical
+  and unchanged. The parallel wipe scheduler remains deferred to the next release (D16); the
+  owner's next-release direction (external-file cleanup alongside a slow full-reset attempt, own
+  data/cache still last) is recorded in `ROADMAP.md` and is not implemented.
 
 ## Threat model and priority
 
@@ -207,13 +213,25 @@ Rules (details and contracts in `ARCHITECTURE.md`):
 - CI (`.github/workflows/android.yml`) runs web tests, JVM unit tests, `assembleDebug`, and unsigned
   `assembleRelease` on push/PR to `mod`; use a green CI run as evidence when local SDK is
   unavailable. Signing/tag/publication are release-owner steps, not CI actions.
-- Current post-v4.0.1 unreleased local verification (2026-12-31): E1 + E2 + review-6 fixes (F21) +
-  Italian localization pass 589 JVM tests / 61 suites (0 failures/errors/skipped), 94 web tests,
-  `assembleDebug`, and unsigned `assembleRelease`; generated assets inspected and restored.
-  F22 commit `4144bb1` passed Android CI `52925093964` and wrapper `52925093981`. `v4.0.1` remains
-  the published pre-release (507 JVM tests / 54 suites at publication) and was not modified.
-  Independent review of F21 + localization is pending; no version bump/tag/release.
+- Current v4.1.0 preparation/publication verification (2026-12-31): E1 + E2 + F21 + F22 pass 589 JVM
+  tests / 61 suites (0 failures/errors/skipped), 94 web tests, `assembleDebug`
+  (`Wasted-v4.1.0-debug.apk`, 25,717,467 bytes; SHA-256
+  `9051a92500815848eeb91c7cae61f61e6545611c8046fbed666984ddadbccb85`), `assembleRelease`, and
+  signed `assembleSignedRelease` (`Wasted-v4.1.0.apk`, 21,443,720 bytes; SHA-256
+  `070eda2ca9b4e2788b51a6ec06f70aad2dce037ee112b07c0585c876f928a980`; release certificate SHA-256
+  `ed9953edf912c616b4acdc4d12ee873522cc0aa202b6c6da250aa50d2e3caca5`, same key as v4.0.0/v4.0.1;
+  `aapt2` package `me.lucky.wasted`, versionCode 47, versionName 4.1.0; debug cert `0e52cc24...`,
+  `application-debuggable`; `.sha256` files 84/90 bytes); generated assets inspected and restored.
+  F22 commit `4144bb1` passed Android CI `52925093964` and wrapper `52925093981`; docs commit
+  `e453484` passed Android CI `52925168430` and wrapper `52925168451`. Review-7 returned **GO** on
+  `4144bb1`; tag `v4.1.0` and pre-release publication evidence (prep/tag CI runs, release id/URL,
+  asset verification) are recorded in `RELEASE.md`, `ROADMAP.md`, and `VERIFICATION.md`. `v4.0.1`
+  remains the historical published pre-release (507 JVM tests / 54 suites at publication) and was
+  not modified; `v4.0.0` remains OUTDATED.
 - Current environment prerequisites, test matrices, and on-device gates: `VERIFICATION.md`.
+- Current release state: `v4.1.0` pre-release prepared 2026-12-31 (`versionCode 47`); `v4.0.1`
+  historical pre-release unchanged; `v4.0.0` historical/OUTDATED; stable promotion gated by owner
+  approval and tester coverage/sign-off (D9/D14/OPEN-2); parallel scheduler not implemented.
 
 ## Documentation map
 
@@ -229,7 +247,7 @@ Rules (details and contracts in `ARCHITECTURE.md`):
 | `docs/orchestrator/TESTER_GUIDE.md` | Staged tester program: safe debug-build checks and sacrificial destructive matrix. |
 | `docs/orchestrator/TESTER_REPORT_TEMPLATE.md` | Required fields and redaction checklist for tester reports. |
 | `docs/orchestrator/VERIFICATION.md` | Commands, environment, test matrix, definition of done. |
-| `docs/orchestrator/RELEASE.md` | Release 4.0.1 runbook (pre-release published) plus next feature release prerequisites: signing, artifact naming, publication checklist, tester builds. |
+| `docs/orchestrator/RELEASE.md` | Release 4.1.0 runbook (pre-release prepared/published) plus signing, artifact naming, publication checklist, tester builds, and historical v4.0.1/v4.0.0 artifacts. |
 | `README.md` | User-facing upstream Wasted guide plus fork-status banner. |
 
 Legacy files (`plan.md`, `HANDOFF.md`, `docs/README.md`, `docs/architecture.md`, `docs/backend/*`,
